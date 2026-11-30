@@ -33,6 +33,7 @@ import FriendActivityLoadingIndicator from '../../src/components/FriendActivityL
 import { buildLinkedVerseMap } from '../../src/utils/verseLinkUtils';
 import NoteCard from '../../src/components/NoteCard';
 import { useReaderFontSize } from '../../src/hooks/useReaderFontSize';
+import HeaderOverflowMenu from '../../src/components/HeaderOverflowMenu';
 import { useVersePreview } from '../../src/hooks/useVersePreview';
 import { TOCSegmentBar } from '../../src/components/note/TOCSegmentBar';
 import { formatMarkdownCrossReferences } from '../../src/utils/crossReferenceParser';
@@ -254,19 +255,25 @@ export default function NoteDetailScreen() {
             <View style={styles.headerActions}>
               <Pressable
                 onPress={() => router.push({ pathname: '/note/edit', params: { id: note?.id } })}
-                style={styles.headerButton}
+                style={styles.headerTextButton}
                 hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Edit note"
               >
-                <Ionicons name="pencil" size={20} color={colors.accent.keyIdea} />
+                <Text style={styles.headerEditText}>Edit</Text>
               </Pressable>
-              <Pressable
-                onPress={handleDelete}
-                disabled={isDeleting}
-                style={styles.headerButton}
-                hitSlop={8}
-              >
-                <Ionicons name="trash-outline" size={20} color={colors.accent.danger} />
-              </Pressable>
+              <HeaderOverflowMenu
+                accessibilityLabel="Note actions"
+                items={[
+                  {
+                    label: 'Delete note',
+                    icon: 'delete-outline',
+                    destructive: true,
+                    disabled: isDeleting,
+                    onPress: handleDelete,
+                  },
+                ]}
+              />
             </View>
           )
         : undefined,
@@ -873,13 +880,18 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xxl,
   },
   headerActions: {
-    marginEnd: layout.headerEdgeInset,
+    marginEnd: layout.headerEdgeInset - 6,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
   },
-  headerButton: {
-    padding: 6,
+  headerTextButton: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xs,
+  },
+  headerEditText: {
+    fontSize: 17,
+    color: colors.accent.keyIdea,
   },
   titleHeaderBox: {
     marginBottom: spacing.md,

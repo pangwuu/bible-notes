@@ -58,6 +58,8 @@ import { carrySectionsToTemplate } from '../../src/utils/templateSwitch';
 import { findCanonicalBook } from '../../src/constants/bibleData';
 import { createPassageReference, formatSegmentDisplay } from '../../src/utils/passageParser';
 import { useReaderFontSize } from '../../src/hooks/useReaderFontSize';
+import { useIsTyping } from '../../src/hooks/useIsTyping';
+import HeaderOverflowMenu from '../../src/components/HeaderOverflowMenu';
 import { useVersePreview } from '../../src/hooks/useVersePreview';
 import TOCSegmentBar from '../../src/components/note/TOCSegmentBar';
 import { safeStorage } from '../../src/utils/safeStorage';
@@ -166,6 +168,7 @@ export default function NoteEditScreen() {
   // Note State - defaults to null for new notes so users choose their own passage
   const [passage, setPassage] = useState<PassageReference | null>(null);
   const { readerFontSize, setReaderFontSize } = useReaderFontSize(16);
+  const { isTyping, stopTyping } = useIsTyping();
   const [activeSegmentIndex, setActiveSegmentIndex] = useState<number | null>(null);
 
   const activeSegmentPassage = useMemo(() => {
@@ -1169,56 +1172,75 @@ export default function NoteEditScreen() {
     }
   })();
 
-  // Navigation Header Setup
+  // Header follows the Notes-app layout: back (which saves) on the leading edge, sync
+  // status in the middle, and on the trailing edge a Done that only appears while
+  // typing, then a "…" menu for anything destructive.
   useLayoutEffect(() => {
+    const isError = saveStatus === 'error';
     navigation.setOptions({
       title: id ? 'Edit note' : 'New note',
+      headerBackVisible: false,
+      headerTitleAlign: 'center',
+      headerTitle: () =>
+        statusLabel ? (
+          <Pressable
+            onPress={isError ? () => runRemoteSave() : undefined}
+            disabled={!isError || !currentNoteIdRef.current}
+            accessibilityRole={isError ? 'button' : 'text'}
+            accessibilityLabel={isError ? `${statusLabel}. Tap to retry` : statusLabel}
+            accessibilityLiveRegion="polite"
+            hitSlop={8}
+            style={styles.headerStatus}
+          >
+            {isError ? (
+              <Ionicons name="cloud-offline-outline" size={14} color={colors.accent.danger} />
+            ) : null}
+            <Text style={[styles.headerStatusText, isError && styles.headerStatusError]}>
+              {isError && currentNoteIdRef.current ? `${statusLabel}, tap to retry` : statusLabel}
+            </Text>
+          </Pressable>
+        ) : null,
       headerLeft: () => (
         <Pressable
           onPress={() => handleDone()}
           disabled={isSaving}
-          style={styles.headerButton}
+          style={[styles.headerBackButton, isSaving && { opacity: 0.6 }]}
           hitSlop={8}
           accessibilityRole="button"
-          accessibilityLabel="Done, save and close"
+          accessibilityLabel="Back, saves your note"
         >
-          <Text style={[styles.headerDoneText, isSaving && { opacity: 0.6 }]}>Done</Text>
+          <Ionicons name="chevron-back" size={26} color={colors.accent.keyIdea} />
+          <Text style={styles.headerBackText}>Back</Text>
         </Pressable>
       ),
       headerRight: () => (
         <View style={styles.headerRightRow}>
-          {statusLabel ? (
+          {isTyping ? (
             <Pressable
-              onPress={saveStatus === 'error' ? () => runRemoteSave() : undefined}
-              disabled={saveStatus !== 'error' || !currentNoteIdRef.current}
-              accessibilityRole={saveStatus === 'error' ? 'button' : 'text'}
-              accessibilityLabel={saveStatus === 'error' ? `${statusLabel}. Tap to retry` : statusLabel}
-              accessibilityLiveRegion="polite"
+              onPress={stopTyping}
+              style={styles.headerTextButton}
               hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Done, hide keyboard"
             >
-              <Text
-                style={[
-                  styles.headerStatusText,
-                  saveStatus === 'error' && styles.headerStatusError,
-                ]}
-              >
-                {statusLabel}
-              </Text>
+              <Text style={styles.headerDoneText}>Done</Text>
             </Pressable>
           ) : null}
-          <Pressable
-            onPress={handleDiscard}
-            style={styles.headerIconButton}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={currentNoteIdRef.current ? 'Discard changes' : 'Discard note'}
-          >
-            <Ionicons name="ellipsis-horizontal" size={20} color={colors.text.secondary} />
-          </Pressable>
+          <HeaderOverflowMenu
+            accessibilityLabel="Note actions"
+            items={[
+              {
+                label: currentNoteIdRef.current ? 'Discard changes' : 'Discard note',
+                icon: currentNoteIdRef.current ? 'undo' : 'delete-outline',
+                destructive: true,
+                onPress: handleDiscard,
+              },
+            ]}
+          />
         </View>
       ),
     });
-  }, [navigation, id, isSaving, handleDone, handleDiscard, statusLabel, saveStatus, runRemoteSave]);
+  }, [navigation, id, isSaving, handleDone, handleDiscard, statusLabel, saveStatus, runRemoteSave, isTyping, stopTyping]);
 
   if (loading) {
     return (
@@ -1631,22 +1653,37 @@ const styles = StyleSheet.create({
     paddingTop: spacing.xs,
     paddingBottom: 200, // Consistent 200px whitespace for keyboard clearance & tags menu
   },
-  headerButton: {
-    marginHorizontal: layout.headerEdgeInset,
-    paddingHorizontal: spacing.xs,
-    paddingVertical: 2,
+  headerBackButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 44,
+    marginLeft: layout.headerEdgeInset - 6,
+    paddingRight: spacing.xs,
   },
-  headerDoneText: {
-    ...typography.label,
-    fontSize: 16,
+  headerBackText: {
+    fontSize: 17,
     color: colors.accent.keyIdea,
-    fontWeight: '600',
+    marginLeft: -2,
   },
   headerRightRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    marginRight: layout.headerEdgeInset,
+    marginRight: layout.headerEdgeInset - 6,
+  },
+  headerTextButton: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xs,
+  },
+  headerDoneText: {
+    fontSize: 17,
+    color: colors.accent.keyIdea,
+    fontWeight: '600',
+  },
+  headerStatus: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
   },
   headerStatusText: {
     ...typography.caption,
@@ -1655,12 +1692,6 @@ const styles = StyleSheet.create({
   headerStatusError: {
     color: colors.accent.danger,
     fontWeight: '600',
-  },
-  headerIconButton: {
-    width: 32,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   recoveryBanner: {
     flexDirection: 'row',
