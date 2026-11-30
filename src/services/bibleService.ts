@@ -33,10 +33,18 @@ export const ESV_COPYRIGHT_ATTRIBUTION =
 export type TranslationMetadata = BibleVersionMetadata;
 export const SUPPORTED_TRANSLATIONS = SUPPORTED_BIBLE_VERSIONS;
 
+/**
+ * How the printed text separates a verse from the one before it.
+ * 'paragraph' starts a new prose paragraph (or stanza); 'line' starts a new
+ * poetry line. Absent means the verse runs on in the same paragraph.
+ */
+export type VerseBreak = 'paragraph' | 'line';
+
 export interface VerseSegment {
   verseNumber: number;
   text: string;
   heading?: string;
+  breakBefore?: VerseBreak;
 }
 
 export interface MultiPassageSection {
@@ -57,6 +65,11 @@ export interface PassageFetchResult {
   attribution?: string;
   error?: string;
   debugInfo?: string;
+  /**
+   * True when the verses were parsed with paragraph/line breaks. Results cached
+   * before that existed lack it and are refreshed when the network allows.
+   */
+  paragraphAware?: boolean;
 }
 
 export interface FetchPassageOptions {
@@ -265,9 +278,33 @@ export async function fetchVersionMetadata(
   return fallback;
 }
 
+const PARA_MARK = '[[PARA]]';
+const LINE_MARK = '[[LINE]]';
+const BREAK_MARKS = /\[\[(PARA|LINE)\]\]/g;
+
+/**
+ * Reads the break markers left at the end of a chunk of text, i.e. after its last
+ * real character. Those describe how the *next* verse begins.
+ */
+function trailingBreak(chunk: string): VerseBreak | undefined {
+  const tail = chunk.match(/(?:\s|\[\[(?:PARA|LINE|HEADING:[^\]]*)\]\])*$/)?.[0] ?? '';
+  if (tail.includes(PARA_MARK) || tail.includes('[[HEADING:')) return 'paragraph';
+  if (tail.includes(LINE_MARK)) return 'line';
+  return undefined;
+}
+
+/**
+ * Appends a continuation of a verse that the source split across paragraphs
+ * (e.g. a poetry verse whose second half is on an indented line).
+ */
+function appendToVerse(prev: VerseSegment, text: string) {
+  prev.text = `${prev.text}\n${text}`;
+}
+
 /**
  * Robust parser converting YouVersion passage HTML into structured VerseSegment[]
- * Handles both transformed and untransformed USFM HTML, pericope headings, and footnote stripping.
+ * Handles both transformed and untransformed USFM HTML, pericope headings, footnote
+ * stripping, and the paragraph/poetry structure of the printed text.
  */
 export function parseYouVersionHtml(html: string, fallbackVerse = 1): VerseSegment[] {
   if (!html) return [];
@@ -283,7 +320,17 @@ export function parseYouVersionHtml(html: string, fallbackVerse = 1): VerseSegme
     (_, h) => `\n[[HEADING:${h.replace(/<[^>]+>/g, '').trim()}]]\n`
   );
 
-  // 3. Normalize verse markers
+  // 3. Mark block-level boundaries. USFM paragraph classes: q1/q2/qm/li1 are poetry or
+  //    list lines; nb continues the previous paragraph; everything else (p, m, pi, b...)
+  //    starts a new paragraph or stanza.
+  cleaned = cleaned.replace(/<(?:p|div)\b([^>]*)>/gi, (_, attrs: string) => {
+    const cls = attrs.match(/class="([^"]*)"/i)?.[1] ?? '';
+    if (/(?:^|\s)nb(?:\s|$)/.test(cls)) return ' ';
+    if (/(?:^|\s)(?:q\w*|li\d*)(?:\s|$)/.test(cls)) return ` ${LINE_MARK} `;
+    return ` ${PARA_MARK} `;
+  });
+
+  // 4. Normalize verse markers
   const hasTransformedVerses = /v="(\d+)"/i.test(cleaned);
   if (hasTransformedVerses) {
     // Transformed: <span class="yv-v" v="16">...</span>
@@ -296,7 +343,7 @@ export function parseYouVersionHtml(html: string, fallbackVerse = 1): VerseSegme
     cleaned = cleaned.replace(/\[(\d+)\]/g, '[[VERSE:$1]]');
   }
 
-  // 4. Split by [[VERSE:N]] markers
+  // 5. Split by [[VERSE:N]] markers
   const parts = cleaned.split(/\[\[VERSE:(\d+)\]\]/);
   const segments: VerseSegment[] = [];
 
@@ -305,6 +352,7 @@ export function parseYouVersionHtml(html: string, fallbackVerse = 1): VerseSegme
   if (preMatch) {
     pendingHeading = preMatch[1].trim();
   }
+  let pendingBreak: VerseBreak | undefined = trailingBreak(parts[0] || '');
 
   for (let i = 1; i < parts.length; i += 2) {
     const verseNumber = parseInt(parts[i], 10);
@@ -316,7 +364,8 @@ export function parseYouVersionHtml(html: string, fallbackVerse = 1): VerseSegme
       nextHeading = headingMatch[1].trim();
     }
 
-    // Clean verse text
+    // Clean verse text. Break markers inside the verse become line breaks; ones at
+    // the edges are structure, recorded on the verse rather than kept as text.
     let text = content
       .replace(/\[\[HEADING:.*?\]\]/g, '')
       .replace(/<[^>]+>/g, ' ')
@@ -326,27 +375,36 @@ export function parseYouVersionHtml(html: string, fallbackVerse = 1): VerseSegme
       .replace(/&gt;/g, '>')
       .replace(/&quot;/g, '"')
       .replace(/&#x27;/g, "'")
+      .replace(BREAK_MARKS, '\u0001')
       .replace(/\s+/g, ' ')
-      .trim();
+      .replace(/^[\s\u0001]+|[\s\u0001]+$/g, '')
+      .replace(/\s*\u0001[\s\u0001]*/g, '\n');
 
     // Strip accidental leading verse number
     text = text.replace(new RegExp(`^${verseNumber}\\s+`), '').trim();
 
-    if (text) {
+    const prev = segments[segments.length - 1];
+    if (text && prev && prev.verseNumber === verseNumber) {
+      // Transformed HTML repeats a verse's span in each paragraph it spans.
+      appendToVerse(prev, text);
+    } else if (text) {
       segments.push({
         verseNumber,
         text,
         heading: pendingHeading ? pendingHeading.replace(/<[^>]*>/g, '').trim() : undefined,
+        ...(pendingBreak ? { breakBefore: pendingBreak } : {}),
       });
     }
 
     pendingHeading = nextHeading;
+    pendingBreak = trailingBreak(content);
   }
 
   // Fallback for single verses without verse marker wrappers
   if (segments.length === 0) {
     const pureText = cleaned
       .replace(/\[\[HEADING:.*?\]\]/g, '')
+      .replace(BREAK_MARKS, ' ')
       .replace(/<[^>]+>/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
@@ -365,15 +423,26 @@ export function parseYouVersionHtml(html: string, fallbackVerse = 1): VerseSegme
 /**
  * Helper to parse raw text with [N] markers into structured VerseSegment[]
  * Accurately extracts section headings preceding verse markers.
+ *
+ * Crossway's plain-text format encodes layout in whitespace: a blank line before a
+ * verse marker starts a new paragraph, a single newline starts a new poetry line.
  */
 export function parseBracketVerses(rawText: string, fallbackStartVerse = 1): VerseSegment[] {
   if (!rawText) return [];
   const segments: VerseSegment[] = [];
 
+  const breakAfter = (chunk: string): VerseBreak | undefined => {
+    const tail = chunk.match(/\s*$/)?.[0] ?? '';
+    if (/\n[ \t]*\n/.test(tail)) return 'paragraph';
+    if (tail.includes('\n')) return 'line';
+    return undefined;
+  };
+
   // Split by [N] verse markers while capturing verse numbers
   const parts = rawText.split(/\[(\d+)\]/);
   // Text preceding the first [N] is the chapter/first pericope heading
   let pendingHeading = parts[0] ? parts[0].trim() : '';
+  let pendingBreak: VerseBreak | undefined = breakAfter(parts[0] || '');
 
   for (let i = 1; i < parts.length; i += 2) {
     const verseNumber = parseInt(parts[i], 10);
@@ -392,26 +461,32 @@ export function parseBracketVerses(rawText: string, fallbackStartVerse = 1): Ver
       const lastP = paragraphs[paragraphs.length - 1];
       if (lastP.length < 90 && !lastP.endsWith('.')) {
         nextHeading = lastP;
-        verseText = paragraphs.slice(0, -1).join('\n\n');
+        verseText = paragraphs.slice(0, -1).join('\n');
       } else {
-        verseText = paragraphs.join('\n\n');
+        verseText = paragraphs.join('\n');
       }
     } else {
       verseText = paragraphs[0] || '';
     }
 
-    // Strip trailing translation copyright notices like (ESV) from last verse
-    verseText = verseText.replace(/\s*\([A-Z]+\)\s*$/, '').trim();
+    // Strip trailing translation copyright notices like (ESV) from last verse, and the
+    // indentation Crossway puts in front of poetry lines.
+    verseText = verseText
+      .replace(/\s*\([A-Z]+\)\s*$/, '')
+      .replace(/[ \t]*\n[ \t]*/g, '\n')
+      .trim();
 
     if (verseText.length > 0) {
       segments.push({
         verseNumber,
         text: verseText,
         heading: pendingHeading ? pendingHeading.replace(/<[^>]*>/g, '').trim() : undefined,
+        ...(pendingBreak ? { breakBefore: pendingBreak } : {}),
       });
     }
 
     pendingHeading = nextHeading;
+    pendingBreak = nextHeading ? 'paragraph' : breakAfter(content);
   }
 
   if (segments.length === 0) {
@@ -537,7 +612,7 @@ export async function fetchPassageText(
         const cached = await safeStorage.getItem(compoundCacheKey);
         if (cached) {
           const parsed = JSON.parse(cached) as PassageFetchResult;
-          if (parsed && Array.isArray(parsed.verses) && parsed.verses.length > 0) {
+          if (parsed && Array.isArray(parsed.verses) && parsed.verses.length > 0 && parsed.paragraphAware) {
             if (parsed.sections && normalizedInput.segments) {
               parsed.sections.forEach((s, idx) => {
                 if (!s.segment && normalizedInput.segments[idx]) {
@@ -566,6 +641,7 @@ export async function fetchPassageText(
             verses: res.verses,
             text: res.text,
             segment: seg,
+            paragraphAware: !!res.paragraphAware,
           };
         })
       );
@@ -575,7 +651,7 @@ export async function fetchPassageText(
       const allTexts: string[] = [];
 
       for (const sRes of segmentResults) {
-        sections.push(sRes);
+        sections.push({ title: sRes.title, verses: sRes.verses, text: sRes.text, segment: sRes.segment });
         allVerses.push(...sRes.verses);
         if (sRes.text) allTexts.push(sRes.text);
       }
@@ -593,6 +669,7 @@ export async function fetchPassageText(
       }
 
       const combinedResult: PassageFetchResult = {
+        paragraphAware: segmentResults.every((r) => r.paragraphAware),
         verses: allVerses,
         text: allTexts.join('\n\n'),
         sections,
@@ -619,7 +696,10 @@ export async function fetchPassageText(
   const query = typeof normalizedInput === 'string' ? normalizedInput : formatPassageQuery(normalizedInput);
   const cacheKey = buildBibleCacheKey(versionId, normalizedInput);
 
-  // 1. Check local AsyncStorage cache
+  // 1. Check local AsyncStorage cache. Offline downloads ('firestore') have no
+  //    paragraph data to gain, so only API results from before paragraph support
+  //    are refetched; they still serve as the fallback if that fetch fails.
+  let staleCached: PassageFetchResult | null = null;
   if (!options.forceRefresh) {
     try {
       const cachedData = await safeStorage.getItem(cacheKey);
@@ -628,7 +708,7 @@ export async function fetchPassageText(
         const verses: VerseSegment[] = Array.isArray(parsed.verses) ? parsed.verses : [];
         const text: string = parsed.text || verses.map((v) => v.text).join(' ');
         if (verses.length > 0 || text) {
-          return {
+          const cachedResult: PassageFetchResult = {
             verses,
             text,
             sections: parsed.sections,
@@ -637,7 +717,12 @@ export async function fetchPassageText(
             source: 'cache',
             cached: true,
             attribution: parsed.attribution || versionMeta.fullName,
+            paragraphAware: !!parsed.paragraphAware,
           };
+          if (parsed.paragraphAware || parsed.source === 'firestore') {
+            return cachedResult;
+          }
+          staleCached = cachedResult;
         }
       }
     } catch {}
@@ -684,6 +769,7 @@ export async function fetchPassageText(
       source,
       cached: false,
       attribution,
+      paragraphAware: true,
     };
 
     // 4. Cache successful result
@@ -699,6 +785,7 @@ export async function fetchPassageText(
   } catch (err: any) {
     const errorMsg = err?.message || 'Failed to fetch passage';
     console.error(`[BibleService] Fetch failed for "${query}" (${versionMeta.shortName}):`, errorMsg);
+    if (staleCached) return staleCached;
 
     return {
       verses: [],

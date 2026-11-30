@@ -14,6 +14,7 @@ import { CrossReferencesSheet, versesForTarget } from './CrossReferencesSheet';
 import FontSizeControls from '../FontSizeControls';
 import { CrossReferenceTarget, segmentContains } from '../../services/crossReferenceService';
 import { PassageSegment } from '../../types/note';
+import { useVerseLayout } from '../../hooks/useVerseLayout';
 
 export { SYSTEM_FONTS, buildScriptureHtml, SectionOption, BibleReaderProps };
 
@@ -33,6 +34,7 @@ const BibleReaderComponent: React.FC<BibleReaderProps> = (props) => {
   const isDocked = actionBarPlacement === 'docked';
   const [translationSheetOpen, setTranslationSheetOpen] = useState(false);
   const [textSizeOpen, setTextSizeOpen] = useState(false);
+  const [verseLayout] = useVerseLayout();
 
   const {
     selectedVersionId,
@@ -141,6 +143,7 @@ const BibleReaderComponent: React.FC<BibleReaderProps> = (props) => {
               targetPassage={targetPassage}
               fontSize={fontSize}
               showVerseNumbers={showVerseNumbers}
+              verseLayout={verseLayout}
               selectedVerses={selectedVerses}
               activeContext={activeContext}
               targetHighlightedVerse={targetHighlightedVerse}
