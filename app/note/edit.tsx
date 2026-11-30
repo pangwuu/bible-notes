@@ -1172,34 +1172,14 @@ export default function NoteEditScreen() {
     }
   })();
 
-  // Header follows the Notes-app layout: back (which saves) on the leading edge, sync
-  // status in the middle, and on the trailing edge a Done that only appears while
-  // typing, then a "…" menu for anything destructive.
+  // Header follows Apple Notes: Back (which saves) on the leading edge; "…" and, only
+  // while typing, Done on the trailing edge. Autosave is silent unless it fails.
   useLayoutEffect(() => {
-    const isError = saveStatus === 'error';
+    const syncFailed = saveStatus === 'error';
     navigation.setOptions({
       title: id ? 'Edit note' : 'New note',
+      headerTitle: () => null,
       headerBackVisible: false,
-      headerTitleAlign: 'center',
-      headerTitle: () =>
-        statusLabel ? (
-          <Pressable
-            onPress={isError ? () => runRemoteSave() : undefined}
-            disabled={!isError || !currentNoteIdRef.current}
-            accessibilityRole={isError ? 'button' : 'text'}
-            accessibilityLabel={isError ? `${statusLabel}. Tap to retry` : statusLabel}
-            accessibilityLiveRegion="polite"
-            hitSlop={8}
-            style={styles.headerStatus}
-          >
-            {isError ? (
-              <Ionicons name="cloud-offline-outline" size={14} color={colors.accent.danger} />
-            ) : null}
-            <Text style={[styles.headerStatusText, isError && styles.headerStatusError]}>
-              {isError && currentNoteIdRef.current ? `${statusLabel}, tap to retry` : statusLabel}
-            </Text>
-          </Pressable>
-        ) : null,
       headerLeft: () => (
         <Pressable
           onPress={() => handleDone()}
@@ -1209,12 +1189,36 @@ export default function NoteEditScreen() {
           accessibilityRole="button"
           accessibilityLabel="Back, saves your note"
         >
-          <Ionicons name="chevron-back" size={26} color={colors.accent.keyIdea} />
+          <Ionicons name="chevron-back" size={28} color={colors.accent.keyIdea} />
           <Text style={styles.headerBackText}>Back</Text>
         </Pressable>
       ),
       headerRight: () => (
         <View style={styles.headerRightRow}>
+          {syncFailed ? (
+            <Pressable
+              onPress={() => runRemoteSave()}
+              disabled={!currentNoteIdRef.current}
+              style={styles.headerIconButton}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel={`${statusLabel}. Tap to retry`}
+              accessibilityLiveRegion="polite"
+            >
+              <Ionicons name="cloud-offline-outline" size={22} color={colors.accent.danger} />
+            </Pressable>
+          ) : null}
+          <HeaderOverflowMenu
+            accessibilityLabel="Note actions"
+            items={[
+              {
+                label: currentNoteIdRef.current ? 'Discard Changes' : 'Delete Note',
+                icon: currentNoteIdRef.current ? 'arrow-undo-outline' : 'trash-outline',
+                destructive: true,
+                onPress: handleDiscard,
+              },
+            ]}
+          />
           {isTyping ? (
             <Pressable
               onPress={stopTyping}
@@ -1226,17 +1230,6 @@ export default function NoteEditScreen() {
               <Text style={styles.headerDoneText}>Done</Text>
             </Pressable>
           ) : null}
-          <HeaderOverflowMenu
-            accessibilityLabel="Note actions"
-            items={[
-              {
-                label: currentNoteIdRef.current ? 'Discard changes' : 'Discard note',
-                icon: currentNoteIdRef.current ? 'undo' : 'delete-outline',
-                destructive: true,
-                onPress: handleDiscard,
-              },
-            ]}
-          />
         </View>
       ),
     });
@@ -1663,7 +1656,7 @@ const styles = StyleSheet.create({
   headerBackText: {
     fontSize: 17,
     color: colors.accent.keyIdea,
-    marginLeft: -2,
+    marginLeft: -3,
   },
   headerRightRow: {
     flexDirection: 'row',
@@ -1680,18 +1673,11 @@ const styles = StyleSheet.create({
     color: colors.accent.keyIdea,
     fontWeight: '600',
   },
-  headerStatus: {
-    flexDirection: 'row',
+  headerIconButton: {
+    width: 36,
+    height: 44,
     alignItems: 'center',
-    gap: spacing.xs,
-  },
-  headerStatusText: {
-    ...typography.caption,
-    color: colors.text.secondary,
-  },
-  headerStatusError: {
-    color: colors.accent.danger,
-    fontWeight: '600',
+    justifyContent: 'center',
   },
   recoveryBanner: {
     flexDirection: 'row',

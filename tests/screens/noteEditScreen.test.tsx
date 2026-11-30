@@ -268,12 +268,12 @@ describe('NoteEditScreen (app/note/edit.tsx)', () => {
     expect(mockBack).not.toHaveBeenCalled();
   });
 
-  test('header keeps Done hidden until typing and puts discard in the menu', async () => {
+  test('header keeps Done hidden until typing and puts delete in the menu', async () => {
     await render(<NoteEditScreen />);
     const HeaderRight = lastNavOptions.headerRight;
     const { queryByText, getByText } = await render(<HeaderRight />);
     expect(queryByText('Done')).toBeNull();
-    expect(getByText('Discard note')).toBeTruthy();
+    expect(getByText('Delete Note')).toBeTruthy();
     expect(lastNavOptions.headerBackVisible).toBe(false);
   });
 

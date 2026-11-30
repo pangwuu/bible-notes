@@ -245,7 +245,7 @@ describe('Area 3: Note Detail Screen 404 & Authorization Bounds', () => {
         fireEvent.press(headerScreen.getByTestId('header-overflow-menu'));
       });
       await act(async () => {
-        fireEvent.press(headerScreen.getByText('Delete note'));
+        fireEvent.press(headerScreen.getByText('Delete Note'));
       });
     };
 

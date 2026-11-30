@@ -266,8 +266,8 @@ export default function NoteDetailScreen() {
                 accessibilityLabel="Note actions"
                 items={[
                   {
-                    label: 'Delete note',
-                    icon: 'delete-outline',
+                    label: 'Delete Note',
+                    icon: 'trash-outline',
                     destructive: true,
                     disabled: isDeleting,
                     onPress: handleDelete,
