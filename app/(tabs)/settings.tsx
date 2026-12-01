@@ -33,7 +33,7 @@ import type { VerseTagPlacement } from '../../src/utils/verseLinkUtils';
 import { useVerseLayout, VerseLayout } from '../../src/hooks/useVerseLayout';
 
 const VERSE_LAYOUT_HELP: Record<VerseLayout, string> = {
-  paragraphs: 'Verses flow in paragraphs and poetry lines, the way the Bible is printed.',
+  paragraphs: 'Verses flow together in paragraphs, poetry included.',
   'verse-per-line': 'Every verse starts on its own line, which makes single verses easy to find.',
 };
 

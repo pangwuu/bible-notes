@@ -34,11 +34,12 @@ export type TranslationMetadata = BibleVersionMetadata;
 export const SUPPORTED_TRANSLATIONS = SUPPORTED_BIBLE_VERSIONS;
 
 /**
- * How the printed text separates a verse from the one before it.
- * 'paragraph' starts a new prose paragraph (or stanza); 'line' starts a new
- * poetry line. Absent means the verse runs on in the same paragraph.
+ * How the printed text separates a verse from the one before it. 'paragraph'
+ * starts a new paragraph (or poetry stanza); absent means the verse runs on in
+ * the same paragraph. Poetry line breaks are deliberately not kept: verse text
+ * is always a single line so it reads, copies and quotes like prose.
  */
-export type VerseBreak = 'paragraph' | 'line';
+export type VerseBreak = 'paragraph';
 
 export interface VerseSegment {
   verseNumber: number;
@@ -279,17 +280,15 @@ export async function fetchVersionMetadata(
 }
 
 const PARA_MARK = '[[PARA]]';
-const LINE_MARK = '[[LINE]]';
-const BREAK_MARKS = /\[\[(PARA|LINE)\]\]/g;
+const BREAK_MARKS = /\[\[PARA\]\]/g;
 
 /**
  * Reads the break markers left at the end of a chunk of text, i.e. after its last
- * real character. Those describe how the *next* verse begins.
+ * real character (closing tags of empty blocks like a stanza break don't count). Those describe how the *next* verse begins.
  */
 function trailingBreak(chunk: string): VerseBreak | undefined {
-  const tail = chunk.match(/(?:\s|\[\[(?:PARA|LINE|HEADING:[^\]]*)\]\])*$/)?.[0] ?? '';
+  const tail = chunk.match(/(?:\s|<[^>]*>|\[\[(?:PARA|HEADING:[^\]]*)\]\])*$/)?.[0] ?? '';
   if (tail.includes(PARA_MARK) || tail.includes('[[HEADING:')) return 'paragraph';
-  if (tail.includes(LINE_MARK)) return 'line';
   return undefined;
 }
 
@@ -298,7 +297,7 @@ function trailingBreak(chunk: string): VerseBreak | undefined {
  * (e.g. a poetry verse whose second half is on an indented line).
  */
 function appendToVerse(prev: VerseSegment, text: string) {
-  prev.text = `${prev.text}\n${text}`;
+  prev.text = `${prev.text} ${text}`;
 }
 
 /**
@@ -321,12 +320,11 @@ export function parseYouVersionHtml(html: string, fallbackVerse = 1): VerseSegme
   );
 
   // 3. Mark block-level boundaries. USFM paragraph classes: q1/q2/qm/li1 are poetry or
-  //    list lines; nb continues the previous paragraph; everything else (p, m, pi, b...)
-  //    starts a new paragraph or stanza.
+  //    list lines and nb continues the previous paragraph, so those run on as prose;
+  //    everything else (p, m, pi, b...) starts a new paragraph or stanza.
   cleaned = cleaned.replace(/<(?:p|div)\b([^>]*)>/gi, (_, attrs: string) => {
     const cls = attrs.match(/class="([^"]*)"/i)?.[1] ?? '';
-    if (/(?:^|\s)nb(?:\s|$)/.test(cls)) return ' ';
-    if (/(?:^|\s)(?:q\w*|li\d*)(?:\s|$)/.test(cls)) return ` ${LINE_MARK} `;
+    if (/(?:^|\s)(?:nb|q\w*|li\d*)(?:\s|$)/.test(cls)) return ' ';
     return ` ${PARA_MARK} `;
   });
 
@@ -364,8 +362,8 @@ export function parseYouVersionHtml(html: string, fallbackVerse = 1): VerseSegme
       nextHeading = headingMatch[1].trim();
     }
 
-    // Clean verse text. Break markers inside the verse become line breaks; ones at
-    // the edges are structure, recorded on the verse rather than kept as text.
+    // Clean verse text. Break markers are structure, recorded on the verse via
+    // pendingBreak rather than kept as text.
     let text = content
       .replace(/\[\[HEADING:.*?\]\]/g, '')
       .replace(/<[^>]+>/g, ' ')
@@ -375,10 +373,9 @@ export function parseYouVersionHtml(html: string, fallbackVerse = 1): VerseSegme
       .replace(/&gt;/g, '>')
       .replace(/&quot;/g, '"')
       .replace(/&#x27;/g, "'")
-      .replace(BREAK_MARKS, '\u0001')
+      .replace(BREAK_MARKS, ' ')
       .replace(/\s+/g, ' ')
-      .replace(/^[\s\u0001]+|[\s\u0001]+$/g, '')
-      .replace(/\s*\u0001[\s\u0001]*/g, '\n');
+      .trim();
 
     // Strip accidental leading verse number
     text = text.replace(new RegExp(`^${verseNumber}\\s+`), '').trim();
@@ -433,9 +430,7 @@ export function parseBracketVerses(rawText: string, fallbackStartVerse = 1): Ver
 
   const breakAfter = (chunk: string): VerseBreak | undefined => {
     const tail = chunk.match(/\s*$/)?.[0] ?? '';
-    if (/\n[ \t]*\n/.test(tail)) return 'paragraph';
-    if (tail.includes('\n')) return 'line';
-    return undefined;
+    return /\n[ \t]*\n/.test(tail) ? 'paragraph' : undefined;
   };
 
   // Split by [N] verse markers while capturing verse numbers
@@ -461,19 +456,19 @@ export function parseBracketVerses(rawText: string, fallbackStartVerse = 1): Ver
       const lastP = paragraphs[paragraphs.length - 1];
       if (lastP.length < 90 && !lastP.endsWith('.')) {
         nextHeading = lastP;
-        verseText = paragraphs.slice(0, -1).join('\n');
+        verseText = paragraphs.slice(0, -1).join(' ');
       } else {
-        verseText = paragraphs.join('\n');
+        verseText = paragraphs.join(' ');
       }
     } else {
       verseText = paragraphs[0] || '';
     }
 
-    // Strip trailing translation copyright notices like (ESV) from last verse, and the
-    // indentation Crossway puts in front of poetry lines.
+    // Strip trailing translation copyright notices like (ESV) from last verse, and fold
+    // poetry lines (and Crossway's indentation in front of them) into running text.
     verseText = verseText
       .replace(/\s*\([A-Z]+\)\s*$/, '')
-      .replace(/[ \t]*\n[ \t]*/g, '\n')
+      .replace(/\s+/g, ' ')
       .trim();
 
     if (verseText.length > 0) {

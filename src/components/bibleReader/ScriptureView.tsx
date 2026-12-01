@@ -26,7 +26,6 @@ const PARAGRAPH_INDENT = '\u2003';
 export function verseSeparator(verse: VerseSegment, layout: VerseLayout): string {
   if (layout === 'verse-per-line') return '\n';
   if (verse.breakBefore === 'paragraph') return `\n${PARAGRAPH_INDENT}`;
-  if (verse.breakBefore === 'line') return '\n';
   return '';
 }
 

@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import safeStorage from '../utils/safeStorage';
 
 /**
- * 'paragraphs' follows the paragraphs and poetry lines of the printed Bible;
+ * 'paragraphs' follows the printed Bible's paragraphs and stanzas, with poetry run
+ * together as prose;
  * 'verse-per-line' starts every verse on its own line.
  */
 export type VerseLayout = 'paragraphs' | 'verse-per-line';
