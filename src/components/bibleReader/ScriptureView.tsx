@@ -14,6 +14,20 @@ import { LinkedSectionInfo, LinkedVerseData } from '../../utils/verseLinkUtils';
 import { findCanonicalBook } from '../../constants/bibleData';
 import { VerseItem } from './VerseItem';
 import { ActivePassageContext } from './useBibleReader';
+import { DEFAULT_VERSE_LAYOUT, VerseLayout } from '../../hooks/useVerseLayout';
+
+// An em space gives the first-line indent printed Bibles use to mark a new paragraph.
+const PARAGRAPH_INDENT = '\u2003';
+
+/**
+ * The text placed between two verses in the same block. Verses are nested <Text>
+ * runs inside one paragraph <Text>, so line breaks are characters, not boxes.
+ */
+export function verseSeparator(verse: VerseSegment, layout: VerseLayout): string {
+  if (layout === 'verse-per-line') return '\n';
+  if (verse.breakBefore === 'paragraph') return `\n${PARAGRAPH_INDENT}`;
+  return '';
+}
 
 interface ScriptureViewProps {
   loading: boolean;
@@ -31,6 +45,7 @@ interface ScriptureViewProps {
   onRetry: () => void;
   actionSlot?: React.ReactNode;
   onVerseLayout?: (verseKey: string, y: number) => void;
+  verseLayout?: VerseLayout;
 }
 
 export const ScriptureView: React.FC<ScriptureViewProps> = ({
@@ -49,6 +64,7 @@ export const ScriptureView: React.FC<ScriptureViewProps> = ({
   onRetry,
   actionSlot,
   onVerseLayout,
+  verseLayout = DEFAULT_VERSE_LAYOUT,
 }) => {
   let sectionYMap: Record<number, number> = {};
   try {
@@ -184,6 +200,24 @@ export const ScriptureView: React.FC<ScriptureViewProps> = ({
     return groups;
   };
 
+  const renderVerseRun = (
+    verseList: VerseSegment[],
+    sec?: MultiPassageSection,
+    secIdx?: number
+  ) =>
+    verseList.map((v, idx) => {
+      const separator = idx > 0 ? verseSeparator(v, verseLayout) : '';
+      const verse = renderVerse(v, sec, secIdx);
+      return separator ? (
+        <React.Fragment key={`sep-${verse.key}`}>
+          {separator}
+          {verse}
+        </React.Fragment>
+      ) : (
+        verse
+      );
+    });
+
   const renderVersesWithHeadings = (
     verseList: VerseSegment[],
     sec?: MultiPassageSection,
@@ -193,7 +227,7 @@ export const ScriptureView: React.FC<ScriptureViewProps> = ({
     if (!hasAnyHeading) {
       return (
         <Text style={styles.verseParagraph}>
-          {verseList.map((v) => renderVerse(v, sec, secIdx))}
+          {renderVerseRun(verseList, sec, secIdx)}
         </Text>
       );
     }
@@ -217,7 +251,7 @@ export const ScriptureView: React.FC<ScriptureViewProps> = ({
           </Text>
         ) : null}
         <Text style={styles.verseParagraph}>
-          {grp.verses.map((v) => renderVerse(v, sec, secIdx))}
+          {renderVerseRun(grp.verses, sec, secIdx)}
         </Text>
       </View>
     ));

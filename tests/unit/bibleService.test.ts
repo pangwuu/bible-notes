@@ -241,6 +241,7 @@ describe('BibleService & YouVersion API Unit Tests', () => {
         versionId: 111,
         source: 'cache',
         attribution: 'Cached Copyright Notice',
+        paragraphAware: true,
       })
     );
 
@@ -250,6 +251,25 @@ describe('BibleService & YouVersion API Unit Tests', () => {
     expect(result.text).toBe('Cached Verse Text');
     expect(result.attribution).toBe('Cached Copyright Notice');
     expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  test('fetchPassageText refreshes a cache entry from before paragraph support, and falls back to it offline', async () => {
+    const cacheKey = 'bible_cache_111_jhn_3_16';
+    await AsyncStorage.setItem(
+      cacheKey,
+      JSON.stringify({
+        verses: [{ verseNumber: 16, text: 'Old Cached Text' }],
+        text: 'Old Cached Text',
+        source: 'youversion',
+      })
+    );
+
+    mockFetch.mockRejectedValueOnce(new Error('Network offline'));
+    const offline = await fetchPassageText(passageJohn316, { translation: 'NIV' });
+    expect(mockFetch).toHaveBeenCalled();
+    expect(offline.cached).toBe(true);
+    expect(offline.text).toBe('Old Cached Text');
+    expect(offline.error).toBeUndefined();
   });
 
   test('fetchPassageText handles API failure gracefully', async () => {

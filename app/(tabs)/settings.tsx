@@ -30,6 +30,12 @@ import safeStorage from '../../src/utils/safeStorage';
 import { useEditorPreferences } from '../../src/hooks/useEditorPreferences';
 import InstallAppCard from '../../src/components/InstallAppCard';
 import type { VerseTagPlacement } from '../../src/utils/verseLinkUtils';
+import { useVerseLayout, VerseLayout } from '../../src/hooks/useVerseLayout';
+
+const VERSE_LAYOUT_HELP: Record<VerseLayout, string> = {
+  paragraphs: 'Verses flow together in paragraphs, poetry included.',
+  'verse-per-line': 'Every verse starts on its own line, which makes single verses easy to find.',
+};
 
 const PLACEMENT_PREVIEW: Record<VerseTagPlacement, { before: string; tag: string; after: string }> = {
   newline: { before: 'God gives freely, not grudgingly.\n', tag: '[John 3:16]', after: '' },
@@ -66,6 +72,7 @@ export default function SettingsScreen() {
     profile?.settings?.enable_friends ?? profile?.enable_friends ?? true
   );
   const [showVerseNumbers, setShowVerseNumbers] = useState<boolean>(true);
+  const [verseLayout, setVerseLayout] = useVerseLayout();
   const [defaultFontSize, setDefaultFontSize] = useState<number>(16);
 
   // Clear cache state
@@ -484,6 +491,20 @@ export default function SettingsScreen() {
 
         <Divider style={styles.innerDivider} />
 
+        <Text style={styles.cardTitle}>Verse layout</Text>
+        <Text style={styles.cardDescription}>{VERSE_LAYOUT_HELP[verseLayout]}</Text>
+        <SegmentedButtons
+          value={verseLayout}
+          onValueChange={(val) => setVerseLayout(val as VerseLayout)}
+          buttons={[
+            { value: 'paragraphs', label: 'Paragraphs' },
+            { value: 'verse-per-line', label: 'Verse per line' },
+          ]}
+          style={styles.segmentedButtons}
+        />
+
+        <Divider style={styles.innerDivider} />
+
         {/* Default BibleReader Font Size */}
         <View style={styles.toggleRow}>
           <View style={styles.toggleTextContainer}>
@@ -500,7 +521,7 @@ export default function SettingsScreen() {
 
         {/* Live John 3:16 Preview */}
         <View style={styles.previewContainer}>
-          <Text style={styles.previewHeaderLabel}>Preview (John 3:16)</Text>
+          <Text style={styles.previewHeaderLabel}>Preview (John 3:16–17)</Text>
           <Text
             style={[
               styles.previewScriptureText,
@@ -512,6 +533,9 @@ export default function SettingsScreen() {
           >
             {showVerseNumbers && <Text style={styles.previewVerseNum}>16 </Text>}
             For God so loved the world, that he gave his only Son, that whoever believes in him should not perish but have eternal life.
+            {verseLayout === 'verse-per-line' ? '\n' : ' '}
+            {showVerseNumbers && <Text style={styles.previewVerseNum}>17 </Text>}
+            For God did not send his Son into the world to condemn the world, but in order that the world might be saved through him.
           </Text>
         </View>
       </View>

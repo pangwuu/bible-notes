@@ -32,6 +32,23 @@ const mockNavigationSetOptions = jest.fn((opts) => {
   lastNavOptions = { ...lastNavOptions, ...opts };
 });
 
+// Paper's Menu needs real layout measurement to open, so render the items flat.
+jest.mock('../../src/components/HeaderOverflowMenu', () => {
+  const { Pressable, Text, View } = require('react-native');
+  return {
+    __esModule: true,
+    default: ({ items }: { items: { label: string; onPress: () => void }[] }) => (
+      <View>
+        {items.map((item) => (
+          <Pressable key={item.label} onPress={item.onPress}>
+            <Text>{item.label}</Text>
+          </Pressable>
+        ))}
+      </View>
+    ),
+  };
+});
+
 jest.mock('expo-router', () => ({
   useRouter: () => ({
     back: mockBack,
@@ -225,7 +242,7 @@ describe('NoteEditScreen (app/note/edit.tsx)', () => {
     expect(mockPush).toHaveBeenCalledWith('/bible-versions');
   });
 
-  test('Done on a new note without a passage asks for one instead of losing the writing', async () => {
+  test('Back on a new note without a passage asks for one instead of losing the writing', async () => {
     const { getByPlaceholderText } = await render(<NoteEditScreen />);
 
     await act(async () => {
@@ -235,7 +252,7 @@ describe('NoteEditScreen (app/note/edit.tsx)', () => {
     const HeaderLeft = lastNavOptions.headerLeft;
     const { getByText } = await render(<HeaderLeft />);
     await act(async () => {
-      fireEvent.press(getByText('Done'));
+      fireEvent.press(getByText('Back'));
     });
 
     expect(Alert.alert).toHaveBeenCalledWith(
@@ -251,18 +268,27 @@ describe('NoteEditScreen (app/note/edit.tsx)', () => {
     expect(mockBack).not.toHaveBeenCalled();
   });
 
-  test('Done on an untouched new note just leaves', async () => {
+  test('header keeps Done hidden until typing and puts delete in the menu', async () => {
+    await render(<NoteEditScreen />);
+    const HeaderRight = lastNavOptions.headerRight;
+    const { queryByText, getByText } = await render(<HeaderRight />);
+    expect(queryByText('Done')).toBeNull();
+    expect(getByText('Delete Note')).toBeTruthy();
+    expect(lastNavOptions.headerBackVisible).toBe(false);
+  });
+
+  test('Back on an untouched new note just leaves', async () => {
     await render(<NoteEditScreen />);
     const HeaderLeft = lastNavOptions.headerLeft;
     const { getByText } = await render(<HeaderLeft />);
     await act(async () => {
-      fireEvent.press(getByText('Done'));
+      fireEvent.press(getByText('Back'));
     });
     expect(notesService.createNote).not.toHaveBeenCalled();
     expect(mockBack).toHaveBeenCalled();
   });
 
-  test('Done syncs an edited existing note and leaves', async () => {
+  test('Back syncs an edited existing note and leaves', async () => {
     mockLocalSearchParams = { id: 'existing_note_123' };
     (notesService.getNote as jest.Mock).mockResolvedValueOnce(mockExistingNote);
     (notesService.updateNote as jest.Mock).mockResolvedValue(mockExistingNote);
@@ -277,7 +303,7 @@ describe('NoteEditScreen (app/note/edit.tsx)', () => {
     const HeaderLeft = lastNavOptions.headerLeft;
     const { getByText } = await render(<HeaderLeft />);
     await act(async () => {
-      fireEvent.press(getByText('Done'));
+      fireEvent.press(getByText('Back'));
     });
 
     await waitFor(() => {
@@ -380,7 +406,7 @@ describe('NoteEditScreen (app/note/edit.tsx)', () => {
     expect(getByDisplayValue('Edited offline')).toBeTruthy();
   });
 
-  test('Done creates a new note once and notifies friends', async () => {
+  test('Back creates a new note once and notifies friends', async () => {
     await saveDraft({
       key: 'note_draft:author_1:new:create1',
       payload: {
@@ -402,7 +428,7 @@ describe('NoteEditScreen (app/note/edit.tsx)', () => {
     const HeaderLeft = lastNavOptions.headerLeft;
     const { getByText } = await render(<HeaderLeft />);
     await act(async () => {
-      fireEvent.press(getByText('Done'));
+      fireEvent.press(getByText('Back'));
     });
 
     await waitFor(() => {

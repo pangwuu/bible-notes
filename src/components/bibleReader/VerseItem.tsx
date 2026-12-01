@@ -1,5 +1,5 @@
 import React from 'react';
-import { Platform, Text, StyleSheet } from 'react-native';
+import { Text, StyleSheet, Platform } from 'react-native';
 import { VerseSegment } from '../../services/bibleService';
 import { LinkedSectionInfo } from '../../utils/verseLinkUtils';
 import { colors, typography } from '../../constants/theme';
@@ -16,6 +16,20 @@ interface VerseItemProps {
   renderHeading?: boolean;
 }
 
+/**
+ * react-native-web turns accessibilityRole="button" into a real <button>, which is
+ * inline-block: every verse became its own box and the passage lost its paragraphs.
+ * Web keeps the verse an inline <span>; native keeps the button role for screen readers.
+ */
+function verseA11yProps(isSelected: boolean) {
+  if (Platform.OS === 'web') return {};
+  return {
+    accessibilityRole: 'button' as const,
+    accessibilityState: { selected: isSelected },
+    accessibilityHint: 'Selects this verse to link, share or find related passages',
+  };
+}
+
 const VerseItemComponent: React.FC<VerseItemProps> = ({
   verse,
   isSelected,
@@ -27,17 +41,11 @@ const VerseItemComponent: React.FC<VerseItemProps> = ({
   onLayout,
   renderHeading = true,
 }) => {
-  const isWeb = Platform.OS === 'web';
-
   return (
     <Text
       onLayout={onLayout}
       onPress={() => onToggle(verse.verseNumber)}
-      accessibilityRole={isWeb ? undefined : 'button'}
-      accessibilityState={isWeb ? undefined : { selected: isSelected }}
-      accessibilityHint={
-        isWeb ? undefined : 'Selects this verse to link, share or find related passages'
-      }
+      {...verseA11yProps(isSelected)}
       style={[
         styles.verseTextUnit,
         isSelected && styles.verseSelected,

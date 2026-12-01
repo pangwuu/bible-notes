@@ -26,6 +26,24 @@ const mockSetOptions = jest.fn((options) => {
   // console.log('mockSetOptions call:', options.title, typeof options.headerRight);
 });
 
+// Paper's Menu needs real layout measurement to open, so render the items flat.
+jest.mock('../../src/components/HeaderOverflowMenu', () => {
+  const { Pressable, Text, View } = require('react-native');
+  return {
+    __esModule: true,
+    default: ({ items }: { items: { label: string; onPress: () => void }[] }) => (
+      <View>
+        <Pressable testID="header-overflow-menu" />
+        {items.map((item) => (
+          <Pressable key={item.label} onPress={item.onPress}>
+            <Text>{item.label}</Text>
+          </Pressable>
+        ))}
+      </View>
+    ),
+  };
+});
+
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ id: 'test_note_id' }),
   useRouter: () => ({
@@ -214,19 +232,29 @@ describe('Area 3: Note Detail Screen 404 & Authorization Bounds', () => {
 
     // Render header actions component
     const HeaderActions = lastCall.headerRight;
-    const headerScreen = await render(<HeaderActions />);
+    const headerScreen = await render(
+      <PaperProvider>
+        <HeaderActions />
+      </PaperProvider>
+    );
 
-    const trashBtn = headerScreen.getByTestId('ionicon-trash-outline');
-    expect(trashBtn).toBeTruthy();
+    expect(headerScreen.getByText('Edit')).toBeTruthy();
+    // Delete lives in the "…" menu rather than next to Edit.
+    const pressDelete = async () => {
+      await act(async () => {
+        fireEvent.press(headerScreen.getByTestId('header-overflow-menu'));
+      });
+      await act(async () => {
+        fireEvent.press(headerScreen.getByText('Delete Note'));
+      });
+    };
 
     // Deleting is undoable (Undo bar + Recently Deleted), so there's no confirmation step.
     (notesService.deleteNote as jest.Mock).mockRejectedValueOnce(
       new Error('Cloud Firestore delete failed')
     );
 
-    await act(async () => {
-      fireEvent.press(trashBtn);
-    });
+    await pressDelete();
 
     expect(Alert.alert).toHaveBeenCalledWith(
       'Error',
@@ -240,9 +268,7 @@ describe('Area 3: Note Detail Screen 404 & Authorization Bounds', () => {
     const deletedNotices: any[] = [];
     const stopListening = onNoteDeleted((n) => deletedNotices.push(n));
 
-    await act(async () => {
-      fireEvent.press(trashBtn);
-    });
+    await pressDelete();
 
     expect(Alert.alert).not.toHaveBeenCalled();
     expect(notesService.deleteNote).toHaveBeenCalledWith('test_note_id');

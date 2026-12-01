@@ -58,6 +58,8 @@ import { carrySectionsToTemplate } from '../../src/utils/templateSwitch';
 import { findCanonicalBook } from '../../src/constants/bibleData';
 import { createPassageReference, formatSegmentDisplay } from '../../src/utils/passageParser';
 import { useReaderFontSize } from '../../src/hooks/useReaderFontSize';
+import { useIsTyping } from '../../src/hooks/useIsTyping';
+import HeaderOverflowMenu from '../../src/components/HeaderOverflowMenu';
 import { useVersePreview } from '../../src/hooks/useVersePreview';
 import TOCSegmentBar from '../../src/components/note/TOCSegmentBar';
 import { safeStorage } from '../../src/utils/safeStorage';
@@ -166,6 +168,7 @@ export default function NoteEditScreen() {
   // Note State - defaults to null for new notes so users choose their own passage
   const [passage, setPassage] = useState<PassageReference | null>(null);
   const { readerFontSize, setReaderFontSize } = useReaderFontSize(16);
+  const { isTyping, stopTyping } = useIsTyping();
   const [activeSegmentIndex, setActiveSegmentIndex] = useState<number | null>(null);
 
   const activeSegmentPassage = useMemo(() => {
@@ -1169,56 +1172,68 @@ export default function NoteEditScreen() {
     }
   })();
 
-  // Navigation Header Setup
+  // Header follows Apple Notes: Back (which saves) on the leading edge; "…" and, only
+  // while typing, Done on the trailing edge. Autosave is silent unless it fails.
   useLayoutEffect(() => {
+    const syncFailed = saveStatus === 'error';
     navigation.setOptions({
       title: id ? 'Edit note' : 'New note',
+      headerTitle: () => null,
+      headerBackVisible: false,
       headerLeft: () => (
         <Pressable
           onPress={() => handleDone()}
           disabled={isSaving}
-          style={styles.headerButton}
+          style={[styles.headerBackButton, isSaving && { opacity: 0.6 }]}
           hitSlop={8}
           accessibilityRole="button"
-          accessibilityLabel="Done, save and close"
+          accessibilityLabel="Back, saves your note"
         >
-          <Text style={[styles.headerDoneText, isSaving && { opacity: 0.6 }]}>Done</Text>
+          <Ionicons name="chevron-back" size={28} color={colors.accent.keyIdea} />
+          <Text style={styles.headerBackText}>Back</Text>
         </Pressable>
       ),
       headerRight: () => (
         <View style={styles.headerRightRow}>
-          {statusLabel ? (
+          {syncFailed ? (
             <Pressable
-              onPress={saveStatus === 'error' ? () => runRemoteSave() : undefined}
-              disabled={saveStatus !== 'error' || !currentNoteIdRef.current}
-              accessibilityRole={saveStatus === 'error' ? 'button' : 'text'}
-              accessibilityLabel={saveStatus === 'error' ? `${statusLabel}. Tap to retry` : statusLabel}
+              onPress={() => runRemoteSave()}
+              disabled={!currentNoteIdRef.current}
+              style={styles.headerIconButton}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel={`${statusLabel}. Tap to retry`}
               accessibilityLiveRegion="polite"
-              hitSlop={8}
             >
-              <Text
-                style={[
-                  styles.headerStatusText,
-                  saveStatus === 'error' && styles.headerStatusError,
-                ]}
-              >
-                {statusLabel}
-              </Text>
+              <Ionicons name="cloud-offline-outline" size={22} color={colors.accent.danger} />
             </Pressable>
           ) : null}
-          <Pressable
-            onPress={handleDiscard}
-            style={styles.headerDiscardButton}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={currentNoteIdRef.current ? 'Discard changes' : 'Discard note'}
-          >
-            <Text style={styles.headerDiscardText}>Discard</Text>
-          </Pressable>
+          <HeaderOverflowMenu
+            accessibilityLabel="Note actions"
+            items={[
+              {
+                label: currentNoteIdRef.current ? 'Discard Changes' : 'Delete Note',
+                icon: currentNoteIdRef.current ? 'arrow-undo-outline' : 'trash-outline',
+                destructive: true,
+                onPress: handleDiscard,
+              },
+            ]}
+          />
+          {isTyping ? (
+            <Pressable
+              onPress={stopTyping}
+              style={styles.headerTextButton}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Done, hide keyboard"
+            >
+              <Text style={styles.headerDoneText}>Done</Text>
+            </Pressable>
+          ) : null}
         </View>
       ),
     });
-  }, [navigation, id, isSaving, handleDone, handleDiscard, statusLabel, saveStatus, runRemoteSave]);
+  }, [navigation, id, isSaving, handleDone, handleDiscard, statusLabel, saveStatus, runRemoteSave, isTyping, stopTyping]);
 
   if (loading) {
     return (
@@ -1631,47 +1646,38 @@ const styles = StyleSheet.create({
     paddingTop: spacing.xs,
     paddingBottom: 200, // Consistent 200px whitespace for keyboard clearance & tags menu
   },
-  headerButton: {
-    marginHorizontal: layout.headerEdgeInset,
-    paddingHorizontal: spacing.xs,
-    paddingVertical: 2,
+  headerBackButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 44,
+    marginLeft: layout.headerEdgeInset - 6,
+    paddingRight: spacing.xs,
   },
-  headerDoneText: {
-    ...typography.label,
-    fontSize: 16,
+  headerBackText: {
+    fontSize: 17,
     color: colors.accent.keyIdea,
-    fontWeight: '600',
+    marginLeft: -3,
   },
   headerRightRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    marginRight: layout.headerEdgeInset,
+    marginRight: layout.headerEdgeInset - 6,
   },
-  headerStatusText: {
-    ...typography.caption,
-    color: colors.text.secondary,
+  headerTextButton: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xs,
   },
-  headerStatusError: {
-    color: colors.accent.danger,
+  headerDoneText: {
+    fontSize: 17,
+    color: colors.accent.keyIdea,
     fontWeight: '600',
   },
   headerIconButton: {
-    width: 32,
-    height: 32,
+    width: 36,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  headerDiscardButton: {
-    minHeight: 32,
-    paddingHorizontal: spacing.xs,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerDiscardText: {
-    ...typography.label,
-    fontSize: 14,
-    color: colors.accent.danger,
   },
   recoveryBanner: {
     flexDirection: 'row',
