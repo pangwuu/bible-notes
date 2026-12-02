@@ -22,7 +22,9 @@ import {
   draftKeyForNote,
 } from '../../src/services/noteDraftStore';
 
-const mockBack = jest.fn();
+// Like the real stack, leaving the screen emits beforeRemove to the editor.
+let mockBeforeRemove: ((e: any) => void) | null = null;
+const mockBack = jest.fn(() => mockBeforeRemove?.({ data: { action: { type: 'GO_BACK' } } }));
 const mockReplace = jest.fn();
 const mockPush = jest.fn();
 const mockCanGoBack = jest.fn(() => true);
@@ -58,7 +60,12 @@ jest.mock('expo-router', () => ({
   }),
   useNavigation: () => ({
     setOptions: mockNavigationSetOptions,
-    addListener: jest.fn(() => () => {}),
+    addListener: jest.fn((event: string, listener: (e: any) => void) => {
+      if (event === 'beforeRemove') mockBeforeRemove = listener;
+      return () => {
+        if (mockBeforeRemove === listener) mockBeforeRemove = null;
+      };
+    }),
     removeListener: jest.fn(),
   }),
   useLocalSearchParams: () => mockLocalSearchParams,
@@ -242,7 +249,7 @@ describe('NoteEditScreen (app/note/edit.tsx)', () => {
     expect(mockPush).toHaveBeenCalledWith('/bible-versions');
   });
 
-  test('Back on a new note without a passage asks for one instead of losing the writing', async () => {
+  test('Back on a new note without a passage leaves and keeps it as an unfinished draft', async () => {
     const { getByPlaceholderText } = await render(<NoteEditScreen />);
 
     await act(async () => {
@@ -253,6 +260,28 @@ describe('NoteEditScreen (app/note/edit.tsx)', () => {
     const { getByText } = await render(<HeaderLeft />);
     await act(async () => {
       fireEvent.press(getByText('Back'));
+    });
+
+    expect(mockBack).toHaveBeenCalled();
+    expect(Alert.alert).not.toHaveBeenCalled();
+    expect(notesService.createNote).not.toHaveBeenCalled();
+    await waitFor(async () => {
+      const drafts = await listNewNoteDrafts('author_1');
+      expect(drafts[0]?.payload.title).toBe('No passage title');
+    });
+  });
+
+  test('the tick on a new note without a passage asks for one instead of losing the writing', async () => {
+    const { getByPlaceholderText } = await render(<NoteEditScreen />);
+
+    await act(async () => {
+      fireEvent.changeText(getByPlaceholderText('Title (optional)'), 'No passage title');
+    });
+
+    const HeaderRight = lastNavOptions.headerRight;
+    const { getByLabelText } = await render(<HeaderRight />);
+    await act(async () => {
+      fireEvent.press(getByLabelText('Done, save note'));
     });
 
     expect(Alert.alert).toHaveBeenCalledWith(
@@ -268,11 +297,12 @@ describe('NoteEditScreen (app/note/edit.tsx)', () => {
     expect(mockBack).not.toHaveBeenCalled();
   });
 
-  test('header keeps Done hidden until typing and puts delete in the menu', async () => {
+  test('header shows a tick after the menu and puts delete in the menu', async () => {
     await render(<NoteEditScreen />);
     const HeaderRight = lastNavOptions.headerRight;
-    const { queryByText, getByText } = await render(<HeaderRight />);
+    const { queryByText, getByText, getByLabelText } = await render(<HeaderRight />);
     expect(queryByText('Done')).toBeNull();
+    expect(getByLabelText('Done, save note')).toBeTruthy();
     expect(getByText('Delete Note')).toBeTruthy();
     expect(lastNavOptions.headerBackVisible).toBe(false);
   });
@@ -437,6 +467,44 @@ describe('NoteEditScreen (app/note/edit.tsx)', () => {
       expect(mockBack).toHaveBeenCalled();
     });
     expect(await loadDraft('note_draft:author_1:new:create1')).toBeNull();
+  });
+});
+
+describe('NoteEditScreen tick', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    lastNavOptions = {};
+    mockLocalSearchParams = {};
+  });
+
+  test('saves a new note with a passage and leaves without saving it twice', async () => {
+    await saveDraft({
+      key: 'note_draft:author_1:new:tick1',
+      payload: {
+        title: 'Ticked note',
+        passage: mockExistingNote.passage,
+        templateId: 'swedish',
+        sections: mockExistingNote.sections!,
+        tags: [],
+        visibility: 'friends',
+      },
+      savedAt: Date.now(),
+    });
+    mockLocalSearchParams = { draft: 'note_draft:author_1:new:tick1' } as any;
+    (notesService.createNote as jest.Mock).mockResolvedValue({ ...mockExistingNote, id: 'created_tick' });
+
+    const { findByDisplayValue } = await render(<NoteEditScreen />);
+    await findByDisplayValue('Ticked note');
+
+    const HeaderRight = lastNavOptions.headerRight;
+    const { getByLabelText } = await render(<HeaderRight />);
+    await act(async () => {
+      fireEvent.press(getByLabelText('Done, save note'));
+    });
+
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(notesService.createNote).toHaveBeenCalledTimes(1);
+    expect(await loadDraft('note_draft:author_1:new:tick1')).toBeNull();
   });
 });
 

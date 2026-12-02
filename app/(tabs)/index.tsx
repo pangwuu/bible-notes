@@ -15,6 +15,7 @@ import { RandomReflectionCard } from '../../src/components/RandomReflectionCard'
 import DashboardGreeting from '../../src/components/DashboardGreeting';
 import InstallAppCard from '../../src/components/InstallAppCard';
 import AddNoteFAB from '../../src/components/AddNoteFAB';
+import UnfinishedDrafts from '../../src/components/UnfinishedDrafts';
 import safeStorage from '../../src/utils/safeStorage';
 import FriendActivityLoadingIndicator from '../../src/components/FriendActivityLoadingIndicator';
 import {
@@ -161,6 +162,8 @@ export default function DashboardScreen() {
         <DashboardGreeting />
 
         <InstallAppCard dismissible />
+
+        <UnfinishedDrafts uid={user?.uid} />
 
         {/* SECTION 1: RECENT NOTES */}
         <View style={styles.sectionHeaderRow}>

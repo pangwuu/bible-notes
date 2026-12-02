@@ -45,6 +45,7 @@ import * as notesService from '../../src/services/notesService';
 import { updateUserProfile } from '../../src/services/authService';
 import { notifyFriendsOfNoteOverlap } from '../../src/services/noteOverlapService';
 import { useAuth } from '../../src/context/AuthContext';
+import { announceNotesChanged } from '../../src/state/noteTrash';
 import {
   buildLinkedVerseMap,
   formatVerseReferenceTag,
@@ -58,7 +59,6 @@ import { carrySectionsToTemplate } from '../../src/utils/templateSwitch';
 import { findCanonicalBook } from '../../src/constants/bibleData';
 import { createPassageReference, formatSegmentDisplay } from '../../src/utils/passageParser';
 import { useReaderFontSize } from '../../src/hooks/useReaderFontSize';
-import { useIsTyping } from '../../src/hooks/useIsTyping';
 import HeaderOverflowMenu from '../../src/components/HeaderOverflowMenu';
 import { useVersePreview } from '../../src/hooks/useVersePreview';
 import TOCSegmentBar from '../../src/components/note/TOCSegmentBar';
@@ -168,7 +168,6 @@ export default function NoteEditScreen() {
   // Note State - defaults to null for new notes so users choose their own passage
   const [passage, setPassage] = useState<PassageReference | null>(null);
   const { readerFontSize, setReaderFontSize } = useReaderFontSize(16);
-  const { isTyping, stopTyping } = useIsTyping();
   const [activeSegmentIndex, setActiveSegmentIndex] = useState<number | null>(null);
 
   const activeSegmentPassage = useMemo(() => {
@@ -221,6 +220,8 @@ export default function NoteEditScreen() {
   const localDraftOkRef = useRef(true);
   const createPromiseRef = useRef<Promise<any> | null>(null);
   const allowLeaveRef = useRef(false);
+  /** Set once the screen is being removed, so late callbacks don't navigate or alert. */
+  const hasLeftRef = useRef(false);
   const originalSnapshotRef = useRef<NoteDraftPayload | null>(null);
   const scheduleRemoteSaveRef = useRef<() => void>(() => {});
   const customTemplatesRef = useRef(profile?.custom_templates);
@@ -826,8 +827,9 @@ export default function NoteEditScreen() {
   // Every change is written to a device-local draft ~800ms after typing stops.
   // Notes that already exist in Firestore are also synced ~3s after typing stops
   // (and at least every 15s while typing continues). New notes are only created
-  // in Firestore when the user taps Done, because creating a note notifies
-  // friends and they shouldn't be pinged about half-written notes.
+  // in Firestore when the user leaves the editor (tick, Back or swipe), because
+  // creating a note notifies friends and they shouldn't be pinged about
+  // half-written notes.
   // ---------------------------------------------------------------------------
 
   const getDraftKey = useCallback((): string | null => {
@@ -993,7 +995,7 @@ export default function NoteEditScreen() {
   // Write the draft immediately when the app is backgrounded or the tab is hidden.
   useEffect(() => {
     const flush = () => {
-      if (isDirtyRef.current) writeLocalDraft();
+      if (isDirtyRef.current && !hasLeftRef.current) writeLocalDraft();
     };
     const appStateSub = AppState.addEventListener('change', (state) => {
       if (state !== 'active') flush();
@@ -1018,15 +1020,57 @@ export default function NoteEditScreen() {
     };
   }, [writeLocalDraft]);
 
-  // Safe back navigation helper to prevent unhandled GO_BACK actions
-  const navigateBack = useCallback(() => {
-    allowLeaveRef.current = true;
+  const goBack = useCallback(() => {
     if (router.canGoBack()) {
       router.back();
     } else {
       router.replace('/(tabs)/notes');
     }
   }, [router]);
+
+  /** Leaves after the editor has already saved or discarded, skipping the leave-save. */
+  const navigateBack = useCallback(() => {
+    allowLeaveRef.current = true;
+    goBack();
+  }, [goBack]);
+
+  /**
+   * Saves without blocking when the user leaves any way other than the tick
+   * (Back, swipe-back, Android back, browser back). Leaving can't be held up on
+   * these paths: iOS's swipe gesture dismisses the screen natively before JS can
+   * stop it. So the local draft is written first, then new notes with a passage
+   * are published and existing notes synced. If that fails the draft stays on the
+   * device and appears on Home as an unfinished note.
+   */
+  const saveOnLeave = useCallback(() => {
+    if (localTimerRef.current) {
+      clearTimeout(localTimerRef.current);
+      localTimerRef.current = null;
+    }
+    const payload = latestRef.current;
+
+    if (!currentNoteIdRef.current) {
+      if (!draftHasContent(payload)) {
+        discardLocalDraft();
+        return;
+      }
+      writeLocalDraft()
+        .then(async () => {
+          if (!payload.passage) return;
+          await persistToServer();
+          announceNotesChanged();
+        })
+        .catch(() => {});
+      return;
+    }
+
+    if (isDirtyRef.current || remoteTimerRef.current) {
+      writeLocalDraft()
+        .then(() => runRemoteSave())
+        .then(() => announceNotesChanged())
+        .catch(() => {});
+    }
+  }, [discardLocalDraft, writeLocalDraft, persistToServer, runRemoteSave]);
 
   /**
    * Leaves the editor, making sure nothing is lost: new notes are created,
@@ -1037,6 +1081,7 @@ export default function NoteEditScreen() {
     async (leave: () => void = navigateBack) => {
       if (isSavingRef.current) return;
       const finish = () => {
+        if (hasLeftRef.current) return;
         allowLeaveRef.current = true;
         leave();
       };
@@ -1093,6 +1138,7 @@ export default function NoteEditScreen() {
         finish();
       } catch {
         setSaveStatus('error');
+        if (hasLeftRef.current) return;
         Alert.alert(
           "Couldn't reach the server",
           'Your note is saved on this device and will finish syncing when you are back online.',
@@ -1144,17 +1190,18 @@ export default function NoteEditScreen() {
     );
   }, [discardLocalDraft, navigateBack, applyPayload]);
 
-  // Every way of leaving (header, swipe-back, Android back) goes through handleDone.
+  // Every removal of this screen passes through here. The tick and discard flows
+  // have already saved, so only the other ways of leaving need saveOnLeave.
   useEffect(() => {
-    const unsubscribe = navigation.addListener?.('beforeRemove', (e: any) => {
-      if (allowLeaveRef.current) return;
-      e.preventDefault();
-      handleDone(() => navigation.dispatch(e.data.action));
+    const unsubscribe = navigation.addListener?.('beforeRemove', () => {
+      const alreadyHandled = allowLeaveRef.current || hasLeftRef.current;
+      hasLeftRef.current = true;
+      if (!alreadyHandled) saveOnLeave();
     });
     return () => {
       if (typeof unsubscribe === 'function') unsubscribe();
     };
-  }, [navigation, handleDone]);
+  }, [navigation, saveOnLeave]);
 
   const statusLabel = (() => {
     if (isSaving) return 'Saving…';
@@ -1172,8 +1219,9 @@ export default function NoteEditScreen() {
     }
   })();
 
-  // Header follows Apple Notes: Back (which saves) on the leading edge; "…" and, only
-  // while typing, Done on the trailing edge. Autosave is silent unless it fails.
+  // Header follows Apple Notes: Back on the leading edge, then "…" and a tick on the
+  // trailing edge. The tick finishes the note; Back and swipe save in the background.
+  // Autosave is silent unless it fails.
   useLayoutEffect(() => {
     const syncFailed = saveStatus === 'error';
     navigation.setOptions({
@@ -1182,9 +1230,8 @@ export default function NoteEditScreen() {
       headerBackVisible: false,
       headerLeft: () => (
         <Pressable
-          onPress={() => handleDone()}
-          disabled={isSaving}
-          style={[styles.headerBackButton, isSaving && { opacity: 0.6 }]}
+          onPress={goBack}
+          style={styles.headerBackButton}
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel="Back, saves your note"
@@ -1219,21 +1266,24 @@ export default function NoteEditScreen() {
               },
             ]}
           />
-          {isTyping ? (
-            <Pressable
-              onPress={stopTyping}
-              style={styles.headerTextButton}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="Done, hide keyboard"
-            >
-              <Text style={styles.headerDoneText}>Done</Text>
-            </Pressable>
-          ) : null}
+          <Pressable
+            onPress={() => handleDone()}
+            disabled={isSaving}
+            style={[styles.headerDoneButton, isSaving && { opacity: 0.6 }]}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel={isSaving ? 'Saving note' : 'Done, save note'}
+          >
+            {isSaving ? (
+              <ActivityIndicator size="small" color={colors.bg.base} />
+            ) : (
+              <Ionicons name="checkmark" size={20} color={colors.bg.base} />
+            )}
+          </Pressable>
         </View>
       ),
     });
-  }, [navigation, id, isSaving, handleDone, handleDiscard, statusLabel, saveStatus, runRemoteSave, isTyping, stopTyping]);
+  }, [navigation, id, isSaving, goBack, handleDone, handleDiscard, statusLabel, saveStatus, runRemoteSave]);
 
   if (loading) {
     return (
@@ -1663,15 +1713,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginRight: layout.headerEdgeInset - 6,
   },
-  headerTextButton: {
-    minHeight: 44,
+  headerDoneButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    marginLeft: spacing.xs,
+    alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: spacing.xs,
-  },
-  headerDoneText: {
-    fontSize: 17,
-    color: colors.accent.keyIdea,
-    fontWeight: '600',
+    backgroundColor: colors.accent.keyIdea,
   },
   headerIconButton: {
     width: 36,

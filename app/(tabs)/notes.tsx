@@ -17,15 +17,14 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, radii, typography } from '../../src/constants/theme';
 import * as notesService from '../../src/services/notesService';
-import { Note, formatPassageDisplay } from '../../src/types/note';
+import { Note } from '../../src/types/note';
 import { useAuth } from '../../src/context/AuthContext';
 import NoteCard from '../../src/components/NoteCard';
 import EmptyState from '../../src/components/EmptyState';
 import AddNoteFAB from '../../src/components/AddNoteFAB';
 import { findCanonicalBook, CANONICAL_BOOKS } from '../../src/constants/bibleData';
-import { NoteDraft, listNewNoteDrafts, clearDraft } from '../../src/services/noteDraftStore';
+import UnfinishedDrafts from '../../src/components/UnfinishedDrafts';
 import { onNotesChanged } from '../../src/state/noteTrash';
-import { Alert } from '../../src/utils/alert';
 
 export default function NotesBrowserScreen() {
   const router = useRouter();
@@ -35,22 +34,12 @@ export default function NotesBrowserScreen() {
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [loadError, setLoadError] = useState<boolean>(false);
-  const [drafts, setDrafts] = useState<NoteDraft[]>([]);
   const [viewMode, setViewMode] = useState<'book' | 'tag'>('book');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
 
   const loadNotes = useCallback(async () => {
     if (!user?.uid) return;
-    listNewNoteDrafts(user.uid)
-      .then((found) =>
-        setDrafts((prev) =>
-          prev.length === found.length && prev.every((d, i) => d.key === found[i].key && d.savedAt === found[i].savedAt)
-            ? prev
-            : found
-        )
-      )
-      .catch(() => {});
     try {
       const data = await notesService.getUserNotes(user.uid);
       setNotes(data);
@@ -242,54 +231,7 @@ export default function NotesBrowserScreen() {
           </View>
         )}
 
-        {drafts.map((draft) => {
-          const draftLabel =
-            draft.payload.title.trim() ||
-            (draft.payload.passage ? formatPassageDisplay(draft.payload.passage) : 'No passage yet');
-          return (
-            <View key={draft.key} style={styles.draftCard}>
-              <Ionicons name="create-outline" size={18} color={colors.accent.keyIdea} />
-              <View style={styles.draftTextCol}>
-                <Text style={styles.draftTitle}>Unfinished note</Text>
-                <Text style={styles.draftMeta} numberOfLines={1}>
-                  {draftLabel}
-                </Text>
-              </View>
-              <Pressable
-                onPress={() => {
-                  Alert.alert(
-                    'Discard unfinished note?',
-                    'Everything you wrote in this unfinished note will be deleted.',
-                    [
-                      { text: 'Keep draft', style: 'cancel' },
-                      {
-                        text: 'Discard',
-                        style: 'destructive',
-                        onPress: () => {
-                          clearDraft(draft.key);
-                          setDrafts((prev) => prev.filter((d) => d.key !== draft.key));
-                        },
-                      },
-                    ]
-                  );
-                }}
-                style={styles.draftButton}
-                accessibilityRole="button"
-                accessibilityLabel={`Discard unfinished note: ${draftLabel}`}
-              >
-                <Text style={[styles.draftButtonText, styles.draftButtonMuted]}>Discard</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => router.push({ pathname: '/note/edit', params: { draft: draft.key } })}
-                style={styles.draftButton}
-                accessibilityRole="button"
-                accessibilityLabel={`Resume unfinished note: ${draftLabel}`}
-              >
-                <Text style={styles.draftButtonText}>Resume</Text>
-              </Pressable>
-            </View>
-          );
-        })}
+        <UnfinishedDrafts uid={user?.uid} />
 
         {loading && notes.length === 0 ? (
           <View accessibilityLabel="Loading notes" accessibilityRole="progressbar">
@@ -392,44 +334,6 @@ const styles = StyleSheet.create({
   container: {
     padding: spacing.md,
     paddingBottom: 80,
-  },
-  draftCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    padding: spacing.md,
-    marginBottom: spacing.md,
-    backgroundColor: colors.bg.surface,
-    borderRadius: radii.content,
-    borderWidth: 1,
-    borderColor: colors.border.hairline,
-    borderLeftWidth: 3,
-    borderLeftColor: colors.accent.keyIdea,
-  },
-  draftTextCol: {
-    flex: 1,
-    minWidth: 0,
-  },
-  draftTitle: {
-    ...typography.label,
-    color: colors.text.primary,
-  },
-  draftMeta: {
-    ...typography.caption,
-    color: colors.text.secondary,
-  },
-  draftButton: {
-    minHeight: 36,
-    paddingHorizontal: spacing.sm,
-    justifyContent: 'center',
-  },
-  draftButtonText: {
-    ...typography.label,
-    color: colors.accent.keyIdea,
-    fontWeight: '600',
-  },
-  draftButtonMuted: {
-    color: colors.text.secondary,
   },
   errorRow: {
     flexDirection: 'row',
