@@ -13,6 +13,7 @@ import {
   formatCompositionAccessibilitySummary,
 } from '../utils/noteComposition';
 import { NoteCompositionSpine } from './NoteCompositionSpine';
+import { formatShortNoteDate } from '../utils/notesLibrary';
 
 export interface NoteCardProps {
   note: Note;
@@ -64,6 +65,10 @@ export const NoteCard: React.FC<NoteCardProps> = ({ note, onPress, style }) => {
     ? note.passage.display || note.passage.displayString || formatPassageDisplay(note.passage)
     : 'Scripture Note';
 
+  const dateLabel = formatShortNoteDate(
+    note.updatedAt ?? note.updated_at ?? note.createdAt ?? note.created_at
+  );
+
   const accessibilityLabel = compositionSummary
     ? `Note on ${passageDisplay}. ${compositionSummary}`
     : `Note on ${passageDisplay}`;
@@ -98,46 +103,50 @@ export const NoteCard: React.FC<NoteCardProps> = ({ note, onPress, style }) => {
               </Text>
             )}
           </View>
-          <View style={styles.indicators}>
-            {/* Visibility indicator pill showing whether note is shared with friends or private */}
-            <View style={styles.visBadge}>
-              <Ionicons
-                name={note.visibility === 'friends' ? 'people' : 'lock-closed'}
-                size={12}
-                color={colors.textSecondary}
-              />
-              <Text style={styles.visBadgeText}>
-                {note.visibility === 'friends' ? 'Friends' : 'Private'}
+          <View style={styles.metaColumn}>
+            {dateLabel ? (
+              <Text style={styles.dateLabel} numberOfLines={1}>
+                {dateLabel}
               </Text>
-            </View>
+            ) : null}
+            <View style={styles.indicators}>
+              {/* Quiet social indicator only when shared with friends */}
+              {note.visibility === 'friends' ? (
+                <Ionicons
+                  name="people"
+                  size={13}
+                  color={colors.accentSocial}
+                />
+              ) : null}
 
-            {note.sections && note.sections.length > 0 ? (
-              <>
-                {visibleSections.map((sec) => (
-                  <TemplateIcon
-                    key={sec.id}
-                    name={sec.icon || 'document-text-outline'}
-                    size={13}
-                    color={getSectionColor(sec.id, sec.color)}
-                  />
-                ))}
-                {hiddenSectionCount > 0 ? (
-                  <Text style={styles.moreIconsText}>+{hiddenSectionCount}</Text>
-                ) : null}
-              </>
-            ) : (
-              <>
-                {note.lightContent ? (
-                  <Ionicons name="bulb-outline" size={13} color={colors.accentKeyIdea} />
-                ) : null}
-                {note.questionContent ? (
-                  <Ionicons name="help-circle-outline" size={13} color={colors.accentQuestion} />
-                ) : null}
-                {note.arrowContent ? (
-                  <Ionicons name="footsteps-outline" size={13} color={colors.accentApplication} />
-                ) : null}
-              </>
-            )}
+              {note.sections && note.sections.length > 0 ? (
+                <>
+                  {visibleSections.map((sec) => (
+                    <TemplateIcon
+                      key={sec.id}
+                      name={sec.icon || 'document-text-outline'}
+                      size={13}
+                      color={getSectionColor(sec.id, sec.color)}
+                    />
+                  ))}
+                  {hiddenSectionCount > 0 ? (
+                    <Text style={styles.moreIconsText}>+{hiddenSectionCount}</Text>
+                  ) : null}
+                </>
+              ) : (
+                <>
+                  {note.lightContent ? (
+                    <Ionicons name="bulb-outline" size={13} color={colors.accentKeyIdea} />
+                  ) : null}
+                  {note.questionContent ? (
+                    <Ionicons name="help-circle-outline" size={13} color={colors.accentQuestion} />
+                  ) : null}
+                  {note.arrowContent ? (
+                    <Ionicons name="footsteps-outline" size={13} color={colors.accentApplication} />
+                  ) : null}
+                </>
+              )}
+            </View>
           </View>
         </View>
 
@@ -153,11 +162,14 @@ export const NoteCard: React.FC<NoteCardProps> = ({ note, onPress, style }) => {
 
         {note.tags && note.tags.length > 0 ? (
           <View style={styles.tagRow}>
-            {note.tags.map((tag) => (
+            {note.tags.slice(0, 2).map((tag) => (
               <View key={tag} style={styles.tagChip}>
                 <Text style={styles.tagText}>#{tag}</Text>
               </View>
             ))}
+            {note.tags.length > 2 ? (
+              <Text style={styles.extraTagsText}>+{note.tags.length - 2}</Text>
+            ) : null}
           </View>
         ) : null}
       </View>
@@ -185,11 +197,12 @@ const styles = StyleSheet.create({
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     marginBottom: spacing.xs,
   },
   titleColumn: {
     flex: 1,
+    minWidth: 0,
     marginRight: spacing.sm,
   },
   noteTitle: {
@@ -209,6 +222,15 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     flex: 1,
     marginRight: spacing.sm,
+  },
+  metaColumn: {
+    alignItems: 'flex-end',
+    gap: 4,
+    flexShrink: 0,
+  },
+  dateLabel: {
+    fontSize: 12,
+    color: colors.textSecondary,
   },
   indicators: {
     flexDirection: 'row',
@@ -242,6 +264,7 @@ const styles = StyleSheet.create({
   tagRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    alignItems: 'center',
     gap: spacing.xs,
     marginTop: spacing.xs,
   },
@@ -258,22 +281,10 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     fontWeight: '400',
   },
-  visBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: colors.bgSurfaceRaised,
-    borderRadius: radius.control,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderWidth: 1,
-    borderColor: colors.borderHairline,
-    marginRight: 2,
-  },
-  visBadgeText: {
-    fontSize: 10,
+  extraTagsText: {
+    fontSize: 12,
+    color: colors.textDisabled,
     fontWeight: '500',
-    color: colors.textSecondary,
   },
 });
 

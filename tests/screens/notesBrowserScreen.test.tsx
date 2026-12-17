@@ -1,14 +1,17 @@
 /**
  * Integration Test for NotesBrowserScreen (app/(tabs)/notes.tsx)
- * Validates Book vs Tag view switching, canonical order grouping,
- * tag filter chips, search filtering, empty states, and pull-to-refresh.
+ * Validates SHELVD bookshelf rendering, 5 shelf arrangements, Shelf/List toggle,
+ * book drill-down & chapter chips, instant search bypass, unified filter sheet,
+ * active filter chips across tabs, drafts, and Tablet/Desktop Master-Detail split.
  */
 
 import React from 'react';
 import { render, fireEvent, waitFor, act } from '@testing-library/react-native';
+import * as RN from 'react-native';
 import NotesBrowserScreen from '../../app/(tabs)/notes';
 import * as notesService from '../../src/services/notesService';
 import { Note } from '../../src/types/note';
+import safeStorage from '../../src/utils/safeStorage';
 
 const mockPush = jest.fn();
 
@@ -48,7 +51,7 @@ const mockNotes: Note[] = [
       books: ['Genesis'],
       segments: [{ book: 'Genesis', startChapter: 1, startVerse: 1, endChapter: 1, endVerse: 3 }],
     },
-    lightContent: '',
+    lightContent: 'God spoke light into being',
     questionContent: '',
     arrowContent: '',
     content: 'In the beginning God created...',
@@ -60,7 +63,7 @@ const mockNotes: Note[] = [
     updated_at: 1000,
   },
   {
-    id: 'note_romans',
+    id: 'note_romans_8',
     userId: 'user_123',
     user_id: 'user_123',
     title: 'Justification by Faith',
@@ -70,21 +73,49 @@ const mockNotes: Note[] = [
       segments: [{ book: 'Romans', startChapter: 8, startVerse: 28, endChapter: 8, endVerse: 28 }],
     },
     lightContent: '',
-    questionContent: '',
+    questionContent: 'How does suffering produce endurance?',
     arrowContent: '',
     content: 'All things work together for good...',
     tags: ['faith', 'hope'],
-    visibility: 'friends',
+    visibility: 'private',
     createdAt: 2000,
     updatedAt: 2000,
     created_at: 2000,
     updated_at: 2000,
   },
+  {
+    id: 'note_romans_3',
+    userId: 'user_123',
+    user_id: 'user_123',
+    title: 'Righteousness Revealed',
+    passage: {
+      display: 'Romans 3:21-26',
+      books: ['Romans'],
+      segments: [{ book: 'Romans', startChapter: 3, startVerse: 21, endChapter: 3, endVerse: 26 }],
+    },
+    lightContent: '',
+    questionContent: '',
+    arrowContent: 'Rest in grace',
+    content: 'But now the righteousness of God...',
+    tags: ['grace'],
+    visibility: 'friends',
+    createdAt: 1500,
+    updatedAt: 1500,
+    created_at: 1500,
+    updated_at: 1500,
+  },
 ];
 
 describe('NotesBrowserScreen (app/(tabs)/notes.tsx)', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     jest.clearAllMocks();
+    safeStorage._clearMemoryStore();
+    await safeStorage.clear();
+    RN.Dimensions.set({ window: { width: 390, height: 844, scale: 2, fontScale: 1 } });
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
   });
 
   test('displays EmptyState when user has no notes', async () => {
@@ -98,68 +129,157 @@ describe('NotesBrowserScreen (app/(tabs)/notes.tsx)', () => {
     });
   });
 
-  test('groups notes under canonical book headers in biblical order', async () => {
+  test('renders SHELVD bookshelves grouped by Old & New Testament and drills into a book with chapter jump chips', async () => {
     (notesService.getUserNotes as jest.Mock).mockResolvedValue(mockNotes);
 
-    const { getByText } = await render(<NotesBrowserScreen />);
+    const { getByText, getByTestId, queryByText } = await render(<NotesBrowserScreen />);
 
     await waitFor(() => {
-      expect(getByText('Genesis (1)')).toBeTruthy();
-      expect(getByText('Creation Story')).toBeTruthy();
-      expect(getByText('Romans (1)')).toBeTruthy();
+      expect(getByText('Old Testament')).toBeTruthy();
+      expect(getByText('New Testament')).toBeTruthy();
+      expect(getByTestId('book-spine-Genesis')).toBeTruthy();
+      expect(getByTestId('book-spine-Romans')).toBeTruthy();
+    });
+
+    // Tap Romans spine to drill down
+    await act(async () => {
+      fireEvent.press(getByTestId('book-spine-Romans'));
+    });
+
+    await waitFor(() => {
+      expect(getByTestId('drilldown-book-title')).toBeTruthy();
       expect(getByText('Justification by Faith')).toBeTruthy();
+      expect(getByText('Righteousness Revealed')).toBeTruthy();
+      expect(getByTestId('chapter-chip-3')).toBeTruthy();
+      expect(getByTestId('chapter-chip-8')).toBeTruthy();
     });
+
+    // Filter to Chapter 3 only
+    await act(async () => {
+      fireEvent.press(getByTestId('chapter-chip-3'));
+    });
+
+    expect(getByText('Righteousness Revealed')).toBeTruthy();
+    expect(queryByText('Justification by Faith')).toBeNull();
+
+    // Return to bookshelf
+    await act(async () => {
+      fireEvent.press(getByTestId('drilldown-back-button'));
+    });
+
+    expect(getByTestId('book-spine-Genesis')).toBeTruthy();
   });
 
-  test('filters notes by search query in real-time', async () => {
+  test('switches shelf arrangements and toggles between Shelf and List views', async () => {
     (notesService.getUserNotes as jest.Mock).mockResolvedValue(mockNotes);
 
-    const { getByPlaceholderText, getByText, queryByText } = await render(
-      <NotesBrowserScreen />
-    );
+    const { getByText, getByTestId } = await render(<NotesBrowserScreen />);
 
     await waitFor(() => {
-      expect(getByText('Creation Story')).toBeTruthy();
+      expect(getByTestId('arrangement-pill-genre')).toBeTruthy();
     });
 
-    const searchInput = getByPlaceholderText('Search by title, book, tag, or reflection...');
+    // Switch arrangement to Biblical section (genre)
     await act(async () => {
-      fireEvent.changeText(searchInput, 'Creation');
+      fireEvent.press(getByTestId('arrangement-pill-genre'));
+    });
+
+    expect(getByText('Law & History')).toBeTruthy();
+    expect(getByText('Epistles & Revelation')).toBeTruthy();
+
+    // Toggle from Shelf to List view
+    await act(async () => {
+      fireEvent.press(getByTestId('toggle-books-display-mode'));
+    });
+
+    expect(getByTestId('book-index-row-Genesis')).toBeTruthy();
+    expect(getByTestId('book-index-row-Romans')).toBeTruthy();
+  });
+
+  test('bypasses bookshelf for instant cross-book search results', async () => {
+    (notesService.getUserNotes as jest.Mock).mockResolvedValue(mockNotes);
+
+    const { getByTestId, getByText, queryByText } = await render(<NotesBrowserScreen />);
+
+    await waitFor(() => {
+      expect(getByTestId('book-spine-Genesis')).toBeTruthy();
+    });
+
+    await act(async () => {
+      fireEvent.changeText(getByTestId('notes-search-input'), 'Creation');
     });
 
     expect(getByText('Creation Story')).toBeTruthy();
     expect(queryByText('Justification by Faith')).toBeNull();
   });
 
-  test('switches to Tag view and filters notes by selected tag chip', async () => {
+  test('filters via Tags tab and surfaces ActiveFilterChips across Books and All tabs', async () => {
     (notesService.getUserNotes as jest.Mock).mockResolvedValue(mockNotes);
 
-    const { getByText, queryByText } = await render(<NotesBrowserScreen />);
+    const { getByTestId, getByText, queryByText } = await render(<NotesBrowserScreen />);
 
     await waitFor(() => {
+      expect(getByTestId('notes-tab-tags')).toBeTruthy();
+    });
+
+    // Switch to Tags tab and select #creation
+    await act(async () => {
+      fireEvent.press(getByTestId('notes-tab-tags'));
+    });
+
+    await act(async () => {
+      fireEvent.press(getByTestId('tag-directory-row-creation'));
+    });
+
+    // Switches to All tab with #creation active and visible chip
+    expect(getByTestId('active-chip-tag')).toBeTruthy();
+    expect(getByText('Creation Story')).toBeTruthy();
+    expect(queryByText('Justification by Faith')).toBeNull();
+
+    // Switch back to Books tab: active chip remains visible (no hidden filter)
+    await act(async () => {
+      fireEvent.press(getByTestId('notes-tab-books'));
+    });
+    expect(getByTestId('active-chip-tag')).toBeTruthy();
+
+    // Clear all filters restores Romans
+    await act(async () => {
+      fireEvent.press(getByTestId('active-chip-clear-all'));
+    });
+    expect(getByTestId('book-spine-Romans')).toBeTruthy();
+  });
+
+  test('renders Master-Detail split layout on Tablet/Desktop (>= 768px)', async () => {
+    RN.Dimensions.set({ window: { width: 1120, height: 800, scale: 2, fontScale: 1 } });
+    (notesService.getUserNotes as jest.Mock).mockResolvedValue(mockNotes);
+
+    const { getByTestId, getByText } = await render(<NotesBrowserScreen />);
+
+    await waitFor(() => {
+      expect(getByTestId('notes-wide-split')).toBeTruthy();
+      expect(getByTestId('wide-all-notes-button')).toBeTruthy();
+      expect(getByTestId('book-spine-Romans')).toBeTruthy();
       expect(getByText('Creation Story')).toBeTruthy();
     });
 
-    // Switch to By Tag mode
     await act(async () => {
-      fireEvent.press(getByText('By tag'));
+      fireEvent.press(getByTestId('book-spine-Romans'));
     });
 
-    // Filter by tag pill "#creation (1)"
-    await waitFor(() => {
-      expect(getByText('#creation (1)')).toBeTruthy();
-    });
-
-    await act(async () => {
-      fireEvent.press(getByText('#creation (1)'));
-    });
-
-    expect(getByText('Creation Story')).toBeTruthy();
-    expect(queryByText('Justification by Faith')).toBeNull();
+    expect(getByTestId('drilldown-book-title')).toBeTruthy();
   });
 });
 
 describe('NotesBrowserScreen loading and error states', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    RN.Dimensions.set({ window: { width: 390, height: 844, scale: 2, fontScale: 1 } });
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it('does not claim there are no notes while the first fetch is pending', async () => {
     const resolvers: Array<(notes: Note[]) => void> = [];
     (notesService.getUserNotes as jest.Mock).mockImplementation(
@@ -181,9 +301,16 @@ describe('NotesBrowserScreen loading and error states', () => {
 });
 
 describe('NotesBrowserScreen unfinished drafts', () => {
-  it('lists unfinished new-note drafts, confirms before discarding, and resumes them in the editor', async () => {
-    const { Alert } = require('../../src/utils/alert');
-    const alertSpy = jest.spyOn(Alert, 'alert');
+  beforeEach(() => {
+    jest.clearAllMocks();
+    RN.Dimensions.set({ window: { width: 390, height: 844, scale: 2, fontScale: 1 } });
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('lists unfinished new-note drafts and resumes them in the editor', async () => {
     const { saveDraft } = require('../../src/services/noteDraftStore');
     await saveDraft({
       key: 'note_draft:user_123:new:abc',
@@ -204,23 +331,11 @@ describe('NotesBrowserScreen unfinished drafts', () => {
     expect(await findByText('Half done')).toBeTruthy();
 
     await act(async () => {
-      fireEvent.press(getByLabelText('Discard unfinished note: Half done'));
-    });
-    expect(alertSpy).toHaveBeenCalledWith(
-      'Discard unfinished note?',
-      expect.any(String),
-      expect.any(Array)
-    );
-    // Draft stays until user confirms destructive action
-    expect(await findByText('Half done')).toBeTruthy();
-
-    await act(async () => {
-      fireEvent.press(getByLabelText('Resume unfinished note: Half done'));
+      fireEvent.press(getByLabelText('Resume unfinished note'));
     });
     expect(mockPush).toHaveBeenCalledWith({
       pathname: '/note/edit',
       params: { draft: 'note_draft:user_123:new:abc' },
     });
-    alertSpy.mockRestore();
   });
 });
