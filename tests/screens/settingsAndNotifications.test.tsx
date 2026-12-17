@@ -240,6 +240,31 @@ describe('Settings Screen & Notifications Screen (app/(tabs)/settings.tsx & app/
       );
       expect(safeStorage.setItem).not.toHaveBeenCalledWith('enable_friends', expect.anything());
     });
+
+    test('turning social features off explains that already-shared notes stay visible to friends', async () => {
+      (authService.updateUserProfile as jest.Mock).mockResolvedValue(undefined);
+      const { getByLabelText, getByText, queryByText } = await renderWithPaper(<SettingsScreen />);
+
+      expect(queryByText('Turning off Social & Friends')).toBeNull();
+
+      await act(async () => {
+        fireEvent(getByLabelText('Social & Friends features'), 'valueChange', false);
+      });
+
+      expect(getByText('Turning off Social & Friends')).toBeTruthy();
+      expect(getByText(/already shared stay visible to your friends/)).toBeTruthy();
+    });
+
+    test('the info button opens the social features explainer without changing the setting', async () => {
+      const { getByText } = await renderWithPaper(<SettingsScreen />);
+
+      await act(async () => {
+        fireEvent.press(getByText('What turning this off does'));
+      });
+
+      expect(getByText('Turning off Social & Friends')).toBeTruthy();
+      expect(authService.updateUserProfile).not.toHaveBeenCalled();
+    });
   });
 
   describe('NotificationsModal', () => {

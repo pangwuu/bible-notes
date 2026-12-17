@@ -81,6 +81,7 @@ export default function SettingsScreen() {
 
   // Logout confirmation dialog state
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
+  const [socialInfoOpen, setSocialInfoOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   // Available templates (built-in + custom)
@@ -242,6 +243,7 @@ export default function SettingsScreen() {
 
   const handleToggleEnableFriends = async (enabled: boolean) => {
     setEnableFriends(enabled);
+    if (!enabled) setSocialInfoOpen(true);
     if (user?.uid) {
       try {
         await updateUserProfile(user.uid, {
@@ -296,7 +298,8 @@ export default function SettingsScreen() {
           <View style={styles.toggleTextContainer}>
             <Text style={styles.cardTitle}>Social & Friends features</Text>
             <Text style={styles.cardDescription}>
-              Enable friend reflections, shared notes, and the Friends tab. Disable if you prefer a solo study experience.
+              Show the Friends tab, notifications and friend reflections. Turning this off makes new
+              notes private, but notes you've already shared stay visible to friends.
             </Text>
           </View>
           <Switch
@@ -306,6 +309,15 @@ export default function SettingsScreen() {
             accessibilityLabel="Social & Friends features"
           />
         </View>
+        <Button
+          mode="text"
+          icon="information-outline"
+          textColor={colors.accentKeyIdea}
+          style={styles.aboutVersionsButton}
+          onPress={() => setSocialInfoOpen(true)}
+        >
+          What turning this off does
+        </Button>
       </View>
 
       {/* Default note template */}
@@ -663,6 +675,42 @@ export default function SettingsScreen() {
           </Dialog.Actions>
         </Dialog>
 
+        <Dialog
+          visible={socialInfoOpen}
+          onDismiss={() => setSocialInfoOpen(false)}
+          style={styles.dialog}
+        >
+          <Dialog.Title style={styles.dialogTitle}>Turning off Social & Friends</Dialog.Title>
+          <Dialog.ScrollArea style={styles.dialogScrollArea}>
+            <ScrollView>
+              <Text style={styles.dialogSubheading}>What changes</Text>
+              <Text style={styles.dialogParagraph}>
+                The Friends tab, notifications and friend reflections are hidden from you.
+              </Text>
+              <Text style={styles.dialogParagraph}>New notes are private.</Text>
+
+              <Text style={styles.dialogSubheading}>Good to know</Text>
+              <Text style={styles.dialogParagraph}>
+                Notes you've already shared stay visible to your friends. To hide one, turn this
+                back on and set it to Private, or delete it.
+              </Text>
+              <Text style={styles.dialogParagraph}>
+                A draft you started as shared is still shared when you finish it. The same goes
+                for editing a shared note or restoring one from Recently Deleted.
+              </Text>
+              <Text style={styles.dialogParagraph}>
+                People can still find you and send friend requests. You'll see them when you turn
+                this back on.
+              </Text>
+            </ScrollView>
+          </Dialog.ScrollArea>
+          <Dialog.Actions>
+            <Button textColor={colors.accentKeyIdea} onPress={() => setSocialInfoOpen(false)}>
+              Got it
+            </Button>
+          </Dialog.Actions>
+        </Dialog>
+
         {/* Clear Cache Confirmation Dialog */}
         <Dialog
           visible={clearCacheDialogOpen}
@@ -855,6 +903,24 @@ const styles = StyleSheet.create({
   dialogDescription: {
     color: colors.textSecondary,
     fontSize: 14,
+  },
+  dialogScrollArea: {
+    borderColor: colors.borderHairline,
+    paddingHorizontal: spacing.lg,
+    maxHeight: 360,
+  },
+  dialogSubheading: {
+    color: colors.textPrimary,
+    fontSize: 14,
+    fontWeight: '600',
+    marginTop: spacing.md,
+    marginBottom: spacing.xs,
+  },
+  dialogParagraph: {
+    color: colors.textSecondary,
+    fontSize: 14,
+    lineHeight: 20,
+    marginBottom: spacing.sm,
   },
   translationChipGrid: {
     flexDirection: 'row',
