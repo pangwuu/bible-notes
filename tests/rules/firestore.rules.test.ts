@@ -10,6 +10,7 @@ import {
   RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import fs from 'fs';
+import http from 'http';
 import path from 'path';
 import { doc, getDoc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 
@@ -18,12 +19,52 @@ const RULES_PATH = path.resolve(__dirname, '../../firestore.rules');
 
 describe('Firestore Security Rules Integration (Emulator)', () => {
   let testEnv: RulesTestEnvironment | null = null;
+  let originalFetchDescriptor: PropertyDescriptor | undefined;
   const isEmulatorAvailable = !!process.env.FIRESTORE_EMULATOR_HOST;
 
   beforeAll(async () => {
     if (!isEmulatorAvailable) {
       return;
     }
+    // jest-expo/winter installs a stubbed global fetch that resolves to undefined;
+    // @firebase/rules-unit-testing needs a real HTTP fetch to talk to the local emulator.
+    originalFetchDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'fetch');
+    Object.defineProperty(globalThis, 'fetch', {
+      configurable: true,
+      writable: true,
+      value: (input: string | URL, init?: { method?: string; headers?: Record<string, string>; body?: string }) =>
+        new Promise((resolve, reject) => {
+          const url = new URL(typeof input === 'string' ? input : input.toString());
+          const req = http.request(
+            url,
+            {
+              method: init?.method || 'GET',
+              headers: init?.headers,
+            },
+            (res) => {
+              const chunks: Buffer[] = [];
+              res.on('data', (chunk) => chunks.push(Buffer.from(chunk)));
+              res.on('end', () => {
+                const rawBody = Buffer.concat(chunks).toString('utf8');
+                const status = res.statusCode ?? 0;
+                resolve({
+                  ok: status >= 200 && status < 300,
+                  status,
+                  url: url.toString(),
+                  text: async () => rawBody,
+                  json: async () => JSON.parse(rawBody),
+                });
+              });
+            }
+          );
+          req.on('error', reject);
+          if (init?.body) {
+            req.write(init.body);
+          }
+          req.end();
+        }),
+    });
+
     const rules = fs.readFileSync(RULES_PATH, 'utf8');
     const hostPort = process.env.FIRESTORE_EMULATOR_HOST || 'localhost:8080';
     const [host, portStr] = hostPort.split(':');
@@ -40,6 +81,13 @@ describe('Firestore Security Rules Integration (Emulator)', () => {
   afterAll(async () => {
     if (testEnv) {
       await testEnv.cleanup();
+    }
+    if (isEmulatorAvailable) {
+      if (originalFetchDescriptor) {
+        Object.defineProperty(globalThis, 'fetch', originalFetchDescriptor);
+      } else {
+        delete (globalThis as any).fetch;
+      }
     }
   });
 
@@ -122,5 +170,88 @@ describe('Firestore Security Rules Integration (Emulator)', () => {
     await assertFails(updateDoc(doc(ownerDb, 'deleted_notes/n1'), { title: 'edited' }));
     await assertFails(deleteDoc(doc(otherDb, 'deleted_notes/n1')));
     await assertSucceeds(deleteDoc(doc(ownerDb, 'deleted_notes/n1')));
+  });
+
+  conditionalTest('notifications: allows valid overlap notification and enforces sender, recipient, friendship, note ownership, read flag, and deterministic ID', async () => {
+    if (!testEnv) return;
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const adminDb = context.firestore();
+      await setDoc(doc(adminDb, 'friendships/alice_bob'), {
+        user_ids: ['alice', 'bob'],
+        status: 'accepted',
+      });
+      await setDoc(doc(adminDb, 'notes/note_alice_1'), {
+        user_id: 'alice',
+        visibility: 'friends',
+      });
+      await setDoc(doc(adminDb, 'notes/note_bob_1'), {
+        user_id: 'bob',
+        visibility: 'friends',
+      });
+    });
+
+    const aliceDb = testEnv.authenticatedContext('alice').firestore();
+    const validPayload = {
+      id: 'note_alice_1_bob',
+      user_id: 'bob',
+      type: 'friend_note_exists',
+      related_note_id: 'note_alice_1',
+      related_user_id: 'alice',
+      related_user_name: 'Alice',
+      passage_summary: 'Romans 8:28',
+      read: false,
+    };
+
+    // Denied: random ID
+    await assertFails(setDoc(doc(aliceDb, 'notifications/random_id_123'), validPayload));
+
+    // Denied: spoofed related_user_id (doc ID still matches related_note_id + '_' + user_id)
+    await assertFails(
+      setDoc(doc(aliceDb, 'notifications/note_alice_1_bob'), {
+        ...validPayload,
+        related_user_id: 'charlie',
+      })
+    );
+
+    // Denied: sending to yourself
+    await assertFails(
+      setDoc(doc(aliceDb, 'notifications/note_alice_1_alice'), {
+        ...validPayload,
+        id: 'note_alice_1_alice',
+        user_id: 'alice',
+      })
+    );
+
+    // Denied: sending to a non-friend
+    await assertFails(
+      setDoc(doc(aliceDb, 'notifications/note_alice_1_stranger'), {
+        ...validPayload,
+        id: 'note_alice_1_stranger',
+        user_id: 'stranger',
+      })
+    );
+
+    // Denied: pointing at someone else's note
+    await assertFails(
+      setDoc(doc(aliceDb, 'notifications/note_bob_1_bob'), {
+        ...validPayload,
+        id: 'note_bob_1_bob',
+        related_note_id: 'note_bob_1',
+      })
+    );
+
+    // Denied: read: true
+    await assertFails(
+      setDoc(doc(aliceDb, 'notifications/note_alice_1_bob'), {
+        ...validPayload,
+        read: true,
+      })
+    );
+
+    // Allowed: friend with deterministic ID owning the note
+    await assertSucceeds(setDoc(doc(aliceDb, 'notifications/note_alice_1_bob'), validPayload));
+
+    // Denied: second write to the same existing ID by the author (evaluated as update, which requires user_id == request.auth.uid)
+    await assertFails(setDoc(doc(aliceDb, 'notifications/note_alice_1_bob'), validPayload));
   });
 });

@@ -1372,7 +1372,7 @@ describe('Tier 2: Boundary & Corner Cases (Features 1 to 36)', () => {
     test('33.2: Overlap notification creation without authenticated user rejected', () => {
       const rules = fs.readFileSync(path.join(ROOT_DIR, 'firestore.rules'), 'utf-8');
       expect(rules).toContain('match /notifications/{notificationId}');
-      expect(rules).toContain('allow create: if isAuthenticated();');
+      expect(rules).toContain('allow create: if isAuthenticated()');
     });
 
     test('33.3: Notification doc payload missing required fields rejected', () => {

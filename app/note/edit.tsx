@@ -43,7 +43,7 @@ import {
 } from '../../src/constants/templates';
 import * as notesService from '../../src/services/notesService';
 import { updateUserProfile } from '../../src/services/authService';
-import { notifyFriendsOfNoteOverlap } from '../../src/services/noteOverlapService';
+import { notifyFriendsOfNoteOverlap, shouldNotifyOnEdit, NotifyBaseline } from '../../src/services/noteOverlapService';
 import { useAuth } from '../../src/context/AuthContext';
 import { announceNotesChanged } from '../../src/state/noteTrash';
 import {
@@ -223,6 +223,7 @@ export default function NoteEditScreen() {
   /** Set once the screen is being removed, so late callbacks don't navigate or alert. */
   const hasLeftRef = useRef(false);
   const originalSnapshotRef = useRef<NoteDraftPayload | null>(null);
+  const notifyBaselineRef = useRef<NotifyBaseline | null>(null);
   const scheduleRemoteSaveRef = useRef<() => void>(() => {});
   const customTemplatesRef = useRef(profile?.custom_templates);
   customTemplatesRef.current = profile?.custom_templates;
@@ -646,6 +647,10 @@ export default function NoteEditScreen() {
           };
           applyPayload(serverPayload);
           originalSnapshotRef.current = serverPayload;
+          notifyBaselineRef.current = {
+            visibility: existing.visibility,
+            passage: existing.passage,
+          };
           const serverAt = toMillis(existing.updated_at ?? existing.updatedAt);
           lastKnownServerAtRef.current = serverAt;
           setIsDirty(false);
@@ -895,9 +900,29 @@ export default function NoteEditScreen() {
       visibility: snapshot.visibility,
     };
 
+    const authorName = profile?.display_name || profile?.username || user?.displayName || 'A friend';
     const existingId = currentNoteIdRef.current;
     if (existingId) {
       await withTimeout(notesService.updateNote(existingId, fields), SERVER_TIMEOUT_MS);
+      if (
+        user?.uid &&
+        shouldNotifyOnEdit(notifyBaselineRef.current, {
+          visibility: snapshot.visibility,
+          passage: snapshot.passage,
+        })
+      ) {
+        notifyFriendsOfNoteOverlap(user.uid, authorName, {
+          id: existingId,
+          visibility: snapshot.visibility,
+          passage: snapshot.passage,
+        }).catch((err) => {
+          console.warn('Failed to dispatch friend overlap notifications:', err);
+        });
+      }
+      notifyBaselineRef.current = {
+        visibility: snapshot.visibility,
+        passage: snapshot.passage,
+      };
       return true;
     }
 
@@ -917,11 +942,14 @@ export default function NoteEditScreen() {
             currentNoteIdRef.current = savedNote.id;
             draftKeyRef.current = user?.uid ? draftKeyForNote(user.uid, savedNote.id) : null;
             if (snapshot.visibility === 'friends' && user?.uid) {
-              const authorName = profile?.display_name || profile?.username || user?.displayName || 'A friend';
               notifyFriendsOfNoteOverlap(user.uid, authorName, savedNote).catch((err) => {
                 console.warn('Failed to dispatch friend overlap notifications:', err);
               });
             }
+            notifyBaselineRef.current = {
+              visibility: savedNote.visibility,
+              passage: savedNote.passage,
+            };
           }
           return savedNote;
         })

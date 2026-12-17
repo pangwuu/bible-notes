@@ -1205,7 +1205,9 @@ describe('Tier 1: Feature Coverage (Features 1 to 36)', () => {
     test('33.2: firestore.rules permits authenticated creation of notifications', () => {
       const rules = fs.readFileSync(path.join(ROOT_DIR, 'firestore.rules'), 'utf-8');
       expect(rules).toContain('match /notifications/{notificationId}');
-      expect(rules).toContain('allow create: if isAuthenticated();');
+      expect(rules).toContain('allow create: if isAuthenticated()');
+      expect(rules).toContain('request.resource.data.related_user_id == request.auth.uid');
+      expect(rules).toContain('areFriends(request.auth.uid, request.resource.data.user_id)');
     });
 
     test('33.3: firestore.rules restricts notification read to recipient', () => {

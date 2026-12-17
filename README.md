@@ -73,14 +73,14 @@ The app also ships other built-in templates (SOAP, Inductive, Head/Heart/Hands, 
 
 ## Prerequisites
 
-- **Node.js** 18+ (LTS recommended; Cloud Functions package targets Node 24)
+- **Node.js** 18+ (LTS recommended)
 - **npm** (lockfile is npm-based)
 - **Expo Go** on a device, or an iOS Simulator / Android Emulator
 - Access to the Firebase project `bible-notes-sweedish` (already wired in `src/services/firebase.ts`)
 
 Optional:
 
-- Firebase CLI — deploy rules/functions, run emulators
+- Firebase CLI — deploy rules/indexes, run emulators
 - A [YouVersion](https://www.youversion.com/) app key for additional translations (`EXPO_PUBLIC_YOUVERSION_APP_KEY`)
 - A personal [Crossway ESV API](https://api.esv.org/) key (overridable in Settings)
 
@@ -136,15 +136,6 @@ EXPO_PUBLIC_YOUVERSION_APP_KEY=your_key_here
 | `npm run test:rules` | Firestore security rules tests via emulator |
 | `npm run typecheck` | TypeScript (`tsc --noEmit`) |
 
-Cloud Functions (from `functions/`):
-
-```bash
-cd functions
-npm install
-npm test          # function unit tests
-npm run deploy    # firebase deploy --only functions
-```
-
 ---
 
 ## Project structure
@@ -166,7 +157,6 @@ bible_notes/
 │   ├── services/                # Firebase, notes, bible, friends, notifications, …
 │   ├── types/                   # Domain TypeScript models
 │   └── utils/                   # Ordinals, parsers, validation, safeStorage
-├── functions/                   # Cloud Functions (onNoteCreated overlap notify)
 ├── tests/
 │   ├── unit/                    # Service & component unit tests
 │   ├── screens/                 # Screen-level tests
@@ -270,7 +260,6 @@ See [`TEST_READY.md`](./TEST_READY.md) and [`TEST_INFRA.md`](./TEST_INFRA.md) fo
 | **Mobile** | Expo / EAS builds from this repo (`app.json` scheme `biblenotes`) |
 | **Web** | `npm run build:web`; `vercel.json` rewrites SPA routes to `index.html` |
 | **Firestore** | `firebase deploy --only firestore:rules,firestore:indexes` |
-| **Functions** | `cd functions && npm run deploy` |
 
 Project alias: `.firebaserc` → `bible-notes-sweedish`.
 

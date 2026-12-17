@@ -7,6 +7,7 @@
 import {
   findFriendNoteOverlaps,
   notifyFriendsOfNoteOverlap,
+  shouldNotifyOnEdit,
 } from '../../src/services/noteOverlapService';
 import * as friendService from '../../src/services/friendService';
 import * as notificationService from '../../src/services/notificationService';
@@ -34,7 +35,7 @@ jest.mock('../../src/services/friendService', () => ({
 }));
 
 jest.mock('../../src/services/notificationService', () => ({
-  createNotification: jest.fn(),
+  createOverlapNotification: jest.fn(),
 }));
 
 const mockFriendProfile: UserProfile = {
@@ -234,29 +235,46 @@ describe('Note Overlap Service Integration', () => {
         },
       ]);
 
-      // Query for friend notes returns overlap
-      mockGetDocs
-        .mockResolvedValueOnce([mockFriendNoteDoc]) // for findFriendNoteOverlaps
-        .mockResolvedValueOnce({ empty: true }); // for idempotency check in notifications
+      // Query for friend notes returns overlap; never queries notifications
+      mockGetDocs.mockResolvedValueOnce([mockFriendNoteDoc]);
 
-      (notificationService.createNotification as jest.Mock).mockResolvedValueOnce('new_notif_1');
+      (notificationService.createOverlapNotification as jest.Mock).mockResolvedValueOnce(true);
 
       const count = await notifyFriendsOfNoteOverlap('author_uid', 'Author Name', authorNote);
 
       expect(count).toBe(1);
-      expect(notificationService.createNotification).toHaveBeenCalledWith(
+      expect(mockCollection).toHaveBeenCalledTimes(1);
+      expect(mockCollection).toHaveBeenCalledWith(expect.anything(), 'notes');
+      expect(mockCollection).not.toHaveBeenCalledWith(expect.anything(), 'notifications');
+      expect(mockGetDocs).toHaveBeenCalledTimes(1);
+      expect(notificationService.createOverlapNotification).toHaveBeenCalledWith(
         expect.objectContaining({
-          user_id: 'friend_1',
-          type: 'friend_note_exists',
-          related_note_id: 'author_note_1',
-          related_user_id: 'author_uid',
-          related_user_name: 'Author Name',
-          read: false,
+          recipientUid: 'friend_1',
+          noteId: 'author_note_1',
+          authorUid: 'author_uid',
+          authorName: 'Author Name',
+          passageSummary: 'Romans 8:28-30',
         })
       );
     });
 
-    test('idempotency: skips creating duplicate notification if one already exists for this note', async () => {
+    test('counts only true results and continues to other friends when one returns false', async () => {
+      const friendTwoProfile: UserProfile = {
+        ...mockFriendProfile,
+        id: 'friend_2',
+        uid: 'friend_2',
+        display_name: 'Friend Two',
+        username: 'friendtwo',
+      };
+      const mockFriendTwoNoteDoc = {
+        ...mockFriendNoteDoc,
+        id: 'friend_note_100',
+        data: () => ({
+          ...mockFriendNoteDoc.data(),
+          user_id: 'friend_2',
+        }),
+      };
+
       (friendService.getFriends as jest.Mock).mockResolvedValueOnce([
         {
           friendshipId: 'auth_f1',
@@ -264,16 +282,125 @@ describe('Note Overlap Service Integration', () => {
           friendProfile: mockFriendProfile,
           createdAt: Date.now(),
         },
+        {
+          friendshipId: 'auth_f2',
+          friendUid: 'friend_2',
+          friendProfile: friendTwoProfile,
+          createdAt: Date.now(),
+        },
       ]);
 
       mockGetDocs
-        .mockResolvedValueOnce([mockFriendNoteDoc]) // friend notes query
-        .mockResolvedValueOnce({ empty: false }); // existing notification found!
+        .mockResolvedValueOnce([mockFriendNoteDoc])
+        .mockResolvedValueOnce([mockFriendTwoNoteDoc]);
+
+      (notificationService.createOverlapNotification as jest.Mock)
+        .mockResolvedValueOnce(false) // e.g. permission-denied for friend_1 (already notified)
+        .mockResolvedValueOnce(true); // friend_2 succeeds
 
       const count = await notifyFriendsOfNoteOverlap('author_uid', 'Author Name', authorNote);
 
-      expect(count).toBe(0);
-      expect(notificationService.createNotification).not.toHaveBeenCalled();
+      expect(count).toBe(1);
+      expect(notificationService.createOverlapNotification).toHaveBeenCalledTimes(2);
+      expect(notificationService.createOverlapNotification).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ recipientUid: 'friend_1', noteId: 'author_note_1' })
+      );
+      expect(notificationService.createOverlapNotification).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ recipientUid: 'friend_2', noteId: 'author_note_1' })
+      );
+    });
+  });
+
+  describe('shouldNotifyOnEdit', () => {
+    const basePassage: PassageReference = {
+      display: 'Romans 8:28-30',
+      books: ['Romans'],
+      segments: [
+        { book: 'Romans', startChapter: 8, startVerse: 28, endChapter: 8, endVerse: 30 },
+      ],
+    };
+
+    test('returns true when visibility transitions from private to friends', () => {
+      expect(
+        shouldNotifyOnEdit(
+          { visibility: 'private', passage: basePassage },
+          { visibility: 'friends', passage: basePassage }
+        )
+      ).toBe(true);
+    });
+
+    test('returns true when visibility stays friends and a segment changed', () => {
+      const changedPassage: PassageReference = {
+        display: 'Romans 8:28-31',
+        books: ['Romans'],
+        segments: [
+          { book: 'Romans', startChapter: 8, startVerse: 28, endChapter: 8, endVerse: 31 },
+        ],
+      };
+      expect(
+        shouldNotifyOnEdit(
+          { visibility: 'friends', passage: basePassage },
+          { visibility: 'friends', passage: changedPassage }
+        )
+      ).toBe(true);
+    });
+
+    test('returns false when visibility stays friends and passage is a new object with identical segments', () => {
+      const identicalCopy: PassageReference = {
+        display: 'Romans 8:28–30',
+        books: ['Romans'],
+        segments: [
+          { book: 'Romans', startChapter: 8, startVerse: 28, endChapter: 8, endVerse: 30 },
+        ],
+      };
+      expect(
+        shouldNotifyOnEdit(
+          { visibility: 'friends', passage: basePassage },
+          { visibility: 'friends', passage: identicalCopy }
+        )
+      ).toBe(false);
+    });
+
+    test('returns false when visibility changes from friends to private', () => {
+      expect(
+        shouldNotifyOnEdit(
+          { visibility: 'friends', passage: basePassage },
+          { visibility: 'private', passage: basePassage }
+        )
+      ).toBe(false);
+    });
+
+    test('returns false when visibility stays private even if passage changes', () => {
+      const changedPassage: PassageReference = {
+        display: 'Romans 12:1-2',
+        books: ['Romans'],
+        segments: [
+          { book: 'Romans', startChapter: 12, startVerse: 1, endChapter: 12, endVerse: 2 },
+        ],
+      };
+      expect(
+        shouldNotifyOnEdit(
+          { visibility: 'private', passage: basePassage },
+          { visibility: 'private', passage: changedPassage }
+        )
+      ).toBe(false);
+    });
+
+    test('returns false when baseline is null', () => {
+      expect(
+        shouldNotifyOnEdit(null, { visibility: 'friends', passage: basePassage })
+      ).toBe(false);
+    });
+
+    test('returns false when next passage is null', () => {
+      expect(
+        shouldNotifyOnEdit(
+          { visibility: 'private', passage: basePassage },
+          { visibility: 'friends', passage: null }
+        )
+      ).toBe(false);
     });
   });
 });

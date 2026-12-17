@@ -61,7 +61,13 @@ service cloud.firestore {
     // Notifications Collection
     match /notifications/{notificationId} {
       allow read, update, delete: if isAuthenticated() && resource.data.user_id == request.auth.uid;
-      allow create: if isAuthenticated();
+      allow create: if isAuthenticated()
+        && request.resource.data.related_user_id == request.auth.uid
+        && request.resource.data.user_id != request.auth.uid
+        && request.resource.data.read == false
+        && notificationId == request.resource.data.related_note_id + '_' + request.resource.data.user_id
+        && get(/databases/$(database)/documents/notes/$(request.resource.data.related_note_id)).data.user_id == request.auth.uid
+        && areFriends(request.auth.uid, request.resource.data.user_id);
     }
 
     // Bibles Collection (Scripture Chapters)

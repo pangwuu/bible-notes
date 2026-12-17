@@ -37,6 +37,54 @@ export async function createNotification(
 }
 
 /**
+ * Deterministic document ID for a friend-note overlap notification:
+ * at most one notification can exist per (note, recipient).
+ */
+export function overlapNotificationId(noteId: string, recipientUid: string): string {
+  return `${noteId}_${recipientUid}`;
+}
+
+export interface CreateOverlapNotificationInput {
+  recipientUid: string;
+  noteId: string;
+  authorUid: string;
+  authorName: string;
+  passageSummary: string;
+}
+
+/**
+ * Creates a friend-note overlap notification using a deterministic doc ID.
+ * Returns true if created, false if already exists (Firestore denies overwrites
+ * on existing docs because setDoc evaluates as an update).
+ */
+export async function createOverlapNotification(
+  input: CreateOverlapNotificationInput
+): Promise<boolean> {
+  const notifId = overlapNotificationId(input.noteId, input.recipientUid);
+  const notifRef = doc(db, 'notifications', notifId);
+
+  try {
+    await setDoc(notifRef, {
+      id: notifId,
+      user_id: input.recipientUid,
+      type: 'friend_note_exists',
+      related_note_id: input.noteId,
+      related_user_id: input.authorUid,
+      related_user_name: input.authorName,
+      passage_summary: input.passageSummary,
+      read: false,
+      created_at: serverTimestamp(),
+    });
+    return true;
+  } catch (err: any) {
+    if (err?.code === 'permission-denied') {
+      return false;
+    }
+    throw err;
+  }
+}
+
+/**
  * Retrieves notifications for a given user, ordered newest first.
  */
 export async function getNotifications(

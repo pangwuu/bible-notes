@@ -4,6 +4,8 @@
 
 import {
   createNotification,
+  createOverlapNotification,
+  overlapNotificationId,
   getNotifications,
   markNotificationAsRead,
   markAllNotificationsAsRead,
@@ -71,6 +73,65 @@ describe('NotificationService', () => {
         })
       );
       expect(typeof id).toBe('string');
+    });
+  });
+
+  describe('createOverlapNotification', () => {
+    test('writes to deterministic doc id ${noteId}_${recipientUid} with read: false and returns true', async () => {
+      mockSetDoc.mockResolvedValueOnce(undefined);
+
+      const created = await createOverlapNotification({
+        recipientUid: 'friend_uid',
+        noteId: 'note_abc',
+        authorUid: 'author_uid',
+        authorName: 'Author Name',
+        passageSummary: 'Romans 8:28',
+      });
+
+      expect(created).toBe(true);
+      expect(overlapNotificationId('note_abc', 'friend_uid')).toBe('note_abc_friend_uid');
+      expect(mockDoc).toHaveBeenCalledWith(expect.anything(), 'notifications', 'note_abc_friend_uid');
+      expect(mockSetDoc).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'note_abc_friend_uid' }),
+        expect.objectContaining({
+          id: 'note_abc_friend_uid',
+          user_id: 'friend_uid',
+          type: 'friend_note_exists',
+          related_note_id: 'note_abc',
+          related_user_id: 'author_uid',
+          related_user_name: 'Author Name',
+          passage_summary: 'Romans 8:28',
+          read: false,
+        })
+      );
+    });
+
+    test('returns false on permission-denied without throwing', async () => {
+      mockSetDoc.mockRejectedValueOnce({ code: 'permission-denied', message: 'Missing permissions' });
+
+      const created = await createOverlapNotification({
+        recipientUid: 'friend_uid',
+        noteId: 'note_abc',
+        authorUid: 'author_uid',
+        authorName: 'Author Name',
+        passageSummary: 'Romans 8:28',
+      });
+
+      expect(created).toBe(false);
+    });
+
+    test('rethrows non-permission-denied errors', async () => {
+      mockSetDoc.mockRejectedValueOnce({ code: 'unavailable', message: 'Network error' });
+
+      await expect(
+        createOverlapNotification({
+          recipientUid: 'friend_uid',
+          noteId: 'note_abc',
+          authorUid: 'author_uid',
+          authorName: 'Author Name',
+          passageSummary: 'Romans 8:28',
+        })
+      ).rejects.toMatchObject({ code: 'unavailable' });
     });
   });
 

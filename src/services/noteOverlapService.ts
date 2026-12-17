@@ -1,9 +1,9 @@
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from './firebase';
-import { Note, PassageReference, PassageSegment, noteDocumentToNote } from '../types/note';
+import { Note, NoteVisibility, PassageReference, PassageSegment, noteDocumentToNote } from '../types/note';
 import { UserProfile } from '../types/user';
 import { getFriends } from './friendService';
-import { createNotification } from './notificationService';
+import { createOverlapNotification } from './notificationService';
 
 export interface FriendOverlapItem {
   friendProfile: UserProfile;
@@ -152,6 +152,76 @@ export async function findFriendNoteOverlaps(
   return results;
 }
 
+function normalizePassageSegments(passage: PassageReference | null): PassageSegment[] {
+  if (!passage) return [];
+  const rawP = passage as any;
+  let segments = passage.segments || [];
+  if (segments.length === 0 && rawP.book) {
+    segments = [
+      {
+        book: rawP.book,
+        startChapter: rawP.startChapter ?? rawP.chapter_start ?? 1,
+        startVerse: rawP.startVerse ?? rawP.verse_start ?? 1,
+        endChapter: rawP.endChapter ?? rawP.chapter_end ?? 1,
+        endVerse: rawP.endVerse ?? rawP.verse_end ?? 1,
+      },
+    ];
+  }
+  return segments.map((s: any) => {
+    const startChapter = Number(s.startChapter ?? s.start_chapter ?? s.chapter_start);
+    const startVerse = Number(s.startVerse ?? s.start_verse ?? s.verse_start);
+    const endChapter = Number(s.endChapter ?? s.end_chapter ?? s.chapter_end ?? startChapter);
+    const endVerse = Number(s.endVerse ?? s.end_verse ?? s.verse_end ?? startVerse);
+    return {
+      book: String(s.book ?? ''),
+      startChapter,
+      startVerse,
+      endChapter,
+      endVerse,
+    };
+  });
+}
+
+export interface NotifyBaseline {
+  visibility: NoteVisibility;
+  passage: PassageReference | null;
+}
+
+/**
+ * Determines whether saving an existing note should trigger overlap notifications:
+ * true when transitioning to 'friends' visibility or when segments change while 'friends'.
+ */
+export function shouldNotifyOnEdit(
+  baseline: NotifyBaseline | null,
+  next: NotifyBaseline
+): boolean {
+  if (!baseline || next.visibility !== 'friends' || !next.passage) {
+    return false;
+  }
+  if (baseline.visibility !== 'friends') {
+    return true;
+  }
+  const prevSegs = normalizePassageSegments(baseline.passage);
+  const nextSegs = normalizePassageSegments(next.passage);
+  if (prevSegs.length !== nextSegs.length) {
+    return true;
+  }
+  for (let i = 0; i < prevSegs.length; i++) {
+    const a = prevSegs[i];
+    const b = nextSegs[i];
+    if (
+      a.book !== b.book ||
+      a.startChapter !== b.startChapter ||
+      a.startVerse !== b.startVerse ||
+      a.endChapter !== b.endChapter ||
+      a.endVerse !== b.endVerse
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Evaluates whether a newly created/updated note overlaps with any friends' notes.
  * If overlaps are found, creates a 'friend_note_exists' notification for each friend.
@@ -159,7 +229,7 @@ export async function findFriendNoteOverlaps(
 export async function notifyFriendsOfNoteOverlap(
   currentUid: string,
   authorName: string,
-  note: Note
+  note: Pick<Note, 'id' | 'visibility' | 'passage'>
 ): Promise<number> {
   if (note.visibility !== 'friends') {
     return 0;
@@ -187,28 +257,16 @@ export async function notifyFriendsOfNoteOverlap(
 
     notifiedFriends.add(friendUid);
     try {
-      // Idempotency: verify no notification already exists for this note and friend
-      const notifsRef = collection(db, 'notifications');
-      const existingQuery = query(
-        notifsRef,
-        where('user_id', '==', friendUid),
-        where('related_note_id', '==', note.id)
-      );
-      const existingSnap = await getDocs(existingQuery);
-      if (!existingSnap.empty) {
-        continue;
-      }
-
-      await createNotification({
-        user_id: friendUid,
-        type: 'friend_note_exists',
-        related_note_id: note.id,
-        related_user_id: currentUid,
-        related_user_name: authorName,
-        passage_summary: passageSummary,
-        read: false,
+      const created = await createOverlapNotification({
+        recipientUid: friendUid,
+        noteId: note.id,
+        authorUid: currentUid,
+        authorName,
+        passageSummary,
       });
-      notifiedCount++;
+      if (created) {
+        notifiedCount++;
+      }
     } catch (err) {
       console.warn(`Failed to send overlap notification to ${friendUid}:`, err);
     }

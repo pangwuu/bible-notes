@@ -126,6 +126,7 @@ jest.mock('../../src/services/bibleService', () => ({
 
 jest.mock('../../src/services/noteOverlapService', () => ({
   notifyFriendsOfNoteOverlap: jest.fn().mockResolvedValue(1),
+  shouldNotifyOnEdit: jest.requireActual('../../src/services/noteOverlapService').shouldNotifyOnEdit,
 }));
 
 jest.spyOn(Alert, 'alert');
@@ -467,6 +468,41 @@ describe('NoteEditScreen (app/note/edit.tsx)', () => {
       expect(mockBack).toHaveBeenCalled();
     });
     expect(await loadDraft('note_draft:author_1:new:create1')).toBeNull();
+  });
+
+  test('editing an existing note from private to friends notifies friends after save', async () => {
+    const privateNote: Note = { ...mockExistingNote, visibility: 'private' };
+    mockLocalSearchParams = { id: 'existing_note_123' };
+    (notesService.getNote as jest.Mock).mockResolvedValueOnce(privateNote);
+    (notesService.updateNote as jest.Mock).mockResolvedValue({ ...privateNote, visibility: 'friends' });
+
+    const { getByDisplayValue, getByLabelText } = await render(<NoteEditScreen />);
+    await waitFor(() => expect(getByDisplayValue('My Romans Study')).toBeTruthy());
+
+    await act(async () => {
+      fireEvent.press(getByLabelText('Note visibility: friends'));
+    });
+
+    const HeaderRight = lastNavOptions.headerRight;
+    const { getByLabelText: getHeaderByLabelText } = await render(<HeaderRight />);
+    await act(async () => {
+      fireEvent.press(getHeaderByLabelText('Done, save note'));
+    });
+
+    await waitFor(() => {
+      expect(notesService.updateNote).toHaveBeenCalledWith(
+        'existing_note_123',
+        expect.objectContaining({ visibility: 'friends' })
+      );
+      expect(noteOverlapService.notifyFriendsOfNoteOverlap).toHaveBeenCalledWith(
+        'author_1',
+        'Author Display',
+        expect.objectContaining({
+          id: 'existing_note_123',
+          visibility: 'friends',
+        })
+      );
+    });
   });
 });
 

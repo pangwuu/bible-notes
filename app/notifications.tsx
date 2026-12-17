@@ -94,7 +94,8 @@ export default function NotificationsModal() {
         setNotifications(list);
         setLoading(false);
       },
-      () => {
+      (err) => {
+        console.warn('Notifications subscription failed:', err);
         setLoading(false);
       }
     );
