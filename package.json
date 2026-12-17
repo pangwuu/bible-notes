@@ -54,7 +54,10 @@
     "typescript": "~6.0.3"
   },
   "overrides": {
-    "react-dom": "19.2.3"
+    "react-dom": "19.2.3",
+    "@firebase/auth": {
+      "@react-native-async-storage/async-storage": "$@react-native-async-storage/async-storage"
+    }
   },
   "private": true
 }
