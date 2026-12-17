@@ -17,8 +17,33 @@ export type ShelfArrangement =
 export type BooksDisplayMode = 'shelf' | 'list';
 export type SpineTextDirection = 'down' | 'up';
 export type NotesSortMode = 'recent' | 'canonical';
-export type SwedishSectionFilter = 'light' | 'question' | 'arrow' | null;
 export type VisibilityFilter = 'all' | 'friends' | 'private';
+
+/** What the Notes Browser is currently showing. Split views show books and notes side by side. */
+export type NotesView =
+  | 'shelf'
+  | 'bookList'
+  | 'noteList'
+  | 'tagDirectory'
+  | 'splitShelf'
+  | 'splitBookList';
+
+export type NotesViewSetting =
+  | 'sort'
+  | 'arrangement'
+  | 'spineDirection'
+  | 'visibility'
+  | 'tag';
+
+/** Settings that visibly change each view. The filter sheet offers only these. */
+export const SETTINGS_BY_VIEW: Record<NotesView, readonly NotesViewSetting[]> = {
+  shelf: ['arrangement', 'spineDirection', 'visibility', 'tag'],
+  bookList: ['arrangement', 'visibility', 'tag'],
+  noteList: ['sort', 'visibility', 'tag'],
+  tagDirectory: [],
+  splitShelf: ['sort', 'arrangement', 'spineDirection', 'visibility', 'tag'],
+  splitBookList: ['sort', 'arrangement', 'visibility', 'tag'],
+};
 
 export type BookGenre =
   | 'Law & History'
@@ -30,7 +55,6 @@ export type BookGenre =
 export interface NotesFilterState {
   searchQuery: string;
   tag: string | null;
-  section: SwedishSectionFilter;
   visibility: VisibilityFilter;
   sortBy: NotesSortMode;
 }
@@ -259,7 +283,7 @@ function getCanonicalLocation(note: Note, bookScope?: string | null) {
 }
 
 /**
- * Filters and sorts notes by search, tag, Swedish section, visibility, optional book/chapter, and sort order.
+ * Filters and sorts notes by search, tag, visibility, optional book/chapter, and sort order.
  */
 export function filterAndSortNotes(
   notes: Note[],
@@ -281,11 +305,6 @@ export function filterAndSortNotes(
     }
 
     if (filters.tag && !n.tags.includes(filters.tag)) return false;
-
-    if (filters.section) {
-      const present = getNoteSectionsPresent(n);
-      if (!present.includes(filters.section)) return false;
-    }
 
     if (filters.visibility !== 'all' && n.visibility !== filters.visibility) {
       return false;
