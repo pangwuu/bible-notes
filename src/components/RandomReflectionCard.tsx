@@ -6,6 +6,12 @@ import { colors, spacing, radius } from '../constants/theme';
 import { Note, formatPassageDisplay } from '../types/note';
 import { TemplateIcon } from './TemplateIcon';
 import { getSectionColor } from '../constants/templates';
+import {
+  computeNoteComposition,
+  DEFAULT_MAX_SPINE_SEGMENTS,
+  formatCompositionAccessibilitySummary,
+} from '../utils/noteComposition';
+import { NoteCompositionSpine } from './NoteCompositionSpine';
 
 export interface RandomReflectionCardProps {
   note: Note;
@@ -20,20 +26,18 @@ export const RandomReflectionCard: React.FC<RandomReflectionCardProps> = ({
   onShuffle,
   style,
 }) => {
-  let indicatorColor: string = colors.accentKeyIdea;
+  const composition = computeNoteComposition(note);
+  const hasSpine = composition.length > 0;
+  const compositionSummary = formatCompositionAccessibilitySummary(composition);
 
-  if (note.sections && note.sections.length > 0) {
-    const firstSec = note.sections.find((s) => s.content?.trim());
-    if (firstSec) {
-      indicatorColor = getSectionColor(firstSec.id, firstSec.color);
-    }
-  } else if (note.lightContent?.trim()) {
-    indicatorColor = colors.accentKeyIdea;
-  } else if (note.questionContent?.trim()) {
-    indicatorColor = colors.accentQuestion;
-  } else if (note.arrowContent?.trim()) {
-    indicatorColor = colors.accentApplication;
-  }
+  const filledSections =
+    note.sections && note.sections.length > 0
+      ? note.sections.filter(
+          (sec) => Boolean(sec.content?.trim()) || Boolean(sec.verseReferences && sec.verseReferences.length > 0)
+        )
+      : [];
+  const visibleSections = filledSections.slice(0, DEFAULT_MAX_SPINE_SEGMENTS);
+  const hiddenSectionCount = Math.max(0, filledSections.length - DEFAULT_MAX_SPINE_SEGMENTS);
 
   const passageDisplay = note.passage
     ? note.passage.display || note.passage.displayString || formatPassageDisplay(note.passage)
@@ -43,101 +47,118 @@ export const RandomReflectionCard: React.FC<RandomReflectionCardProps> = ({
     ? `${note.title} (${passageDisplay})`
     : passageDisplay;
 
+  const accessibilityLabel = compositionSummary
+    ? `Rediscover reflection on ${accessibilityTitle}. ${compositionSummary}`
+    : `Rediscover reflection on ${accessibilityTitle}`;
+
   return (
-    <View style={[styles.card, { borderLeftColor: indicatorColor }, style]}>
-      <View style={styles.topRow}>
-        <View style={styles.titleGroup}>
-          <Ionicons name="sparkles-outline" size={15} color={colors.accentKeyIdea} />
-          <Text style={styles.cardHeaderTitle}>Past reflection</Text>
+    <View style={[styles.card, hasSpine && styles.cardWithSpine, style]}>
+      <NoteCompositionSpine segments={composition} />
+      <View style={styles.cardBody}>
+        <View style={styles.topRow}>
+          <View style={styles.titleGroup}>
+            <Ionicons name="sparkles-outline" size={15} color={colors.accentKeyIdea} />
+            <Text style={styles.cardHeaderTitle}>Past reflection</Text>
+          </View>
+
+          <Pressable
+            onPress={onShuffle}
+            hitSlop={12}
+            style={styles.shuffleButton}
+            accessibilityRole="button"
+            accessibilityLabel="Shuffle reflection"
+          >
+            <Ionicons name="shuffle-outline" size={16} color={colors.textSecondary} />
+            <Text style={styles.shuffleText}>Shuffle</Text>
+          </Pressable>
         </View>
 
         <Pressable
-          onPress={onShuffle}
-          hitSlop={12}
-          style={styles.shuffleButton}
+          onPress={onPress}
           accessibilityRole="button"
-          accessibilityLabel="Shuffle reflection"
+          accessibilityLabel={accessibilityLabel}
+          style={styles.bodyTrigger}
         >
-          <Ionicons name="shuffle-outline" size={16} color={colors.textSecondary} />
-          <Text style={styles.shuffleText}>Shuffle</Text>
-        </Pressable>
-      </View>
-
-      <Pressable
-        onPress={onPress}
-        accessibilityRole="button"
-        accessibilityLabel={`Rediscover reflection on ${accessibilityTitle}`}
-        style={styles.bodyTrigger}
-      >
-        <View style={styles.passageRow}>
-          <View style={styles.titleColumn}>
-            {note.title ? (
-              <>
-                <Text style={styles.noteTitle} numberOfLines={2} ellipsizeMode="tail">
-                  {note.title}
-                </Text>
-                <Text style={styles.passageSubref} numberOfLines={1} ellipsizeMode="tail">
+          <View style={styles.passageRow}>
+            <View style={styles.titleColumn}>
+              {note.title ? (
+                <>
+                  <Text style={styles.noteTitle} numberOfLines={2} ellipsizeMode="tail">
+                    {note.title}
+                  </Text>
+                  <Text style={styles.passageSubref} numberOfLines={1} ellipsizeMode="tail">
+                    {passageDisplay}
+                  </Text>
+                </>
+              ) : (
+                <Text style={styles.passageRef} numberOfLines={1}>
                   {passageDisplay}
                 </Text>
-              </>
-            ) : (
-              <Text style={styles.passageRef} numberOfLines={1}>
-                {passageDisplay}
-              </Text>
-            )}
+              )}
+            </View>
+
+            <View style={styles.sectionIndicators}>
+              {note.sections && note.sections.length > 0 ? (
+                <>
+                  {visibleSections.map((sec) => (
+                    <TemplateIcon
+                      key={sec.id}
+                      name={sec.icon || 'document-text-outline'}
+                      size={14}
+                      color={getSectionColor(sec.id, sec.color)}
+                    />
+                  ))}
+                  {hiddenSectionCount > 0 ? (
+                    <Text style={styles.moreIconsText}>+{hiddenSectionCount}</Text>
+                  ) : null}
+                </>
+              ) : (
+                <>
+                  {note.lightContent ? (
+                    <Ionicons name="bulb-outline" size={14} color={colors.accentKeyIdea} />
+                  ) : null}
+                  {note.questionContent ? (
+                    <Ionicons name="help-circle-outline" size={14} color={colors.accentQuestion} />
+                  ) : null}
+                  {note.arrowContent ? (
+                    <Ionicons name="footsteps-outline" size={14} color={colors.accentApplication} />
+                  ) : null}
+                </>
+              )}
+            </View>
           </View>
 
-          <View style={styles.sectionIndicators}>
-            {note.sections && note.sections.length > 0 ? (
-              note.sections.map((sec) =>
-                sec.content?.trim() ? (
-                  <TemplateIcon
-                    key={sec.id}
-                    name={sec.icon || 'document-text-outline'}
-                    size={14}
-                    color={getSectionColor(sec.id, sec.color)}
-                  />
-                ) : null
-              )
-            ) : (
-              <>
-                {note.lightContent ? (
-                  <Ionicons name="bulb-outline" size={14} color={colors.accentKeyIdea} />
-                ) : null}
-                {note.questionContent ? (
-                  <Ionicons name="help-circle-outline" size={14} color={colors.accentQuestion} />
-                ) : null}
-                {note.arrowContent ? (
-                  <Ionicons name="footsteps-outline" size={14} color={colors.accentApplication} />
-                ) : null}
-              </>
-            )}
-          </View>
-        </View>
-
-        {note.tags && note.tags.length > 0 ? (
-          <View style={styles.tagRow}>
-            {note.tags.slice(0, 3).map((tag) => (
-              <View key={tag} style={styles.tagChip}>
-                <Text style={styles.tagText}>#{tag}</Text>
-              </View>
-            ))}
-          </View>
-        ) : null}
-      </Pressable>
+          {note.tags && note.tags.length > 0 ? (
+            <View style={styles.tagRow}>
+              {note.tags.slice(0, 3).map((tag) => (
+                <View key={tag} style={styles.tagChip}>
+                  <Text style={styles.tagText}>#{tag}</Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
+        </Pressable>
+      </View>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
   card: {
+    flexDirection: 'row',
+    overflow: 'hidden',
     backgroundColor: colors.bgSurface,
     borderRadius: radius.content,
     borderWidth: 1,
     borderColor: colors.borderHairline,
-    borderLeftWidth: 3,
-    padding: spacing.md,
     marginBottom: spacing.sm,
+  },
+  cardWithSpine: {
+    borderLeftWidth: 0,
+  },
+  cardBody: {
+    flex: 1,
+    padding: spacing.md,
   },
   topRow: {
     flexDirection: 'row',
@@ -208,6 +229,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
+  },
+  moreIconsText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: colors.textSecondary,
   },
   tagRow: {
     flexDirection: 'row',

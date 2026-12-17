@@ -6,7 +6,13 @@ import { TemplateIcon } from './TemplateIcon';
 import { colors, spacing, radius } from '../constants/theme';
 import { Note, formatPassageDisplay } from '../types/note';
 import { getSectionColor } from '../constants/templates';
-import { stripVerseTags } from '../utils/verseLinkUtils';
+import {
+  cleanNoteSnippet,
+  computeNoteComposition,
+  DEFAULT_MAX_SPINE_SEGMENTS,
+  formatCompositionAccessibilitySummary,
+} from '../utils/noteComposition';
+import { NoteCompositionSpine } from './NoteCompositionSpine';
 
 export interface NoteCardProps {
   note: Note;
@@ -15,157 +21,166 @@ export interface NoteCardProps {
 }
 
 export const NoteCard: React.FC<NoteCardProps> = ({ note, onPress, style }) => {
-  // Clean preview snippet: remove markdown headers, verse tags, and Swedish emojis so only user reflection appears
-  const cleanSnippet = (raw: string): string => {
-    if (!raw) return '';
-    return stripVerseTags(raw)
-      .replace(/###?\s*(?:[💡❓🏹\p{Emoji}]\s*)?(?:Key Idea(?:\(s\))?|Question(?:\(s\))?|Application(?:\(s\))?)/giu, '')
-      .replace(/^#{1,6}\s+.*$/gm, '')
-      .replace(/[💡❓🏹]/gu, '')
-      .replace(/\s+/g, ' ')
-      .trim();
-  };
-
-  // Determine snippet and side color based on actual user content
+  // Determine preview snippet from actual user content
   let rawSnippet = '';
-  let leftBorderColor: string = colors.borderHairline;
 
   if (note.sections && note.sections.length > 0) {
-    const firstNonEmpty = note.sections.find((s) => s.content && cleanSnippet(s.content));
+    const firstNonEmpty = note.sections.find((s) => s.content && cleanNoteSnippet(s.content));
     if (firstNonEmpty) {
       rawSnippet = firstNonEmpty.content;
-      leftBorderColor = getSectionColor(firstNonEmpty.id, firstNonEmpty.color);
     }
-  } else if (note.lightContent && cleanSnippet(note.lightContent)) {
+  } else if (note.lightContent && cleanNoteSnippet(note.lightContent)) {
     rawSnippet = note.lightContent;
-    leftBorderColor = colors.accentKeyIdea;
-  } else if (note.questionContent && cleanSnippet(note.questionContent)) {
+  } else if (note.questionContent && cleanNoteSnippet(note.questionContent)) {
     rawSnippet = note.questionContent;
-    leftBorderColor = colors.accentQuestion;
-  } else if (note.arrowContent && cleanSnippet(note.arrowContent)) {
+  } else if (note.arrowContent && cleanNoteSnippet(note.arrowContent)) {
     rawSnippet = note.arrowContent;
-    leftBorderColor = colors.accentApplication;
   } else if (
     !note.sections &&
     note.lightContent === undefined &&
     note.questionContent === undefined &&
     note.arrowContent === undefined &&
     note.content &&
-    cleanSnippet(note.content)
+    cleanNoteSnippet(note.content)
   ) {
     rawSnippet = note.content;
-    leftBorderColor = note.visibility === 'friends' ? colors.accentSocial : colors.borderHairline;
   }
 
-  if (!rawSnippet && note.visibility === 'friends') {
-    leftBorderColor = colors.accentSocial;
-  }
+  const previewSnippet = cleanNoteSnippet(rawSnippet);
+  const composition = computeNoteComposition(note);
+  const hasSpine = composition.length > 0;
+  const compositionSummary = formatCompositionAccessibilitySummary(composition);
 
-  const previewSnippet = cleanSnippet(rawSnippet);
+  const filledSections =
+    note.sections && note.sections.length > 0
+      ? note.sections.filter(
+          (sec) => Boolean(sec.content?.trim()) || Boolean(sec.verseReferences && sec.verseReferences.length > 0)
+        )
+      : [];
+  const visibleSections = filledSections.slice(0, DEFAULT_MAX_SPINE_SEGMENTS);
+  const hiddenSectionCount = Math.max(0, filledSections.length - DEFAULT_MAX_SPINE_SEGMENTS);
 
   const passageDisplay = note.passage
     ? note.passage.display || note.passage.displayString || formatPassageDisplay(note.passage)
     : 'Scripture Note';
 
+  const accessibilityLabel = compositionSummary
+    ? `Note on ${passageDisplay}. ${compositionSummary}`
+    : `Note on ${passageDisplay}`;
+
   return (
     <Pressable
       style={[
         styles.card,
-        { borderLeftColor: leftBorderColor, borderLeftWidth: 3 },
+        hasSpine && styles.cardWithSpine,
         style,
       ]}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`Note on ${passageDisplay}`}
+      accessibilityLabel={accessibilityLabel}
     >
-      <View style={styles.headerRow}>
-        <View style={styles.titleColumn}>
-          {note.title ? (
-            <>
-              <Text style={styles.noteTitle} numberOfLines={2} ellipsizeMode="tail">
-                {note.title}
-              </Text>
-              <Text style={styles.passageSubref} numberOfLines={1} ellipsizeMode="tail">
+      <NoteCompositionSpine segments={composition} />
+      <View style={styles.cardBody}>
+        <View style={styles.headerRow}>
+          <View style={styles.titleColumn}>
+            {note.title ? (
+              <>
+                <Text style={styles.noteTitle} numberOfLines={2} ellipsizeMode="tail">
+                  {note.title}
+                </Text>
+                <Text style={styles.passageSubref} numberOfLines={1} ellipsizeMode="tail">
+                  {passageDisplay}
+                </Text>
+              </>
+            ) : (
+              <Text style={styles.passageRef} numberOfLines={2} ellipsizeMode="tail">
                 {passageDisplay}
               </Text>
-            </>
-          ) : (
-            <Text style={styles.passageRef} numberOfLines={2} ellipsizeMode="tail">
-              {passageDisplay}
-            </Text>
-          )}
-        </View>
-        <View style={styles.indicators}>
-          {/* Visibility indicator pill showing whether note is shared with friends or private */}
-          <View style={styles.visBadge}>
-            <Ionicons
-              name={note.visibility === 'friends' ? 'people' : 'lock-closed'}
-              size={12}
-              color={colors.textSecondary}
-            />
-            <Text style={styles.visBadgeText}>
-              {note.visibility === 'friends' ? 'Friends' : 'Private'}
-            </Text>
+            )}
           </View>
-
-          {note.sections && note.sections.length > 0 ? (
-            note.sections.map((sec) =>
-              sec.content?.trim() ? (
-                <TemplateIcon
-                  key={sec.id}
-                  name={sec.icon || 'document-text-outline'}
-                  size={13}
-                  color={getSectionColor(sec.id, sec.color)}
-                />
-              ) : null
-            )
-          ) : (
-            <>
-              {note.lightContent ? (
-                <Ionicons name="bulb-outline" size={13} color={colors.accentKeyIdea} />
-              ) : null}
-              {note.questionContent ? (
-                <Ionicons name="help-circle-outline" size={13} color={colors.accentQuestion} />
-              ) : null}
-              {note.arrowContent ? (
-                <Ionicons name="footsteps-outline" size={13} color={colors.accentApplication} />
-              ) : null}
-            </>
-          )}
-        </View>
-      </View>
-
-      {previewSnippet ? (
-        <Text numberOfLines={2} style={styles.snippet}>
-          {previewSnippet}
-        </Text>
-      ) : (
-        <Text numberOfLines={1} style={styles.emptySnippet}>
-          No reflection written yet
-        </Text>
-      )}
-
-      {note.tags && note.tags.length > 0 ? (
-        <View style={styles.tagRow}>
-          {note.tags.map((tag) => (
-            <View key={tag} style={styles.tagChip}>
-              <Text style={styles.tagText}>#{tag}</Text>
+          <View style={styles.indicators}>
+            {/* Visibility indicator pill showing whether note is shared with friends or private */}
+            <View style={styles.visBadge}>
+              <Ionicons
+                name={note.visibility === 'friends' ? 'people' : 'lock-closed'}
+                size={12}
+                color={colors.textSecondary}
+              />
+              <Text style={styles.visBadgeText}>
+                {note.visibility === 'friends' ? 'Friends' : 'Private'}
+              </Text>
             </View>
-          ))}
+
+            {note.sections && note.sections.length > 0 ? (
+              <>
+                {visibleSections.map((sec) => (
+                  <TemplateIcon
+                    key={sec.id}
+                    name={sec.icon || 'document-text-outline'}
+                    size={13}
+                    color={getSectionColor(sec.id, sec.color)}
+                  />
+                ))}
+                {hiddenSectionCount > 0 ? (
+                  <Text style={styles.moreIconsText}>+{hiddenSectionCount}</Text>
+                ) : null}
+              </>
+            ) : (
+              <>
+                {note.lightContent ? (
+                  <Ionicons name="bulb-outline" size={13} color={colors.accentKeyIdea} />
+                ) : null}
+                {note.questionContent ? (
+                  <Ionicons name="help-circle-outline" size={13} color={colors.accentQuestion} />
+                ) : null}
+                {note.arrowContent ? (
+                  <Ionicons name="footsteps-outline" size={13} color={colors.accentApplication} />
+                ) : null}
+              </>
+            )}
+          </View>
         </View>
-      ) : null}
+
+        {previewSnippet ? (
+          <Text numberOfLines={2} style={styles.snippet}>
+            {previewSnippet}
+          </Text>
+        ) : (
+          <Text numberOfLines={1} style={styles.emptySnippet}>
+            No reflection written yet
+          </Text>
+        )}
+
+        {note.tags && note.tags.length > 0 ? (
+          <View style={styles.tagRow}>
+            {note.tags.map((tag) => (
+              <View key={tag} style={styles.tagChip}>
+                <Text style={styles.tagText}>#{tag}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+      </View>
     </Pressable>
   );
 };
 
 const styles = StyleSheet.create({
   card: {
+    flexDirection: 'row',
+    overflow: 'hidden',
     backgroundColor: colors.bgSurface,
     borderRadius: radius.content,
     borderWidth: 1,
     borderColor: colors.borderHairline,
-    padding: spacing.md,
     marginBottom: spacing.sm,
+  },
+  cardWithSpine: {
+    borderLeftWidth: 0,
+  },
+  cardBody: {
+    flex: 1,
+    padding: spacing.md,
   },
   headerRow: {
     flexDirection: 'row',
@@ -200,6 +215,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.xs,
     flexShrink: 0,
+  },
+  moreIconsText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: colors.textSecondary,
   },
   indicatorSymbol: {
     fontSize: 14,
