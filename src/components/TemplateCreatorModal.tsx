@@ -474,11 +474,13 @@ const styles = StyleSheet.create({
     padding: spacing.xs,
   },
   cancelText: {
-    ...typography.body,
+    ...typography.label,
+    fontSize: 16,
     color: colors.text.secondary,
   },
   saveText: {
-    ...typography.body,
+    ...typography.label,
+    fontSize: 16,
     fontWeight: '600',
     color: colors.accent.keyIdea,
   },
@@ -501,7 +503,9 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   textInput: {
-    ...typography.body,
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '400',
     color: colors.text.primary,
     backgroundColor: colors.bg.surface,
     borderRadius: radii.controls,
@@ -595,7 +599,8 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
   },
   secTitleInput: {
-    ...typography.body,
+    fontSize: 16,
+    lineHeight: 22,
     fontWeight: '600',
     color: colors.text.primary,
     flex: 1,

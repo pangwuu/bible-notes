@@ -258,7 +258,8 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   createButtonText: {
-    ...typography.body,
+    ...typography.label,
+    fontSize: 16,
     fontWeight: '600',
     color: colors.bg.base,
   },
@@ -302,8 +303,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   templateName: {
-    ...typography.body,
-    fontWeight: '600',
+    ...typography.title,
+    fontSize: 16,
+    lineHeight: 22,
     color: colors.text.primary,
   },
   sectionCountText: {

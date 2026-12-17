@@ -1815,8 +1815,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 0,
     paddingVertical: Platform.OS === 'ios' ? spacing.sm : 0,
     fontSize: typography.title.fontSize,
-    fontWeight: '600',
-    fontFamily: typography.body.fontFamily,
+    fontWeight: typography.title.fontWeight,
     color: colors.text.primary,
     minHeight: 48,
     textAlignVertical: 'center',
@@ -1850,9 +1849,8 @@ const styles = StyleSheet.create({
     color: colors.text.primary,
   },
   pickerValueEmpty: {
-    ...typography.body,
     color: colors.accent.keyIdea,
-    fontWeight: 'normal',
+    fontWeight: '400',
   },
   floatingBibleJump: {
     position: 'absolute',

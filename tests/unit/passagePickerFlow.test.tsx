@@ -5,8 +5,10 @@
  */
 
 import React from 'react';
+import { StyleSheet, TextStyle } from 'react-native';
 import { render, fireEvent, waitFor, act } from '@testing-library/react-native';
 import PassagePicker from '../../src/components/passagePicker/PassagePicker';
+import { styles as passagePickerStyles } from '../../src/components/passagePicker/styles';
 
 describe('PassagePicker Component Flow', () => {
   const mockOnSelect = jest.fn();
@@ -399,5 +401,11 @@ describe('PassagePicker Component Flow', () => {
 
     expect(mockOnClose).toHaveBeenCalledTimes(1);
     expect(mockOnSelect).not.toHaveBeenCalled();
+  });
+
+  test('uses system sans rather than SourceSerifPro for passage picker reference labels', () => {
+    expect((StyleSheet.flatten(passagePickerStyles.suggestionLabel) as TextStyle).fontFamily).toBeUndefined();
+    expect((StyleSheet.flatten(passagePickerStyles.passageReference) as TextStyle).fontFamily).toBeUndefined();
+    expect((StyleSheet.flatten(passagePickerStyles.draftReference) as TextStyle).fontFamily).toBeUndefined();
   });
 });

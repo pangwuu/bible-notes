@@ -5,6 +5,7 @@
  */
 
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { render, fireEvent, act } from '@testing-library/react-native';
 import { TemplateManagerModal } from '../../src/components/TemplateManagerModal';
 import { TemplateCreatorModal } from '../../src/components/TemplateCreatorModal';
@@ -109,6 +110,24 @@ describe('Template Modals Lifecycle', () => {
 
       expect(mockOnCreateNew).toHaveBeenCalledTimes(1);
     });
+
+    test('uses system sans rather than SourceSerifPro on template UI labels', async () => {
+      const { getByText } = await render(
+        <TemplateManagerModal
+          visible={true}
+          templates={BUILT_IN_TEMPLATES}
+          selectedTemplateId="swedish"
+          onClose={mockOnClose}
+          onSelectTemplate={mockOnSelect}
+          onCreateNew={mockOnCreateNew}
+          onEditTemplate={mockOnEdit}
+          onDeleteTemplate={mockOnDelete}
+        />
+      );
+
+      expect(StyleSheet.flatten(getByText('Create Custom Template').props.style).fontFamily).toBeUndefined();
+      expect(StyleSheet.flatten(getByText('Swedish Method').props.style).fontFamily).toBeUndefined();
+    });
   });
 
   describe('TemplateCreatorModal', () => {
@@ -174,6 +193,25 @@ describe('Template Modals Lifecycle', () => {
         })
       );
       expect(mockOnClose).toHaveBeenCalled();
+    });
+
+    test('uses system sans rather than SourceSerifPro on creator modal controls and inputs', async () => {
+      const { getByText, getByPlaceholderText } = await render(
+        <TemplateCreatorModal
+          visible={true}
+          onClose={mockOnClose}
+          onSave={mockOnSave}
+        />
+      );
+
+      expect(StyleSheet.flatten(getByText('Cancel').props.style).fontFamily).toBeUndefined();
+      expect(StyleSheet.flatten(getByText('Save').props.style).fontFamily).toBeUndefined();
+      expect(
+        StyleSheet.flatten(getByPlaceholderText('e.g., Weekly Sermon Notes').props.style).fontFamily
+      ).toBeUndefined();
+      expect(
+        StyleSheet.flatten(getByPlaceholderText('Section 1 Title (e.g. Observation)').props.style).fontFamily
+      ).toBeUndefined();
     });
   });
 });

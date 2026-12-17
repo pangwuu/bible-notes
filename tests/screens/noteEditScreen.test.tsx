@@ -6,7 +6,7 @@
  */
 
 import React from 'react';
-import { KeyboardAvoidingView, ScrollView } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet } from 'react-native';
 import renderer, { act as renderTree } from 'react-test-renderer';
 import { render, fireEvent, waitFor, act } from '@testing-library/react-native';
 import NoteEditScreen from '../../app/note/edit';
@@ -573,5 +573,20 @@ describe('NoteEditScreen template switching', () => {
     });
     expect(getByDisplayValue('God is faithful')).toBeTruthy();
     expect(queryByDisplayValue('Key Idea:\nGod is faithful')).toBeNull();
+  });
+
+  test('uses system sans for title and passage prompts while keeping section body serif', async () => {
+    const { getByPlaceholderText, getByText, getByLabelText } = await render(<NoteEditScreen />);
+
+    const titleStyle = StyleSheet.flatten(getByPlaceholderText('Title (optional)').props.style);
+    expect(titleStyle.fontFamily).toBeUndefined();
+    expect(titleStyle.fontWeight).toBe('600');
+
+    const passagePromptStyle = StyleSheet.flatten(getByText('Choose a passage').props.style);
+    expect(passagePromptStyle.fontFamily ?? '').not.toMatch(/SourceSerifPro/);
+
+    const sectionInputStyle = StyleSheet.flatten(getByLabelText('Key Idea').props.style);
+    expect(sectionInputStyle.fontFamily).toBe('SourceSerifPro');
+    expect(sectionInputStyle.fontWeight).toBe('400');
   });
 });
