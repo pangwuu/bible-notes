@@ -249,6 +249,87 @@ describe('NotesBrowserScreen (app/(tabs)/notes.tsx)', () => {
     expect(getByTestId('book-spine-Romans')).toBeTruthy();
   });
 
+  describe('filter sheet only offers settings that affect the current view', () => {
+    const SETTING_IDS = {
+      sort: 'filter-sort-recent',
+      arrangement: 'filter-arrangement-genre',
+      spine: 'filter-spine-dir-down',
+      visibility: 'filter-visibility-private',
+      tag: 'filter-tag-all',
+    };
+
+    async function renderScreen() {
+      (notesService.getUserNotes as jest.Mock).mockResolvedValue(mockNotes);
+      const screen = await render(<NotesBrowserScreen />);
+      await waitFor(() => expect(screen.getByTestId('book-spine-Romans')).toBeTruthy());
+      const press = (id: string) =>
+        act(async () => {
+          fireEvent.press(screen.getByTestId(id));
+        });
+      const offered = () =>
+        Object.entries(SETTING_IDS)
+          .filter(([, id]) => screen.queryByTestId(id))
+          .map(([name]) => name);
+      return { ...screen, press, offered };
+    }
+
+    test('bookshelf: no note sorting, no Swedish Method section', async () => {
+      const { press, offered, queryByText } = await renderScreen();
+      await press('notes-filter-button');
+      expect(offered()).toEqual(['arrangement', 'spine', 'visibility', 'tag']);
+      expect(queryByText('Swedish Method section')).toBeNull();
+    });
+
+    test('book list: no spine direction', async () => {
+      const { press, offered } = await renderScreen();
+      await press('toggle-books-display-mode');
+      await press('notes-filter-button');
+      expect(offered()).toEqual(['arrangement', 'visibility', 'tag']);
+    });
+
+    test('all notes: sorting but no bookshelf settings', async () => {
+      const { press, offered } = await renderScreen();
+      await press('notes-tab-all');
+      await press('notes-filter-button');
+      expect(offered()).toEqual(['sort', 'visibility', 'tag']);
+    });
+
+    test('inside a book: sorting, and only tags used in that book', async () => {
+      const { press, offered, queryByTestId } = await renderScreen();
+      await press('book-spine-Romans');
+      await press('notes-filter-button');
+      expect(offered()).toEqual(['sort', 'visibility', 'tag']);
+      expect(queryByTestId('filter-tag-grace')).toBeTruthy();
+      expect(queryByTestId('filter-tag-creation')).toBeNull();
+    });
+
+    test('tags tab: no filter button because nothing would change', async () => {
+      const { press, queryByTestId } = await renderScreen();
+      await press('notes-tab-tags');
+      expect(queryByTestId('notes-filter-button')).toBeNull();
+    });
+
+    test('wide split: shows both book and note settings', async () => {
+      RN.Dimensions.set({ window: { width: 1120, height: 800, scale: 2, fontScale: 1 } });
+      const { press, offered } = await renderScreen();
+      await press('notes-filter-button');
+      expect(offered()).toEqual(['sort', 'arrangement', 'spine', 'visibility', 'tag']);
+    });
+
+    test('clearing filters from the sheet keeps the search text', async () => {
+      const { press, getByTestId, queryByTestId } = await renderScreen();
+      await act(async () => {
+        fireEvent.changeText(getByTestId('notes-search-input'), 'Romans');
+      });
+      await press('notes-filter-button');
+      await press('filter-visibility-private');
+      expect(getByTestId('active-chip-visibility')).toBeTruthy();
+      await press('filter-sheet-reset');
+      expect(queryByTestId('active-chip-visibility')).toBeNull();
+      expect(getByTestId('notes-search-input').props.value).toBe('Romans');
+    });
+  });
+
   test('renders Master-Detail split layout on Tablet/Desktop (>= 768px)', async () => {
     RN.Dimensions.set({ window: { width: 1120, height: 800, scale: 2, fontScale: 1 } });
     (notesService.getUserNotes as jest.Mock).mockResolvedValue(mockNotes);

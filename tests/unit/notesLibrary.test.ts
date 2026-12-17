@@ -172,31 +172,24 @@ describe('notesLibrary', () => {
   });
 
   describe('filterAndSortNotes', () => {
-    it('filters by tag, Swedish section (both sections[] and legacy fields), and visibility', () => {
-      const onlyGraceLightFriends = filterAndSortNotes(sampleNotes, {
+    it('filters by tag and visibility', () => {
+      const graceFriends = filterAndSortNotes(sampleNotes, {
         searchQuery: '',
         tag: 'grace',
-        section: 'light',
         visibility: 'friends',
         sortBy: 'recent',
       });
-      expect(onlyGraceLightFriends.map((n) => n.id)).toEqual(['n_rom_8']);
-
-      const onlyQuestion = filterAndSortNotes(sampleNotes, {
-        searchQuery: '',
-        tag: null,
-        section: 'question',
-        visibility: 'all',
-        sortBy: 'recent',
-      });
-      expect(onlyQuestion.map((n) => n.id)).toEqual(['n_rom_3']);
+      expect(graceFriends.length).toBeGreaterThan(0);
+      expect(graceFriends.length).toBeLessThan(sampleNotes.length);
+      expect(
+        graceFriends.every((n) => n.tags.includes('grace') && n.visibility === 'friends')
+      ).toBe(true);
     });
 
     it('sorts canonically across books and chapters when scoped or unscoped', () => {
       const canonicalAll = filterAndSortNotes(sampleNotes, {
         searchQuery: '',
         tag: null,
-        section: null,
         visibility: 'all',
         sortBy: 'canonical',
       });
@@ -210,7 +203,7 @@ describe('notesLibrary', () => {
 
       const romansCh3 = filterAndSortNotes(
         sampleNotes,
-        { searchQuery: '', tag: null, section: null, visibility: 'all', sortBy: 'canonical' },
+        { searchQuery: '', tag: null, visibility: 'all', sortBy: 'canonical' },
         { book: 'Romans', chapter: 3 }
       );
       expect(romansCh3.map((n) => n.id)).toEqual(['n_rom_3']);
@@ -220,7 +213,6 @@ describe('notesLibrary', () => {
       const res = filterAndSortNotes(sampleNotes, {
         searchQuery: 'sets us free',
         tag: null,
-        section: null,
         visibility: 'all',
         sortBy: 'recent',
       });

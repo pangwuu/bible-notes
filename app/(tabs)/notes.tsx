@@ -30,7 +30,8 @@ import { NoteDraft, listNewNoteDrafts, clearDraft } from '../../src/services/not
 import { onNotesChanged } from '../../src/state/noteTrash';
 import { useNotesBrowserPreferences } from '../../src/hooks/useNotesBrowserPreferences';
 import {
-  SwedishSectionFilter,
+  NotesView,
+  SETTINGS_BY_VIEW,
   VisibilityFilter,
   buildBookShelves,
   filterAndSortNotes,
@@ -71,7 +72,6 @@ export default function NotesBrowserScreen() {
   const [activeTab, setActiveTab] = useState<MobileTab>('books');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
-  const [selectedSection, setSelectedSection] = useState<SwedishSectionFilter>(null);
   const [selectedVisibility, setSelectedVisibility] = useState<VisibilityFilter>('all');
 
   const [selectedBook, setSelectedBook] = useState<string | null>(null);
@@ -119,11 +119,10 @@ export default function NotesBrowserScreen() {
     () => ({
       searchQuery,
       tag: selectedTag,
-      section: selectedSection,
       visibility: selectedVisibility,
       sortBy,
     }),
-    [searchQuery, selectedTag, selectedSection, selectedVisibility, sortBy]
+    [searchQuery, selectedTag, selectedVisibility, sortBy]
   );
 
   const filteredNotes = useMemo(
@@ -136,7 +135,6 @@ export default function NotesBrowserScreen() {
       filterAndSortNotes(notes, {
         searchQuery: '',
         tag: null,
-        section: null,
         visibility: 'all',
         sortBy: 'recent',
       }).slice(0, 4),
@@ -152,10 +150,42 @@ export default function NotesBrowserScreen() {
 
   const activeFilterCount =
     (selectedTag ? 1 : 0) +
-    (selectedSection ? 1 : 0) +
     (selectedVisibility !== 'all' ? 1 : 0);
 
   const isSearching = searchQuery.trim().length > 0;
+
+  // Must follow the same precedence as renderMobileLayout: search, drill-down, then tab.
+  const { view, viewLabel } = ((): { view: NotesView; viewLabel: string } => {
+    const isShelf = booksDisplayMode === 'shelf';
+    if (isWide) {
+      return {
+        view: isShelf ? 'splitShelf' : 'splitBookList',
+        viewLabel: 'your books and notes',
+      };
+    }
+    if (isSearching) return { view: 'noteList', viewLabel: 'search results' };
+    if (selectedBook) return { view: 'noteList', viewLabel: selectedBook };
+    if (activeTab === 'all') return { view: 'noteList', viewLabel: 'all notes' };
+    if (activeTab === 'tags') return { view: 'tagDirectory', viewLabel: 'tags' };
+    return isShelf
+      ? { view: 'shelf', viewLabel: 'your bookshelf' }
+      : { view: 'bookList', viewLabel: 'your book list' };
+  })();
+
+  // Inside a book on mobile, a tag the book doesn't use would empty it and close the drill-down.
+  const sheetTagCounts = useMemo(
+    () =>
+      !isWide && !isSearching && selectedBook
+        ? getTagCounts(
+            filterAndSortNotes(
+              notes,
+              { searchQuery: '', tag: null, visibility: 'all', sortBy: 'recent' },
+              { book: selectedBook }
+            )
+          )
+        : tagCounts,
+    [notes, tagCounts, isWide, isSearching, selectedBook]
+  );
 
   // Keep desktop selection aligned if books change or filters narrow the list
   useEffect(() => {
@@ -196,12 +226,15 @@ export default function NotesBrowserScreen() {
     setSelectedChapter(null);
   }, []);
 
-  const handleClearFilters = useCallback(() => {
-    setSearchQuery('');
+  const handleResetSheetFilters = useCallback(() => {
     setSelectedTag(null);
-    setSelectedSection(null);
     setSelectedVisibility('all');
   }, []);
+
+  const handleClearFilters = useCallback(() => {
+    setSearchQuery('');
+    handleResetSheetFilters();
+  }, [handleResetSheetFilters]);
 
   const handleOpenNote = useCallback(
     (id: string) => {
@@ -327,31 +360,33 @@ export default function NotesBrowserScreen() {
           ) : null}
         </View>
 
-        <Pressable
-          testID="notes-filter-button"
-          onPress={() => setFilterSheetVisible(true)}
-          accessibilityRole="button"
-          accessibilityLabel="Filter and display options"
-          style={({ pressed }) => [
-            styles.filterBtn,
-            activeFilterCount > 0 && styles.filterBtnActive,
-            pressed && styles.pressed,
-          ]}
-        >
-          <Ionicons
-            name="options-outline"
-            size={17}
-            color={activeFilterCount > 0 ? colors.accent.keyIdea : colors.text.primary}
-          />
-          <Text
-            style={[
-              styles.filterBtnText,
-              activeFilterCount > 0 && styles.filterBtnTextActive,
+        {SETTINGS_BY_VIEW[view].length > 0 ? (
+          <Pressable
+            testID="notes-filter-button"
+            onPress={() => setFilterSheetVisible(true)}
+            accessibilityRole="button"
+            accessibilityLabel="Filter and display options"
+            style={({ pressed }) => [
+              styles.filterBtn,
+              activeFilterCount > 0 && styles.filterBtnActive,
+              pressed && styles.pressed,
             ]}
           >
-            {activeFilterCount > 0 ? `Filters (${activeFilterCount})` : 'Filter'}
-          </Text>
-        </Pressable>
+            <Ionicons
+              name="options-outline"
+              size={17}
+              color={activeFilterCount > 0 ? colors.accent.keyIdea : colors.text.primary}
+            />
+            <Text
+              style={[
+                styles.filterBtnText,
+                activeFilterCount > 0 && styles.filterBtnTextActive,
+              ]}
+            >
+              {activeFilterCount > 0 ? `Filters (${activeFilterCount})` : 'Filter'}
+            </Text>
+          </Pressable>
+        ) : null}
       </View>
 
       {/* Lightweight underline tabs on mobile when not drilled into a book and not searching */}
@@ -497,10 +532,8 @@ export default function NotesBrowserScreen() {
         <View style={styles.wideMainPane}>
           <ActiveFilterChips
             selectedTag={selectedTag}
-            section={selectedSection}
             visibility={selectedVisibility}
             onClearTag={() => setSelectedTag(null)}
-            onClearSection={() => setSelectedSection(null)}
             onClearVisibility={() => setSelectedVisibility('all')}
             onClearAll={handleClearFilters}
           />
@@ -588,10 +621,8 @@ export default function NotesBrowserScreen() {
         <View style={styles.flexOne}>
           <ActiveFilterChips
             selectedTag={selectedTag}
-            section={selectedSection}
             visibility={selectedVisibility}
             onClearTag={() => setSelectedTag(null)}
-            onClearSection={() => setSelectedSection(null)}
             onClearVisibility={() => setSelectedVisibility('all')}
             onClearAll={handleClearFilters}
           />
@@ -632,10 +663,8 @@ export default function NotesBrowserScreen() {
         <View style={styles.flexOne}>
           <ActiveFilterChips
             selectedTag={selectedTag}
-            section={selectedSection}
             visibility={selectedVisibility}
             onClearTag={() => setSelectedTag(null)}
-            onClearSection={() => setSelectedSection(null)}
             onClearVisibility={() => setSelectedVisibility('all')}
             onClearAll={handleClearFilters}
           />
@@ -670,10 +699,8 @@ export default function NotesBrowserScreen() {
         <View style={styles.flexOne}>
           <ActiveFilterChips
             selectedTag={selectedTag}
-            section={selectedSection}
             visibility={selectedVisibility}
             onClearTag={() => setSelectedTag(null)}
-            onClearSection={() => setSelectedSection(null)}
             onClearVisibility={() => setSelectedVisibility('all')}
             onClearAll={handleClearFilters}
           />
@@ -715,10 +742,8 @@ export default function NotesBrowserScreen() {
         >
           <ActiveFilterChips
             selectedTag={selectedTag}
-            section={selectedSection}
             visibility={selectedVisibility}
             onClearTag={() => setSelectedTag(null)}
-            onClearSection={() => setSelectedSection(null)}
             onClearVisibility={() => setSelectedVisibility('all')}
             onClearAll={handleClearFilters}
           />
@@ -794,10 +819,8 @@ export default function NotesBrowserScreen() {
       >
         <ActiveFilterChips
           selectedTag={selectedTag}
-          section={selectedSection}
           visibility={selectedVisibility}
           onClearTag={() => setSelectedTag(null)}
-          onClearSection={() => setSelectedSection(null)}
           onClearVisibility={() => setSelectedVisibility('all')}
           onClearAll={handleClearFilters}
         />
@@ -843,21 +866,21 @@ export default function NotesBrowserScreen() {
 
       <NotesFilterSheet
         visible={filterSheetVisible}
+        view={view}
+        viewLabel={viewLabel}
         sortBy={sortBy}
         shelfArrangement={shelfArrangement}
         spineDirection={spineTextDirection}
-        section={selectedSection}
         visibility={selectedVisibility}
         selectedTag={selectedTag}
-        tagCounts={tagCounts}
+        tagCounts={sheetTagCounts}
         onClose={() => setFilterSheetVisible(false)}
         onChangeSort={setSortBy}
         onChangeArrangement={setShelfArrangement}
         onChangeSpineDirection={setSpineTextDirection}
-        onChangeSection={setSelectedSection}
         onChangeVisibility={setSelectedVisibility}
         onChangeTag={setSelectedTag}
-        onResetFilters={handleClearFilters}
+        onResetFilters={handleResetSheetFilters}
       />
     </View>
   );

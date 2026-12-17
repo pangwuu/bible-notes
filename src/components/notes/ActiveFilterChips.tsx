@@ -7,34 +7,24 @@ import React from 'react';
 import { Text, ScrollView, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, radii, typography } from '../../constants/theme';
-import { SwedishSectionFilter, VisibilityFilter } from '../../utils/notesLibrary';
+import { VisibilityFilter } from '../../utils/notesLibrary';
 
 export interface ActiveFilterChipsProps {
   selectedTag: string | null;
-  section: SwedishSectionFilter;
   visibility: VisibilityFilter;
   onClearTag: () => void;
-  onClearSection: () => void;
   onClearVisibility: () => void;
   onClearAll: () => void;
 }
 
-const SECTION_LABELS: Record<'light' | 'question' | 'arrow', { label: string; color: string }> = {
-  light: { label: 'Key idea', color: colors.accent.keyIdea },
-  question: { label: 'Question', color: colors.accent.question },
-  arrow: { label: 'Application', color: colors.accent.application },
-};
-
 export const ActiveFilterChips: React.FC<ActiveFilterChipsProps> = ({
   selectedTag,
-  section,
   visibility,
   onClearTag,
-  onClearSection,
   onClearVisibility,
   onClearAll,
 }) => {
-  const hasAny = Boolean(selectedTag || section || visibility !== 'all');
+  const hasAny = Boolean(selectedTag || visibility !== 'all');
   if (!hasAny) return null;
 
   return (
@@ -53,19 +43,6 @@ export const ActiveFilterChips: React.FC<ActiveFilterChipsProps> = ({
           style={[styles.chip, { borderColor: colors.accent.keyIdea }]}
         >
           <Text style={styles.chipText}>#{selectedTag}</Text>
-          <Ionicons name="close" size={14} color={colors.text.secondary} />
-        </Pressable>
-      ) : null}
-
-      {section ? (
-        <Pressable
-          testID="active-chip-section"
-          onPress={onClearSection}
-          accessibilityRole="button"
-          accessibilityLabel={`Remove section filter ${SECTION_LABELS[section].label}`}
-          style={[styles.chip, { borderColor: SECTION_LABELS[section].color }]}
-        >
-          <Text style={styles.chipText}>{SECTION_LABELS[section].label}</Text>
           <Ionicons name="close" size={14} color={colors.text.secondary} />
         </Pressable>
       ) : null}

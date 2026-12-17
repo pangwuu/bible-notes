@@ -1,5 +1,6 @@
 /**
- * NotesFilterSheet — Unified Filter, Sort & Shelf Display modal sheet.
+ * NotesFilterSheet — Filter, sort & shelf display modal sheet.
+ * Shows only the settings that affect the current view (see SETTINGS_BY_VIEW).
  * Renders as a bottom sheet (16px top corners, bg.surfaceRaised) on phones
  * and a centered modal dialog on tablet/desktop screens.
  */
@@ -18,19 +19,23 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, radii, typography } from '../../constants/theme';
 import {
   NotesSortMode,
+  NotesView,
+  NotesViewSetting,
+  SETTINGS_BY_VIEW,
   SHELF_ARRANGEMENT_OPTIONS,
   ShelfArrangement,
   SpineTextDirection,
-  SwedishSectionFilter,
   VisibilityFilter,
 } from '../../utils/notesLibrary';
 
 export interface NotesFilterSheetProps {
   visible: boolean;
+  view: NotesView;
+  /** Names the current view in the header, e.g. "your bookshelf" or "Romans". */
+  viewLabel: string;
   sortBy: NotesSortMode;
   shelfArrangement: ShelfArrangement;
   spineDirection: SpineTextDirection;
-  section: SwedishSectionFilter;
   visibility: VisibilityFilter;
   selectedTag: string | null;
   tagCounts: Array<[string, number]>;
@@ -38,7 +43,6 @@ export interface NotesFilterSheetProps {
   onChangeSort: (sort: NotesSortMode) => void;
   onChangeArrangement: (arrangement: ShelfArrangement) => void;
   onChangeSpineDirection: (dir: SpineTextDirection) => void;
-  onChangeSection: (section: SwedishSectionFilter) => void;
   onChangeVisibility: (vis: VisibilityFilter) => void;
   onChangeTag: (tag: string | null) => void;
   onResetFilters: () => void;
@@ -46,10 +50,11 @@ export interface NotesFilterSheetProps {
 
 export const NotesFilterSheet: React.FC<NotesFilterSheetProps> = ({
   visible,
+  view,
+  viewLabel,
   sortBy,
   shelfArrangement,
   spineDirection,
-  section,
   visibility,
   selectedTag,
   tagCounts,
@@ -57,13 +62,14 @@ export const NotesFilterSheet: React.FC<NotesFilterSheetProps> = ({
   onChangeSort,
   onChangeArrangement,
   onChangeSpineDirection,
-  onChangeSection,
   onChangeVisibility,
   onChangeTag,
   onResetFilters,
 }) => {
   const { width } = useWindowDimensions();
   const isWide = width >= 768;
+  const shows = (setting: NotesViewSetting) => SETTINGS_BY_VIEW[view].includes(setting);
+  const hasActiveFilters = selectedTag !== null || visibility !== 'all';
 
   return (
     <Modal
@@ -84,7 +90,16 @@ export const NotesFilterSheet: React.FC<NotesFilterSheetProps> = ({
           {!isWide ? <View style={styles.handle} /> : null}
 
           <View style={styles.headerRow}>
-            <Text style={styles.headerTitle}>Filter and display</Text>
+            <View style={styles.headerText}>
+              <Text style={styles.headerTitle}>Filter and display</Text>
+              <Text
+                testID="filter-sheet-view-label"
+                numberOfLines={1}
+                style={styles.headerSubtitle}
+              >
+                Options for {viewLabel}
+              </Text>
+            </View>
             <Pressable
               testID="filter-sheet-close"
               onPress={onClose}
@@ -101,185 +116,147 @@ export const NotesFilterSheet: React.FC<NotesFilterSheetProps> = ({
             contentContainerStyle={styles.scrollBody}
           >
             {/* Sort order */}
-            <View style={styles.sectionBlock}>
-              <Text style={styles.sectionLabel}>Sort notes</Text>
-              <View style={styles.twoColRow}>
-                {[
-                  { id: 'recent' as const, label: 'Most recent' },
-                  { id: 'canonical' as const, label: 'Bible order' },
-                ].map((opt) => {
-                  const active = sortBy === opt.id;
-                  return (
-                    <Pressable
-                      key={opt.id}
-                      testID={`filter-sort-${opt.id}`}
-                      onPress={() => onChangeSort(opt.id)}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: active }}
-                      style={[styles.optionBtn, active && styles.optionBtnActive]}
-                    >
-                      <Text
-                        style={[
-                          styles.optionText,
-                          active && styles.optionTextActive,
-                        ]}
+            {shows('sort') ? (
+              <View style={styles.sectionBlock}>
+                <Text style={styles.sectionLabel}>Sort notes</Text>
+                <View style={styles.twoColRow}>
+                  {[
+                    { id: 'recent' as const, label: 'Most recent' },
+                    { id: 'canonical' as const, label: 'Bible order' },
+                  ].map((opt) => {
+                    const active = sortBy === opt.id;
+                    return (
+                      <Pressable
+                        key={opt.id}
+                        testID={`filter-sort-${opt.id}`}
+                        onPress={() => onChangeSort(opt.id)}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                        style={[styles.optionBtn, active && styles.optionBtnActive]}
                       >
-                        {opt.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
+                        <Text
+                          style={[
+                            styles.optionText,
+                            active && styles.optionTextActive,
+                          ]}
+                        >
+                          {opt.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
               </View>
-            </View>
+            ) : null}
 
             {/* Bookshelf Arrangement */}
-            <View style={styles.sectionBlock}>
-              <Text style={styles.sectionLabel}>Bookshelf arrangement</Text>
-              <View style={styles.wrapRow}>
-                {SHELF_ARRANGEMENT_OPTIONS.map((opt) => {
-                  const active = shelfArrangement === opt.id;
-                  return (
-                    <Pressable
-                      key={opt.id}
-                      testID={`filter-arrangement-${opt.id}`}
-                      onPress={() => onChangeArrangement(opt.id)}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: active }}
-                      style={[styles.chipBtn, active && styles.optionBtnActive]}
-                    >
-                      <Text
-                        style={[
-                          styles.optionText,
-                          active && styles.optionTextActive,
-                        ]}
+            {shows('arrangement') ? (
+              <View style={styles.sectionBlock}>
+                <Text style={styles.sectionLabel}>Arrange books by</Text>
+                <View style={styles.wrapRow}>
+                  {SHELF_ARRANGEMENT_OPTIONS.map((opt) => {
+                    const active = shelfArrangement === opt.id;
+                    return (
+                      <Pressable
+                        key={opt.id}
+                        testID={`filter-arrangement-${opt.id}`}
+                        onPress={() => onChangeArrangement(opt.id)}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                        style={[styles.chipBtn, active && styles.optionBtnActive]}
                       >
-                        {opt.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
+                        <Text
+                          style={[
+                            styles.optionText,
+                            active && styles.optionTextActive,
+                          ]}
+                        >
+                          {opt.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
               </View>
-            </View>
+            ) : null}
 
             {/* Spine Text Direction */}
-            <View style={styles.sectionBlock}>
-              <Text style={styles.sectionLabel}>Spine text direction</Text>
-              <View style={styles.twoColRow}>
-                {[
-                  { id: 'down' as const, label: 'Top to bottom' },
-                  { id: 'up' as const, label: 'Bottom to top' },
-                ].map((opt) => {
-                  const active = spineDirection === opt.id;
-                  return (
-                    <Pressable
-                      key={opt.id}
-                      testID={`filter-spine-dir-${opt.id}`}
-                      onPress={() => onChangeSpineDirection(opt.id)}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: active }}
-                      style={[styles.optionBtn, active && styles.optionBtnActive]}
-                    >
-                      <Text
-                        style={[
-                          styles.optionText,
-                          active && styles.optionTextActive,
-                        ]}
+            {shows('spineDirection') ? (
+              <View style={styles.sectionBlock}>
+                <Text style={styles.sectionLabel}>Spine text direction</Text>
+                <View style={styles.twoColRow}>
+                  {[
+                    { id: 'down' as const, label: 'Top to bottom' },
+                    { id: 'up' as const, label: 'Bottom to top' },
+                  ].map((opt) => {
+                    const active = spineDirection === opt.id;
+                    return (
+                      <Pressable
+                        key={opt.id}
+                        testID={`filter-spine-dir-${opt.id}`}
+                        onPress={() => onChangeSpineDirection(opt.id)}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                        style={[styles.optionBtn, active && styles.optionBtnActive]}
                       >
-                        {opt.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
+                        <Text
+                          style={[
+                            styles.optionText,
+                            active && styles.optionTextActive,
+                          ]}
+                        >
+                          {opt.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
               </View>
-            </View>
-
-            {/* Swedish Method Section */}
-            <View style={styles.sectionBlock}>
-              <Text style={styles.sectionLabel}>Swedish Method section</Text>
-              <View style={styles.wrapRow}>
-                {[
-                  { id: null as SwedishSectionFilter, label: 'Any section', accent: colors.accent.keyIdea, icon: 'layers-outline' as const },
-                  { id: 'light' as SwedishSectionFilter, label: 'Key idea', accent: colors.accent.keyIdea, icon: 'bulb-outline' as const },
-                  { id: 'question' as SwedishSectionFilter, label: 'Question', accent: colors.accent.question, icon: 'help-circle-outline' as const },
-                  { id: 'arrow' as SwedishSectionFilter, label: 'Application', accent: colors.accent.application, icon: 'footsteps-outline' as const },
-                ].map((opt) => {
-                  const active = section === opt.id;
-                  return (
-                    <Pressable
-                      key={opt.label}
-                      testID={`filter-section-${opt.id ?? 'all'}`}
-                      onPress={() => onChangeSection(opt.id)}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: active }}
-                      style={[
-                        styles.chipBtn,
-                        styles.iconChipBtn,
-                        active && {
-                          backgroundColor: colors.bg.base,
-                          borderColor: opt.accent,
-                        },
-                      ]}
-                    >
-                      <Ionicons
-                        name={opt.icon}
-                        size={15}
-                        color={active || opt.id !== null ? opt.accent : colors.text.secondary}
-                      />
-                      <Text
-                        style={[
-                          styles.optionText,
-                          active && { color: opt.accent, fontWeight: '600' },
-                        ]}
-                      >
-                        {opt.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </View>
+            ) : null}
 
             {/* Visibility */}
-            <View style={styles.sectionBlock}>
-              <Text style={styles.sectionLabel}>Visibility</Text>
-              <View style={styles.threeColRow}>
-                {[
-                  { id: 'all' as VisibilityFilter, label: 'All' },
-                  { id: 'friends' as VisibilityFilter, label: 'Friends' },
-                  { id: 'private' as VisibilityFilter, label: 'Private' },
-                ].map((opt) => {
-                  const active = visibility === opt.id;
-                  return (
-                    <Pressable
-                      key={opt.id}
-                      testID={`filter-visibility-${opt.id}`}
-                      onPress={() => onChangeVisibility(opt.id)}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: active }}
-                      style={[
-                        styles.optionBtn,
-                        active && {
-                          backgroundColor: colors.bg.base,
-                          borderColor: colors.accent.social,
-                        },
-                      ]}
-                    >
-                      <Text
+            {shows('visibility') ? (
+              <View style={styles.sectionBlock}>
+                <Text style={styles.sectionLabel}>Visibility</Text>
+                <View style={styles.threeColRow}>
+                  {[
+                    { id: 'all' as VisibilityFilter, label: 'All' },
+                    { id: 'friends' as VisibilityFilter, label: 'Friends' },
+                    { id: 'private' as VisibilityFilter, label: 'Private' },
+                  ].map((opt) => {
+                    const active = visibility === opt.id;
+                    return (
+                      <Pressable
+                        key={opt.id}
+                        testID={`filter-visibility-${opt.id}`}
+                        onPress={() => onChangeVisibility(opt.id)}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
                         style={[
-                          styles.optionText,
-                          active && { color: colors.accent.social, fontWeight: '600' },
+                          styles.optionBtn,
+                          active && {
+                            backgroundColor: colors.bg.base,
+                            borderColor: colors.accent.social,
+                          },
                         ]}
                       >
-                        {opt.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
+                        <Text
+                          style={[
+                            styles.optionText,
+                            active && { color: colors.accent.social, fontWeight: '600' },
+                          ]}
+                        >
+                          {opt.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
               </View>
-            </View>
+            ) : null}
 
             {/* Tags */}
-            {tagCounts.length > 0 ? (
+            {shows('tag') && tagCounts.length > 0 ? (
               <View style={styles.sectionBlock}>
                 <Text style={styles.sectionLabel}>Tag</Text>
                 <View style={styles.wrapRow}>
@@ -331,11 +308,20 @@ export const NotesFilterSheet: React.FC<NotesFilterSheetProps> = ({
             <Pressable
               testID="filter-sheet-reset"
               onPress={onResetFilters}
+              disabled={!hasActiveFilters}
               accessibilityRole="button"
-              accessibilityLabel="Reset filters"
+              accessibilityLabel="Clear filters"
+              accessibilityState={{ disabled: !hasActiveFilters }}
               style={styles.resetButton}
             >
-              <Text style={styles.resetButtonText}>Reset</Text>
+              <Text
+                style={[
+                  styles.resetButtonText,
+                  !hasActiveFilters && styles.resetButtonTextDisabled,
+                ]}
+              >
+                Clear filters
+              </Text>
             </Pressable>
             <Pressable
               testID="filter-sheet-done"
@@ -402,6 +388,15 @@ const styles = StyleSheet.create({
     fontSize: 18,
     color: colors.text.primary,
   },
+  headerText: {
+    flex: 1,
+    minWidth: 0,
+  },
+  headerSubtitle: {
+    ...typography.caption,
+    color: colors.text.secondary,
+    marginTop: 2,
+  },
   closeButton: {
     minWidth: 44,
     minHeight: 44,
@@ -456,10 +451,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: spacing.sm + 4,
   },
-  iconChipBtn: {
-    flexDirection: 'row',
-    gap: 6,
-  },
   optionBtnActive: {
     backgroundColor: colors.accent.keyIdea,
     borderColor: colors.accent.keyIdea,
@@ -492,6 +483,9 @@ const styles = StyleSheet.create({
   resetButtonText: {
     ...typography.label,
     color: colors.text.secondary,
+  },
+  resetButtonTextDisabled: {
+    color: colors.text.disabled,
   },
   doneButton: {
     minHeight: 44,
