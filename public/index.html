@@ -115,6 +115,17 @@
         background-color: #1A1816;
       }
     </style>
+    <style id="autofill-styles">
+      /* Browsers force a pale autofill background with !important, hiding the outline that
+         React Native Paper draws behind the input. Clip and delay it instead of overriding it. */
+      input:-webkit-autofill {
+        -webkit-background-clip: text !important;
+        background-clip: text !important;
+        -webkit-text-fill-color: #EDE7DD !important;
+        caret-color: #EDE7DD;
+        transition: background-color 99999s;
+      }
+    </style>
     <style id="static-splash-styles">
       #static-splash {
         flex: 1;

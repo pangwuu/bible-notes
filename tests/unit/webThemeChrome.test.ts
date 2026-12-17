@@ -26,6 +26,13 @@ describe('Web theme chrome (mobile Safari outside safe area)', () => {
     expect(html).toContain('%WEB_TITLE%');
   });
 
+  test('autofilled inputs keep the dark theme so Paper outlines stay visible', () => {
+    const html = fs.readFileSync(indexHtmlPath, 'utf8');
+    const rule = html.match(/input:-webkit-autofill\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(rule).toMatch(/\bbackground-clip: text !important/);
+    expect(rule).toContain(`-webkit-text-fill-color: ${colors.textPrimary} !important`);
+  });
+
   test('launch-time theme colour matches the app header so the iOS PWA status bar blends in', () => {
     const html = fs.readFileSync(indexHtmlPath, 'utf8');
     const manifest = JSON.parse(
