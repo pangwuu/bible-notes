@@ -12,6 +12,7 @@ import {
   Platform,
 } from 'react-native';
 import { Alert } from '../utils/alert';
+import { useKeyboardDismissOnDrag } from '../hooks/useKeyboardDismissOnDrag';
 import { Ionicons } from '@expo/vector-icons';
 import { TemplateIcon } from './TemplateIcon';
 import { colors, spacing, radii, typography } from '../constants/theme';
@@ -55,6 +56,7 @@ export const TemplateCreatorModal: React.FC<TemplateCreatorModalProps> = ({
 }) => {
   const scrollViewRef = useRef<ScrollView>(null);
   const sectionLayoutMap = useRef<Record<string, number>>({});
+  const keyboardDismissOnDrag = useKeyboardDismissOnDrag();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [icon, setIcon] = useState('bulb-outline');
@@ -215,7 +217,7 @@ export const TemplateCreatorModal: React.FC<TemplateCreatorModalProps> = ({
               ref={scrollViewRef}
               contentContainerStyle={styles.body}
               keyboardShouldPersistTaps="handled"
-              keyboardDismissMode="on-drag"
+              {...keyboardDismissOnDrag}
               showsVerticalScrollIndicator={false}
             >
             {/* Template Identity */}
