@@ -228,7 +228,7 @@ export const DynamicNoteEditor: React.FC<DynamicNoteEditorProps> = ({
             >
               <View style={styles.sectionHeaderRow}>
                 <View style={styles.sectionLabel}>
-                  <TemplateIcon name={iconName} size={17} color={color} />
+                  <TemplateIcon name={iconName} size={15} color={color} />
                   <Text style={[styles.sectionCaption, { color }]}>
                     {section.title}
                   </Text>
@@ -371,19 +371,16 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     columnGap: 6,
     rowGap: 10,
-    minHeight: 22,
-    marginBottom: spacing.xs + 2,
+    marginBottom: spacing.xs,
   },
   sectionLabel: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: 6,
     flexShrink: 1,
   },
   sectionCaption: {
     ...typography.caption,
-    fontSize: 15,
-    lineHeight: 20,
     fontWeight: '600',
   },
   pillBar: {
