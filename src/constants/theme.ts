@@ -261,14 +261,16 @@ export const markdownStyles = {
   heading1: {
     color: colors.text.primary,
     fontSize: 24,
-    fontWeight: '600' as const,
+    fontFamily: 'SourceSerifPro-SemiBold',
+    fontWeight: 'normal' as const,
     marginTop: spacing.md,
     marginBottom: spacing.xs,
   },
   heading2: {
     color: colors.text.primary,
     fontSize: 20,
-    fontWeight: '600' as const,
+    fontFamily: 'SourceSerifPro-SemiBold',
+    fontWeight: 'normal' as const,
     marginTop: spacing.md,
     marginBottom: spacing.xs,
   },
@@ -286,6 +288,16 @@ export const markdownStyles = {
     lineHeight: 24,
     marginTop: spacing.xs,
     marginBottom: spacing.xs,
+  },
+  // The serif weights are registered as separate font families, so bold/italic must
+  // switch family; a fontWeight on the regular family can't select another file.
+  strong: {
+    fontFamily: 'SourceSerifPro-Bold',
+    fontWeight: 'normal' as const,
+  },
+  em: {
+    fontFamily: 'SourceSerifPro-Italic',
+    fontStyle: 'normal' as const,
   },
   hr: {
     backgroundColor: colors.border.hairline,

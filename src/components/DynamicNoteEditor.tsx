@@ -4,15 +4,12 @@
  * Governed strictly by DESIGN.md.
  */
 
-import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
-  TextInput,
   StyleSheet,
   Pressable,
-  Platform,
-  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { TemplateIcon } from './TemplateIcon';
@@ -22,9 +19,11 @@ import { NoteVisibility, NoteSectionValue } from '../types/note';
 import { NoteTemplate } from '../types/template';
 import TagInput from './TagInput';
 import VersePill from './VersePill';
-import { measureTextareaHeight } from '../utils/measureTextareaHeight';
-
-const IS_WEB = Platform.OS === 'web';
+import {
+  KeyboardFit,
+  RichSectionInput,
+  SectionFormatBar,
+} from './richEditor/RichSectionInput';
 
 export interface DynamicNoteEditorProps {
   template: NoteTemplate;
@@ -40,7 +39,11 @@ export interface DynamicNoteEditorProps {
   suggestionTags?: string[];
   templateSelector?: React.ReactNode;
   onFocusTagInput?: () => void;
-  onPreviewVerse?: (startVerse: number, endVerse: number, context?: { book?: string; chapter?: number; verses?: number[] }) => void;
+  onPreviewVerse?: (
+    startVerse: number,
+    endVerse: number,
+    context?: { book?: string; chapter?: number; verses?: number[] }
+  ) => void;
   onRemoveVerseReference?: (sectionIndex: number, referenceIndex: number) => void;
   onSectionLayout?: (sectionId: string, y: number, height: number) => void;
   onSectionContentSizeChange?: (sectionId: string, width: number, height: number) => void;
@@ -51,6 +54,8 @@ export interface DynamicNoteEditorProps {
 }
 
 const MIN_SECTION_INPUT_HEIGHT = 64;
+/** Moving between sections blurs one before focusing the next; wait this long before clearing the focused section. */
+const WRITING_EXIT_DELAY_MS = 150;
 
 const COMMON_TAG_SUGGESTIONS = [
   'faith',
@@ -88,26 +93,26 @@ export const DynamicNoteEditor: React.FC<DynamicNoteEditorProps> = ({
   onSelectionChangeSection,
   hideVisibility = false,
 }) => {
-  const [inputHeights, setInputHeights] = useState<Record<string, number>>({});
-  const inputRefs = useRef<Record<string, TextInput | null>>({});
-  const { width: windowWidth } = useWindowDimensions();
+  // The section being written in shows its formatting bar.
+  const [writingSectionId, setWritingSectionId] = useState<string | null>(null);
+  const writingExitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const startWriting = (sectionId: string) => {
+    if (writingExitTimer.current) clearTimeout(writingExitTimer.current);
+    writingExitTimer.current = null;
+    setWritingSectionId(sectionId);
+  };
+  const stopWriting = (sectionId: string) => {
+    if (writingExitTimer.current) clearTimeout(writingExitTimer.current);
+    writingExitTimer.current = setTimeout(() => {
+      writingExitTimer.current = null;
+      setWritingSectionId((current) => (current === sectionId ? null : current));
+    }, WRITING_EXIT_DELAY_MS);
+  };
 
-  // Web: measure every section after each commit that could change wrapping (text edits,
-  // programmatic inserts, window resizes). Running in a layout effect means the corrected
-  // height is applied before the browser paints, so there's no visible jump.
-  useLayoutEffect(() => {
-    if (!IS_WEB) return;
-    const measured: Record<string, number> = {};
-    for (const [id, input] of Object.entries(inputRefs.current)) {
-      if (!input) continue;
-      const node = input as unknown as HTMLTextAreaElement;
-      measured[id] = Math.max(MIN_SECTION_INPUT_HEIGHT, Math.ceil(measureTextareaHeight(node)));
-    }
-    setInputHeights((prev) => {
-      const changed = Object.keys(measured).some((id) => prev[id] !== measured[id]);
-      return changed ? { ...prev, ...measured } : prev;
-    });
-  }, [sections, windowWidth]);
+  useEffect(() => () => {
+    if (writingExitTimer.current) clearTimeout(writingExitTimer.current);
+  }, []);
+
   const combinedSuggestions = useMemo(() => {
     return Array.from(new Set([...(suggestionTags || []), ...COMMON_TAG_SUGGESTIONS]));
   }, [suggestionTags]);
@@ -205,7 +210,7 @@ export const DynamicNoteEditor: React.FC<DynamicNoteEditorProps> = ({
         const placeholder =
           templateSec?.placeholder || `Write your reflection for ${section.title}...`;
         const sectionId = section.id;
-        const measuredHeight = sectionId ? inputHeights[sectionId] : undefined;
+        const isFocusedSection = Boolean(sectionId) && writingSectionId === sectionId;
 
         return (
           <React.Fragment key={section.id || idx}>
@@ -222,10 +227,15 @@ export const DynamicNoteEditor: React.FC<DynamicNoteEditorProps> = ({
               }}
             >
               <View style={styles.sectionHeaderRow}>
-                <TemplateIcon name={iconName} size={15} color={color} />
-                <Text style={[styles.sectionCaption, { color }]}>
-                  {section.title}
-                </Text>
+                <View style={styles.sectionLabel}>
+                  <TemplateIcon name={iconName} size={15} color={color} />
+                  <Text style={[styles.sectionCaption, { color }]}>
+                    {section.title}
+                  </Text>
+                </View>
+                {editable && isFocusedSection ? (
+                  <SectionFormatBar formatKey={sectionId} accentColor={color} />
+                ) : null}
               </View>
 
               {/* Section Attached Verse Pills */}
@@ -247,58 +257,33 @@ export const DynamicNoteEditor: React.FC<DynamicNoteEditorProps> = ({
                 </View>
               )}
 
-              <TextInput
-                ref={(input) => {
-                  if (sectionId) inputRefs.current[sectionId] = input;
-                }}
+              <RichSectionInput
                 value={section.content}
                 accessibilityLabel={section.title}
+                accentColor={color}
+                placeholder={placeholder}
+                editable={editable}
+                minHeight={MIN_SECTION_INPUT_HEIGHT}
+                formatKey={sectionId || undefined}
                 onChangeText={(val) => onChangeSection(idx, val)}
-                onContentSizeChange={(e) => {
-                  const nextHeight = Math.max(
-                    MIN_SECTION_INPUT_HEIGHT,
-                    Math.ceil(e.nativeEvent.contentSize.height)
-                  );
-                  if (sectionId) {
-                    // Web reports max(content, current height) here, so it can't shrink;
-                    // the layout effect above measures web instead.
-                    if (!IS_WEB) {
-                      setInputHeights((prev) => {
-                        if (prev[sectionId] === nextHeight) return prev;
-                        return { ...prev, [sectionId]: nextHeight };
-                      });
-                    }
-                    onSectionContentSizeChange?.(
-                      sectionId,
-                      e.nativeEvent.contentSize.width,
-                      e.nativeEvent.contentSize.height
-                    );
-                  }
+                onContentSizeChange={(width, height) => {
+                  if (sectionId) onSectionContentSizeChange?.(sectionId, width, height);
                 }}
                 onFocus={() => {
-                  if (sectionId) onFocusSection?.(sectionId);
-                }}
-                onSelectionChange={(e) => {
                   if (!sectionId) return;
-                  const { start, end } = e.nativeEvent.selection;
-                  onSelectionChangeSection?.(sectionId, start, end);
+                  startWriting(sectionId);
+                  onFocusSection?.(sectionId);
+                }}
+                onSelectionChange={(start, end) => {
+                  if (sectionId) onSelectionChangeSection?.(sectionId, start, end);
                 }}
                 onBlur={() => {
-                  if (sectionId) onBlurSection?.(sectionId);
+                  if (sectionId) {
+                    stopWriting(sectionId);
+                    onBlurSection?.(sectionId);
+                  }
                   onBlur?.();
                 }}
-                placeholder={placeholder}
-                placeholderTextColor={colors.text.secondary}
-                multiline
-                scrollEnabled={false}
-                textAlignVertical="top"
-                autoCapitalize="sentences"
-                autoCorrect={true}
-                editable={editable}
-                style={[
-                  styles.unborderedInput,
-                  measuredHeight ? { height: measuredHeight } : null,
-                ]}
               />
             </View>
             <View style={styles.divider} accessibilityRole="none" importantForAccessibility="no" />
@@ -316,6 +301,7 @@ export const DynamicNoteEditor: React.FC<DynamicNoteEditorProps> = ({
         editable={editable}
         onFocus={onFocusTagInput}
       />
+      <KeyboardFit />
     </View>
   );
 };
@@ -380,9 +366,18 @@ const styles = StyleSheet.create({
   section: {},
   sectionHeaderRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    columnGap: 6,
+    rowGap: 10,
+    marginBottom: spacing.xs,
+  },
+  sectionLabel: {
+    flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginBottom: spacing.xs,
+    flexShrink: 1,
   },
   sectionCaption: {
     ...typography.caption,
@@ -393,15 +388,6 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     marginTop: 2,
     marginBottom: spacing.xs,
-  },
-  unborderedInput: {
-    ...typography.body,
-    color: colors.text.primary,
-    minHeight: MIN_SECTION_INPUT_HEIGHT,
-    paddingTop: 4,
-    paddingBottom: 28,
-    paddingHorizontal: 0,
-    backgroundColor: 'transparent',
   },
 });
 
