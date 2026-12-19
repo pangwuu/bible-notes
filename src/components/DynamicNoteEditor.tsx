@@ -22,10 +22,8 @@ import VersePill from './VersePill';
 import {
   KeyboardFit,
   RichSectionInput,
-  SectionFormatPanel,
-  SectionFormatToggle,
+  SectionFormatBar,
 } from './richEditor/RichSectionInput';
-import { extractVerseReferences } from '../utils/verseLinkUtils';
 
 export interface DynamicNoteEditorProps {
   template: NoteTemplate;
@@ -44,7 +42,7 @@ export interface DynamicNoteEditorProps {
   onPreviewVerse?: (
     startVerse: number,
     endVerse: number,
-    context?: { book?: string; chapter?: number; verses?: number[]; onEdit?: () => (() => void) | void }
+    context?: { book?: string; chapter?: number; verses?: number[] }
   ) => void;
   onRemoveVerseReference?: (sectionIndex: number, referenceIndex: number) => void;
   onSectionLayout?: (sectionId: string, y: number, height: number) => void;
@@ -95,16 +93,10 @@ export const DynamicNoteEditor: React.FC<DynamicNoteEditorProps> = ({
   onSelectionChangeSection,
   hideVisibility = false,
 }) => {
-  // The section being written in gets the formatting control; the other labels dim.
+  // The section being written in keeps full strength; the other labels and formatting bars dim.
   const [writingSectionId, setWritingSectionId] = useState<string | null>(null);
   const writingExitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isWriting = writingSectionId !== null;
-  const [formatOpen, setFormatOpen] = useState(false);
-
-  useEffect(() => {
-    setFormatOpen(false);
-  }, [writingSectionId]);
-
   const startWriting = (sectionId: string) => {
     if (writingExitTimer.current) clearTimeout(writingExitTimer.current);
     writingExitTimer.current = null;
@@ -242,20 +234,20 @@ export const DynamicNoteEditor: React.FC<DynamicNoteEditorProps> = ({
                     isWriting && writingSectionId !== sectionId ? styles.sectionLabelResting : null,
                   ]}
                 >
-                  <TemplateIcon name={iconName} size={15} color={color} />
+                  <TemplateIcon name={iconName} size={17} color={color} />
                   <Text style={[styles.sectionCaption, { color }]}>
                     {section.title}
                   </Text>
                 </View>
-                <SectionFormatToggle
-                  visible={isFocusedSection}
-                  open={formatOpen}
-                  onToggle={() => setFormatOpen((o) => !o)}
-                  accentColor={color}
-                />
+                {editable && sectionId ? (
+                  <SectionFormatBar
+                    formatKey={sectionId}
+                    accentColor={color}
+                    focused={isFocusedSection}
+                    dimmed={isWriting && !isFocusedSection}
+                  />
+                ) : null}
               </View>
-
-              <SectionFormatPanel visible={isFocusedSection && formatOpen} accentColor={color} />
 
               {/* Section Attached Verse Pills */}
               {section.verseReferences && section.verseReferences.length > 0 && (
@@ -283,6 +275,7 @@ export const DynamicNoteEditor: React.FC<DynamicNoteEditorProps> = ({
                 placeholder={placeholder}
                 editable={editable}
                 minHeight={MIN_SECTION_INPUT_HEIGHT}
+                formatKey={sectionId || undefined}
                 onChangeText={(val) => onChangeSection(idx, val)}
                 onContentSizeChange={(width, height) => {
                   if (sectionId) onSectionContentSizeChange?.(sectionId, width, height);
@@ -301,16 +294,6 @@ export const DynamicNoteEditor: React.FC<DynamicNoteEditorProps> = ({
                     onBlurSection?.(sectionId);
                   }
                   onBlur?.();
-                }}
-                onPressVerseTag={(tag, reopen) => {
-                  const ref = extractVerseReferences(tag)[0];
-                  if (!ref) return;
-                  onPreviewVerse?.(ref.startVerse, ref.endVerse, {
-                    book: ref.book,
-                    chapter: ref.chapter,
-                    verses: ref.verses,
-                    onEdit: editable ? reopen : undefined,
-                  });
                 }}
               />
             </View>
@@ -394,21 +377,27 @@ const styles = StyleSheet.create({
   section: {},
   sectionHeaderRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 6,
-    marginBottom: spacing.xs,
+    columnGap: 6,
+    rowGap: 10,
+    minHeight: 22,
+    marginBottom: spacing.xs + 2,
   },
   sectionLabel: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 7,
+    flexShrink: 1,
   },
   sectionLabelResting: {
     opacity: 0.55,
   },
   sectionCaption: {
     ...typography.caption,
+    fontSize: 15,
+    lineHeight: 20,
     fontWeight: '600',
   },
   pillBar: {

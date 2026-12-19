@@ -6,13 +6,15 @@ import { createNoteExtensions, tidySerializedMarkdown } from './extensions';
 import {
   clearActiveEditor,
   getActiveEditor,
+  getSectionEditor,
+  registerSectionEditor,
   revealActiveCaret,
   setActiveEditor,
   subscribeActiveEditor,
+  subscribeSectionEditors,
 } from './activeEditor';
 import { RichSectionInputProps } from './types';
 import { computeEditingLayout } from './keyboardLayout';
-import { reopenVerseChip } from './verseChip';
 
 const STYLE_ELEMENT_ID = 'bn-rich-editor-styles';
 /** Room kept above and below the cursor when scrolling it into view. */
@@ -88,19 +90,6 @@ export function RichSectionInput(props: RichSectionInputProps) {
         },
         scrollMargin: CARET_MARGIN,
         scrollThreshold: CARET_MARGIN,
-        handleClickOn: (view, _pos, node, nodePos) => {
-          if (node.type.name === 'verseChip') {
-            const tag: string = node.attrs.tag;
-            propsRef.current.onPressVerseTag?.(tag, () => {
-              const reopened = reopenVerseChip(view, nodePos, tag);
-              return () => {
-                if (reopened) view.focus();
-              };
-            });
-            return true;
-          }
-          return false;
-        },
       },
       onUpdate: ({ editor: ed }) => {
         const markdown = serialize(ed);
@@ -156,6 +145,12 @@ export function RichSectionInput(props: RichSectionInputProps) {
   useEffect(() => () => {
     if (editor) clearActiveEditor(editor);
   }, [editor]);
+
+  const { formatKey } = props;
+  useEffect(() => {
+    if (!editor || !formatKey) return;
+    return registerSectionEditor(formatKey, editor);
+  }, [editor, formatKey]);
 
   return (
     <div
@@ -252,66 +247,52 @@ function useActiveEditor(): Editor | null {
   return editor;
 }
 
-type FormatControlProps = { visible: boolean; accentColor: string };
-
-/**
- * The "Aa" button in the focused section's label row. Formatting is occasional
- * (lists also start by typing "- " or "1. "), so the buttons stay folded until asked for.
- */
-export function SectionFormatToggle({
-  visible,
-  open,
-  onToggle,
-  accentColor,
-}: FormatControlProps & { open: boolean; onToggle: () => void }) {
-  const editor = useActiveEditor();
-
+function useSectionEditor(key: string): Editor | null {
+  const [editor, setEditor] = useState<Editor | null>(() => getSectionEditor(key));
   useEffect(() => {
-    ensureGlobalStyles();
-  }, []);
-
-  if (!visible || !editor) return null;
-
-  return (
-    <div className="bn-format-controls bn-format-toggle-wrap" style={{ ['--bn-accent' as any]: accentColor }}>
-      <button
-        type="button"
-        aria-label={open ? 'Hide formatting' : 'Show formatting'}
-        aria-expanded={open}
-        title="Formatting"
-        className={open ? 'bn-format-toggle is-open' : 'bn-format-toggle'}
-        {...keepEditorFocus}
-        onClick={onToggle}
-      >
-        Aa
-      </button>
-    </div>
-  );
+    setEditor(getSectionEditor(key));
+    return subscribeSectionEditors(() => setEditor(getSectionEditor(key)));
+  }, [key]);
+  return editor;
 }
 
-/** The opened formatting buttons, on their own row between the label and the text. */
-export function SectionFormatPanel({ visible, accentColor }: FormatControlProps) {
-  const editor = useActiveEditor();
+/**
+ * Formatting buttons for one section, shown in that section's label row at all times
+ * so they're found without hunting. Tapping one in a section that isn't being edited
+ * moves the cursor into it and applies the format there.
+ */
+export function SectionFormatBar({
+  formatKey,
+  accentColor,
+  focused,
+  dimmed,
+}: {
+  formatKey: string;
+  accentColor: string;
+  focused: boolean;
+  dimmed: boolean;
+}) {
+  const editor = useSectionEditor(formatKey);
   const [, forceRender] = useState(0);
 
   useEffect(() => {
-    if (!editor || !visible) return;
+    if (!editor || !focused) return;
     const update = () => forceRender((n) => n + 1);
     editor.on('transaction', update);
     return () => {
       editor.off('transaction', update);
     };
-  }, [editor, visible]);
+  }, [editor, focused]);
 
   useEffect(() => {
     ensureGlobalStyles();
   }, []);
 
-  if (!visible || !editor) return null;
+  if (!editor) return null;
 
   return (
     <div
-      className="bn-format-controls bn-format-panel"
+      className={dimmed ? 'bn-format-controls bn-format-bar is-dimmed' : 'bn-format-controls bn-format-bar'}
       role="toolbar"
       aria-label="Text formatting"
       style={{ ['--bn-accent' as any]: accentColor }}
@@ -319,7 +300,7 @@ export function SectionFormatPanel({ visible, accentColor }: FormatControlProps)
       {FORMAT_GROUPS.map((group, gi) => (
         <div key={gi} className="bn-format-group">
           {group.map((action) => {
-            const active = action.isActive(editor);
+            const active = focused && action.isActive(editor);
             return (
               <button
                 key={action.key}
@@ -355,6 +336,14 @@ export function KeyboardFit() {
     const root = document.getElementById('root');
     const vv = window.visualViewport;
     const previousRootHeight = root?.style.height ?? '';
+    // The strip under the shrunk app shows the page itself, and iOS shrinks the app as
+    // soon as the keyboard starts sliding up. Paint the page the note's colour so that
+    // strip can't flash as a lighter block before the keyboard covers it.
+    const page = [document.documentElement, document.body];
+    const previousPageColors = page.map((el) => el.style.backgroundColor);
+    page.forEach((el) => {
+      el.style.backgroundColor = colors.bg.base;
+    });
     let frame = 0;
     let lastVisibleHeight = -1;
     let revealPending = false;
@@ -395,6 +384,9 @@ export function KeyboardFit() {
       vv?.removeEventListener('scroll', onPan);
       window.removeEventListener('resize', onResize);
       if (root) root.style.height = previousRootHeight;
+      page.forEach((el, i) => {
+        el.style.backgroundColor = previousPageColors[i];
+      });
     };
   }, [isEditing]);
 
@@ -430,9 +422,6 @@ function QuoteIcon() {
     </svg>
   );
 }
-
-const BOOKMARK_SVG =
-  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath d='M400 480a16 16 0 01-10.63-4L256 357.41 122.63 476A16 16 0 0196 464V96a64.07 64.07 0 0164-64h192a64.07 64.07 0 0164 64v368a16 16 0 01-16 16z'/%3E%3C/svg%3E\")";
 
 function ensureGlobalStyles() {
   if (typeof document === 'undefined' || document.getElementById(STYLE_ELEMENT_ID)) return;
@@ -481,48 +470,19 @@ function ensureGlobalStyles() {
   height: 0;
   pointer-events: none;
 }
-.bn-verse-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 7px 0 6px;
-  margin: 0 1px;
-  border: 1px solid var(--bn-accent);
-  border-radius: ${radii.controls}px;
-  background: ${colors.bg.surfaceRaised};
-  color: var(--bn-accent);
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 20px;
-  vertical-align: 1px;
-  white-space: nowrap;
-  cursor: pointer;
-  -webkit-user-select: none;
-  user-select: none;
-}
-.bn-verse-chip::before {
-  content: '';
-  width: 10px;
-  height: 11px;
-  background: currentColor;
-  -webkit-mask: ${BOOKMARK_SVG} center / contain no-repeat;
-  mask: ${BOOKMARK_SVG} center / contain no-repeat;
-}
-.bn-verse-chip.ProseMirror-selectednode { outline: 2px solid var(--bn-accent); outline-offset: 1px; }
 .bn-format-controls {
   display: flex;
   align-items: center;
   gap: 2px;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
-.bn-format-toggle-wrap { margin: -8px 0 -8px auto; }
-.bn-format-panel { margin: 6px 0 2px -6px; flex-wrap: wrap; row-gap: 4px; }
+.bn-format-bar { margin: -7px -4px -7px auto; transition: opacity 150ms ease; }
+.bn-format-bar.is-dimmed { opacity: 0.55; }
 .bn-format-group { display: flex; gap: 2px; }
-.bn-format-group + .bn-format-group { margin-left: 6px; padding-left: 8px; border-left: 1px solid ${colors.border.hairline}; }
+.bn-format-group + .bn-format-group { margin-left: 3px; padding-left: 3px; border-left: 1px solid ${colors.border.hairline}; }
 .bn-format-heading-icon { font-weight: 700; font-size: 15px; letter-spacing: -0.2px; }
 .bn-format-heading-icon small { font-size: 10px; font-weight: 700; }
-.bn-format-button, .bn-format-toggle {
+.bn-format-button {
   height: 30px;
   display: inline-flex;
   align-items: center;
@@ -534,17 +494,9 @@ function ensureGlobalStyles() {
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.bn-format-button { width: 34px; font-size: 16px; }
-.bn-format-button svg { width: 18px; height: 18px; }
+.bn-format-button { width: 28px; font-size: 16px; }
+.bn-format-button svg { width: 17px; height: 17px; }
 .bn-format-button.is-active { background: ${colors.bg.surfaceRaised}; color: ${colors.text.primary}; }
-.bn-format-toggle {
-  min-width: 40px;
-  padding: 0 8px;
-  font-size: 14px;
-  font-weight: 600;
-  border: 1px solid ${colors.border.hairline};
-}
-.bn-format-toggle.is-open { color: var(--bn-accent); border-color: var(--bn-accent); }
 `;
   document.head.appendChild(style);
 }

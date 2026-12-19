@@ -55,3 +55,31 @@ export function revealActiveCaret() {
   if (typeof requestAnimationFrame === 'undefined') return;
   requestAnimationFrame(() => getActiveEditor()?.commands.scrollIntoView());
 }
+
+/**
+ * Every section's editor, by section id, so a section's formatting bar can drive its
+ * own editor even before that section has been tapped.
+ */
+const sectionEditors = new Map<string, Editor>();
+const sectionListeners = new Set<() => void>();
+
+export function registerSectionEditor(key: string, editor: Editor) {
+  sectionEditors.set(key, editor);
+  sectionListeners.forEach((l) => l());
+  return () => {
+    if (sectionEditors.get(key) !== editor) return;
+    sectionEditors.delete(key);
+    sectionListeners.forEach((l) => l());
+  };
+}
+
+export function getSectionEditor(key: string) {
+  return sectionEditors.get(key) ?? null;
+}
+
+export function subscribeSectionEditors(listener: () => void) {
+  sectionListeners.add(listener);
+  return () => {
+    sectionListeners.delete(listener);
+  };
+}

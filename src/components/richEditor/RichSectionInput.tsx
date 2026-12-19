@@ -49,16 +49,13 @@ export function RichSectionInput({
   );
 }
 
-export function SectionFormatToggle(_props: {
-  visible: boolean;
-  open: boolean;
-  onToggle: () => void;
+/** The native editor is a plain text box, so there is nothing to format. */
+export function SectionFormatBar(_props: {
+  formatKey: string;
   accentColor: string;
+  focused: boolean;
+  dimmed: boolean;
 }) {
-  return null;
-}
-
-export function SectionFormatPanel(_props: { visible: boolean; accentColor: string }) {
   return null;
 }
 

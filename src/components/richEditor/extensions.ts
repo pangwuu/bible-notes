@@ -1,9 +1,8 @@
-import type { AnyExtension } from '@tiptap/core';
+import { Extension, type AnyExtension } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import HardBreak from '@tiptap/extension-hard-break';
 import { Placeholder } from '@tiptap/extensions';
 import { Markdown, MarkdownManager } from '@tiptap/markdown';
-import { VerseChip } from './verseChip';
 
 /**
  * The plain TextInput stored a single Enter as "\n". Parsing with `breaks: true`
@@ -13,6 +12,27 @@ import { VerseChip } from './verseChip';
  */
 const LineBreak = HardBreak.extend({
   renderMarkdown: () => '\n',
+});
+
+/**
+ * Tiptap backslash-escapes `[` and `]` in text so they can't turn into links. Verse
+ * references are stored as plain `[John 3:16]` text, and the note view, previews and
+ * verse syncing all look for that exact form, so brackets are written as typed, the
+ * same as the plain text box stored them.
+ */
+function keepBracketsLiteral(manager: MarkdownManager): MarkdownManager {
+  (manager as any).escapeMarkdownSyntax = (text: string) => text.replace(/([\\`*_~])/g, '\\$1');
+  return manager;
+}
+
+const LiteralBrackets = Extension.create({
+  name: 'literalBrackets',
+  // Lower than the Markdown extension's priority, so this runs after it has set up
+  // editor.markdown; onCreate would be too late, as it fires after the first render.
+  priority: 50,
+  onBeforeCreate() {
+    if (this.editor.markdown) keepBracketsLiteral(this.editor.markdown);
+  },
 });
 
 /**
@@ -33,8 +53,8 @@ export function createNoteExtensions(options: { placeholder?: string } = {}): An
       trailingNode: false,
     }),
     LineBreak,
-    VerseChip,
     Markdown.configure({ markedOptions: { breaks: true, gfm: true } }),
+    LiteralBrackets,
   ];
   if (options.placeholder !== undefined) {
     extensions.push(
@@ -49,10 +69,12 @@ export function createNoteExtensions(options: { placeholder?: string } = {}): An
 
 /** A standalone converter between markdown and editor documents, using the same schema as the editor. */
 export function createNoteMarkdownManager(): MarkdownManager {
-  return new MarkdownManager({
-    extensions: createNoteExtensions(),
-    markedOptions: { breaks: true, gfm: true },
-  });
+  return keepBracketsLiteral(
+    new MarkdownManager({
+      extensions: createNoteExtensions(),
+      markedOptions: { breaks: true, gfm: true },
+    })
+  );
 }
 
 /**
