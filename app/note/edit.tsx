@@ -28,7 +28,6 @@ import { colors, spacing, radii, typography, layout } from '../../src/constants/
 import DynamicNoteEditor from '../../src/components/DynamicNoteEditor';
 import TemplateQuickSelector from '../../src/components/TemplateQuickSelector';
 import TemplateManagerModal from '../../src/components/TemplateManagerModal';
-import TemplateCreatorModal from '../../src/components/TemplateCreatorModal';
 import PassagePicker, { PassageSelection } from '../../src/components/PassagePicker';
 import BibleReader from '../../src/components/BibleReader';
 import { PassageReference, PassageSegment, NoteVisibility, NoteSectionValue, TargetVerseHighlight, formatPassageDisplay } from '../../src/types/note';
@@ -42,7 +41,6 @@ import {
   getSectionColor,
 } from '../../src/constants/templates';
 import * as notesService from '../../src/services/notesService';
-import { updateUserProfile } from '../../src/services/authService';
 import { notifyFriendsOfNoteOverlap, shouldNotifyOnEdit, NotifyBaseline } from '../../src/services/noteOverlapService';
 import { useAuth } from '../../src/context/AuthContext';
 import { announceNotesChanged } from '../../src/state/noteTrash';
@@ -157,8 +155,6 @@ export default function NoteEditScreen() {
 
   // Template Modals State
   const [showTemplateManager, setShowTemplateManager] = useState<boolean>(false);
-  const [showTemplateCreator, setShowTemplateCreator] = useState<boolean>(false);
-  const [editingTemplate, setEditingTemplate] = useState<NoteTemplate | null>(null);
 
   // All combined templates: built-ins + user custom templates
   const allTemplates = useMemo<NoteTemplate[]>(() => {
@@ -781,55 +777,33 @@ export default function NoteEditScreen() {
     setTemplateNotice(null);
   }, [templateNotice]);
 
-  // Template CRUD actions
-  const handleSaveCustomTemplate = useCallback(
-    async (template: NoteTemplate) => {
-      if (!user?.uid) return;
-      const existingCustom = profile?.custom_templates || [];
-      const index = existingCustom.findIndex((t) => t.id === template.id);
-      let updated: NoteTemplate[];
-      if (index >= 0) {
-        updated = [...existingCustom];
-        updated[index] = template;
-      } else {
-        updated = [...existingCustom, template];
+  // Templates are created, edited and deleted on their own screens (/templates), which
+  // sit on top of this one. When the template this note uses changes there, follow it:
+  // re-apply an edited version so renamed, added or removed sections show up, or fall
+  // back to the default when it was deleted. Writing is carried across either way.
+  const seenCustomTemplatesRef = useRef<NoteTemplate[] | undefined>(undefined);
+  useEffect(() => {
+    const list = profile?.custom_templates;
+    const previous = seenCustomTemplatesRef.current;
+    seenCustomTemplatesRef.current = list;
+    if (!list || !previous || list === previous) return;
+
+    const active = activeTemplateRef.current;
+    if (active.isBuiltIn) return;
+    const current = list.find((t) => t.id === active.id);
+    if (!current) {
+      if (previous.some((t) => t.id === active.id)) {
+        switchTemplate(
+          DEFAULT_TEMPLATE,
+          `"${active.name}" was deleted. This note now uses ${DEFAULT_TEMPLATE.name}, with your writing kept.`
+        );
       }
-
-      try {
-        await updateUserProfile(user.uid, { custom_templates: updated });
-
-        // Editing the template this note uses: re-apply it so renamed, added or
-        // removed sections show up, keeping all of the writing.
-        if (activeTemplateRef.current.id === template.id) {
-          switchTemplate(template, `Updated ${template.name}. Your writing was kept.`);
-        }
-      } catch (err) {
-        Alert.alert('Error', 'Failed to save custom template.');
-      }
-    },
-    [user?.uid, profile?.custom_templates, switchTemplate]
-  );
-
-  const handleDeleteCustomTemplate = useCallback(
-    async (templateId: string) => {
-      if (!user?.uid) return;
-      const existingCustom = profile?.custom_templates || [];
-      const filtered = existingCustom.filter((t) => t.id !== templateId);
-
-      try {
-        await updateUserProfile(user.uid, { custom_templates: filtered });
-        if (activeTemplateRef.current.id === templateId) {
-          switchTemplate(
-            DEFAULT_TEMPLATE,
-            `Template deleted. This note now uses ${DEFAULT_TEMPLATE.name}, with your writing kept.`
-          );
-        }
-      } catch (err) {
-        Alert.alert('Error', 'Failed to delete custom template.');
-      }
-    },
-    [user?.uid, profile?.custom_templates, switchTemplate]
-  );
+      return;
+    }
+    if (current.updated_at !== active.updated_at) {
+      switchTemplate(current, `Updated ${current.name}. Your writing was kept.`);
+    }
+  }, [profile?.custom_templates, switchTemplate]);
 
   // ---------------------------------------------------------------------------
   // Saving
@@ -1679,33 +1653,14 @@ export default function NoteEditScreen() {
         onClose={() => setShowPicker(false)}
       />
 
-      {/* Template Manager Bottom Sheet Modal */}
+      {/* Template picker: choosing only. Managing templates happens on /templates. */}
       <TemplateManagerModal
         visible={showTemplateManager}
         templates={allTemplates}
         selectedTemplateId={activeTemplate.id}
         onClose={() => setShowTemplateManager(false)}
         onSelectTemplate={handleSelectTemplate}
-        onCreateNew={() => {
-          setEditingTemplate(null);
-          setShowTemplateCreator(true);
-        }}
-        onEditTemplate={(tpl) => {
-          setEditingTemplate(tpl);
-          setShowTemplateCreator(true);
-        }}
-        onDeleteTemplate={handleDeleteCustomTemplate}
-      />
-
-      {/* Template Creator / Editor Modal */}
-      <TemplateCreatorModal
-        visible={showTemplateCreator}
-        initialTemplate={editingTemplate}
-        onClose={() => {
-          setShowTemplateCreator(false);
-          setEditingTemplate(null);
-        }}
-        onSave={handleSaveCustomTemplate}
+        onManageTemplates={() => router.push('/templates')}
       />
     </View>
   );
