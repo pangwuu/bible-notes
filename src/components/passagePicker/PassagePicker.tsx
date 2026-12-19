@@ -163,7 +163,7 @@ export default function PassagePicker({
   const handleSelectVerse = useCallback(
     (verse: number) => {
       if (!sameChapter) {
-        dispatch({ type: 'SELECT_END_VERSE', payload: { verse } });
+        dispatch({ type: 'SELECT_EDGE_VERSE', payload: { verse } });
         return;
       }
       dispatch({ type: 'SELECT_RANGE_VERSE', payload: { verse } });
@@ -173,6 +173,10 @@ export default function PassagePicker({
 
   const handleSelectEndChapter = useCallback((chapter: number) => {
     dispatch({ type: 'SELECT_END_CHAPTER', payload: { chapter } });
+  }, []);
+
+  const handleSelectEdge = useCallback((edge: 'start' | 'end') => {
+    dispatch({ type: 'SET_RANGE_EDGE', payload: { edge } });
   }, []);
 
   const handleEntireChapter = useCallback(() => {
@@ -312,11 +316,17 @@ export default function PassagePicker({
                     startVerse={state.selectedVerseStart}
                     endVerse={state.selectedVerseEnd}
                     verseAnchor={state.verseAnchor}
-                    totalVerses={sameChapter ? startChapterVerses : endChapterVerses}
+                    rangeEdge={state.rangeEdge}
+                    totalVerses={
+                      sameChapter || state.rangeEdge === 'start'
+                        ? startChapterVerses
+                        : endChapterVerses
+                    }
                     totalChapters={currentBookMeta?.chapters ?? 1}
                     tileSize={squareTileSize}
                     onSelectVerse={handleSelectVerse}
                     onSelectEndChapter={handleSelectEndChapter}
+                    onSelectEdge={handleSelectEdge}
                     onEntireChapter={
                       state.step !== 'end_chapter' && sameChapter ? handleEntireChapter : undefined
                     }

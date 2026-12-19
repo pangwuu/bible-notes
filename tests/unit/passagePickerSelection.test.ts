@@ -448,6 +448,59 @@ describe('PassagePicker Selection Logic & State Machine', () => {
       expect(state.selectedVerseEnd).toBe(5);
     });
 
+    test('SELECT_END_CHAPTER on an earlier chapter moves the start back and keeps the end', () => {
+      let state: typeof initialPickerState = {
+        ...initialPickerState,
+        segments: [
+          { book: 'Romans', startChapter: 8, startVerse: 1, endChapter: 8, endVerse: 11 },
+        ],
+      };
+      state = passagePickerReducer(state, { type: 'START_EDIT', payload: { index: 0 } });
+      state = passagePickerReducer(state, {
+        type: 'SELECT_END_CHAPTER',
+        payload: { chapter: 7 },
+      });
+      expect(state.selectedChapter).toBe(7);
+      expect(state.selectedChapterEnd).toBe(8);
+      expect(state.selectedVerseStart).toBe(1);
+      expect(state.selectedVerseEnd).toBe(11);
+      expect(state.rangeEdge).toBe('start');
+
+      state = passagePickerReducer(state, { type: 'SELECT_EDGE_VERSE', payload: { verse: 14 } });
+      expect(state.selectedVerseStart).toBe(14);
+      expect(state.selectedVerseEnd).toBe(11);
+
+      state = passagePickerReducer(state, { type: 'SET_RANGE_EDGE', payload: { edge: 'end' } });
+      state = passagePickerReducer(state, { type: 'SELECT_EDGE_VERSE', payload: { verse: 17 } });
+      expect(state.selectedVerseStart).toBe(14);
+      expect(state.selectedVerseEnd).toBe(17);
+
+      state = passagePickerReducer(state, { type: 'SAVE_EDIT' });
+      expect(state.segments).toEqual([
+        { book: 'Romans', startChapter: 7, startVerse: 14, endChapter: 7, endVerse: 25 },
+        { book: 'Romans', startChapter: 8, startVerse: 1, endChapter: 8, endVerse: 17 },
+      ]);
+    });
+
+    test('SELECT_END_CHAPTER on the start chapter collapses a cross-chapter range within bounds', () => {
+      let state: typeof initialPickerState = {
+        ...initialPickerState,
+        selectedBook: 'Romans',
+        selectedChapter: 7,
+        selectedChapterEnd: 8,
+        selectedVerseStart: 20,
+        selectedVerseEnd: 39,
+        step: 'end_verse',
+      };
+      state = passagePickerReducer(state, {
+        type: 'SELECT_END_CHAPTER',
+        payload: { chapter: 7 },
+      });
+      expect(state.selectedChapterEnd).toBe(7);
+      expect(state.selectedVerseStart).toBe(20);
+      expect(state.selectedVerseEnd).toBe(25); // Romans 7 has 25 verses
+    });
+
     test('STEP_BACK traverses up the selection hierarchy properly', () => {
       const romans = findCanonicalBook('Romans')!;
       let state = passagePickerReducer(initialPickerState, {
