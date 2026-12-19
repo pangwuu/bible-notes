@@ -15,7 +15,7 @@ export const initialPickerState: PassagePickerState = {
   selectedChapterEnd: null,
   selectedVerseStart: null,
   selectedVerseEnd: null,
-  rangeEdge: 'end',
+  chapterAnchor: null,
   verseAnchor: null,
   editingIndex: null,
   expandedBook: null,
@@ -35,7 +35,7 @@ function clearedSelection(state: PassagePickerState, segments = state.segments):
     selectedChapterEnd: null,
     selectedVerseStart: null,
     selectedVerseEnd: null,
-    rangeEdge: 'end',
+    chapterAnchor: null,
     verseAnchor: null,
     editingIndex: null,
     expandedBook: null,
@@ -155,7 +155,6 @@ export function passagePickerReducer(
         selectedChapterEnd: isSingleChapter ? 1 : null,
         selectedVerseStart: null,
         selectedVerseEnd: null,
-        rangeEdge: 'end',
         verseAnchor: null,
         expandedBook: book.name,
         // Keep the typed query so the book list stays filtered while the
@@ -195,7 +194,6 @@ export function passagePickerReducer(
         selectedChapterEnd: ch,
         selectedVerseStart: null,
         selectedVerseEnd: null,
-        rangeEdge: 'end',
         verseAnchor: null,
         step: 'start_verse',
       };
@@ -215,22 +213,6 @@ export function passagePickerReducer(
     case 'SELECT_RANGE_VERSE': {
       const verse = action.payload.verse;
       if (state.selectedChapter === null) return state;
-
-      if (
-        state.verseAnchor === null &&
-        state.selectedVerseStart !== null &&
-        state.selectedVerseEnd !== null &&
-        (verse < state.selectedVerseStart || verse > state.selectedVerseEnd)
-      ) {
-        // A tap outside a finished range stretches the nearest end to reach it.
-        return {
-          ...state,
-          selectedChapterEnd: state.selectedChapter,
-          selectedVerseStart: Math.min(state.selectedVerseStart, verse),
-          selectedVerseEnd: Math.max(state.selectedVerseEnd, verse),
-          step: 'end_verse',
-        };
-      }
 
       if (state.verseAnchor === null) {
         return {
@@ -255,103 +237,34 @@ export function passagePickerReducer(
       };
     }
 
-    case 'SELECT_END_CHAPTER': {
-      if (state.selectedChapter === null || !state.selectedBook) return state;
+    case 'SELECT_SPAN_CHAPTER': {
+      // Same two-tap rule as verses: first chapter, then last chapter, in either order.
+      if (state.selectedChapter === null) return state;
       const ch = action.payload.chapter;
-      const book = state.selectedBook;
-      const startCh = state.selectedChapter;
-      const endCh = state.selectedChapterEnd ?? startCh;
-      const startV = state.selectedVerseStart ?? 1;
-      const endV = state.selectedVerseEnd ?? startV;
-
-      if (ch === startCh) {
-        const maxV = getChapterVerseCount(book, startCh);
-        const collapsedEnd = endCh === startCh ? endV : maxV;
-        return {
-          ...state,
-          selectedChapterEnd: startCh,
-          selectedVerseStart: Math.min(startV, maxV),
-          selectedVerseEnd: Math.max(Math.min(startV, maxV), Math.min(collapsedEnd, maxV)),
-          rangeEdge: 'end',
-          verseAnchor: null,
-          step: 'end_verse',
-        };
-      }
-
-      if (ch < startCh) {
-        // An earlier chapter moves the start back and keeps the existing end.
-        // A single-chapter selection keeps its end verse, so 8:1–11 becomes 7:1–8:11.
-        return {
-          ...state,
-          selectedChapter: ch,
-          selectedChapterEnd: endCh,
-          selectedVerseStart: 1,
-          selectedVerseEnd: endV,
-          rangeEdge: 'start',
-          verseAnchor: null,
-          step: 'end_verse',
-        };
+      if (state.chapterAnchor === null) {
+        return { ...state, chapterAnchor: ch };
       }
 
       return {
         ...state,
-        selectedChapterEnd: ch,
-        selectedVerseStart: startV,
-        selectedVerseEnd: ch === endCh && endCh !== startCh ? endV : getChapterVerseCount(book, ch),
-        rangeEdge: 'end',
-        verseAnchor: null,
-        step: 'end_verse',
-      };
-    }
-
-    case 'SELECT_EDGE_VERSE': {
-      const v = action.payload.verse;
-      if (state.selectedChapter === null) return state;
-      const isSameChapter =
-        (state.selectedChapterEnd ?? state.selectedChapter) === state.selectedChapter;
-      if (isSameChapter) return state;
-      if (state.rangeEdge === 'start') {
-        return { ...state, selectedVerseStart: v, verseAnchor: null };
-      }
-      return { ...state, selectedVerseEnd: v, verseAnchor: null };
-    }
-
-    case 'SET_RANGE_EDGE': {
-      return { ...state, rangeEdge: action.payload.edge };
-    }
-
-    case 'CLEAR_VERSES': {
-      if (state.selectedChapter === null) return state;
-      return {
-        ...state,
-        selectedChapterEnd: state.selectedChapter,
+        selectedChapter: Math.min(state.chapterAnchor, ch),
+        selectedChapterEnd: Math.max(state.chapterAnchor, ch),
         selectedVerseStart: null,
         selectedVerseEnd: null,
-        rangeEdge: 'end',
+        chapterAnchor: null,
         verseAnchor: null,
         step: 'end_verse',
       };
     }
 
-    case 'SELECT_END_VERSE': {
+    case 'SELECT_SPAN_VERSE': {
+      // Across chapters the first tap sets the first verse (in the first chapter),
+      // later taps set the last verse (in the last chapter).
       const v = action.payload.verse;
       if (state.selectedVerseStart === null) {
-        return {
-          ...state,
-          selectedVerseStart: v,
-          selectedVerseEnd: v,
-          verseAnchor: v,
-        };
+        return { ...state, selectedVerseStart: v, selectedVerseEnd: null, verseAnchor: null };
       }
-
-      const isSameChapter = state.selectedChapter === state.selectedChapterEnd;
-      const safeV = isSameChapter ? Math.max(state.selectedVerseStart, v) : v;
-
-      return {
-        ...state,
-        selectedVerseEnd: safeV,
-        verseAnchor: null,
-      };
+      return { ...state, selectedVerseEnd: v, verseAnchor: null };
     }
 
     case 'SELECT_ENTIRE_CHAPTER': {
@@ -436,7 +349,6 @@ export function passagePickerReducer(
         selectedChapterEnd: segment.endChapter,
         selectedVerseStart: segment.startVerse,
         selectedVerseEnd: segment.endVerse,
-        rangeEdge: 'end',
         verseAnchor: null,
         expandedBook: segment.book,
         searchQuery: '',
@@ -471,7 +383,7 @@ export function passagePickerReducer(
       }
 
       if (state.step === 'end_chapter') {
-        return { ...state, step: 'end_verse' };
+        return { ...state, step: 'end_verse', chapterAnchor: null };
       }
 
       if (state.step === 'start_verse') {
@@ -492,6 +404,7 @@ export function passagePickerReducer(
       return {
         ...state,
         step: action.payload.step,
+        chapterAnchor: null,
         ...(action.payload.expandedBook !== undefined
           ? { expandedBook: action.payload.expandedBook }
           : {}),
@@ -550,7 +463,6 @@ export function passagePickerReducer(
           selectedChapterEnd: activeSegment.endChapter,
           selectedVerseStart: activeSegment.startVerse,
           selectedVerseEnd: activeSegment.endVerse,
-          rangeEdge: 'end',
           verseAnchor: null,
           expandedBook: activeSegment.book,
           testamentTab: bookMeta ? bookMeta.testament : state.testamentTab,

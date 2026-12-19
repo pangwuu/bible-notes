@@ -283,8 +283,8 @@ describe('PassagePicker Component Flow', () => {
     expect(selection.display).toContain('Romans 8:1');
   });
 
-  test('editing a passage can move its start into an earlier chapter', async () => {
-    const { getByText, getByLabelText } = await render(
+  test('editing a passage can start it in an earlier chapter: first then last, every time', async () => {
+    const { getByText, getByLabelText, queryByText } = await render(
       <PassagePicker
         visible={true}
         onClose={mockOnClose}
@@ -303,16 +303,24 @@ describe('PassagePicker Component Flow', () => {
     await act(async () => {
       fireEvent.press(getByText('Change chapters'));
     });
+    expect(getByText('Tap the first chapter.')).toBeTruthy();
     await act(async () => {
       fireEvent.press(getByLabelText('Romans chapter 7'));
     });
+    await act(async () => {
+      fireEvent.press(getByLabelText('Romans chapter 8'));
+    });
 
-    expect(getByText('From 7:1')).toBeTruthy();
-    expect(getByText('To 8:11')).toBeTruthy();
-
+    expect(getByText('Tap the first verse in chapter 7.')).toBeTruthy();
     await act(async () => {
       fireEvent.press(getByLabelText('Verse 24'));
     });
+    expect(getByText('Tap the last verse in chapter 8.')).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(getByLabelText('Verse 11'));
+    });
+    expect(queryByText('Tap the last verse in chapter 8.')).toBeNull();
+
     await act(async () => {
       fireEvent.press(getByText('Save passage'));
     });

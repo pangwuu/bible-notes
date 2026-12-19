@@ -117,7 +117,7 @@ export default function PassagePicker({
     if (!onVersePanel) {
       return state.editingIndex !== null ? 'Edit passage' : 'Choose a passage';
     }
-    if (state.step === 'end_chapter') return 'End chapter';
+    if (state.step === 'end_chapter') return 'Change chapters';
     if (!state.selectedBook || state.selectedChapter === null) return 'Verses';
     if (state.selectedChapterEnd && state.selectedChapterEnd !== state.selectedChapter) {
       return `${state.selectedBook} ${state.selectedChapter}–${state.selectedChapterEnd}`;
@@ -163,7 +163,7 @@ export default function PassagePicker({
   const handleSelectVerse = useCallback(
     (verse: number) => {
       if (!sameChapter) {
-        dispatch({ type: 'SELECT_EDGE_VERSE', payload: { verse } });
+        dispatch({ type: 'SELECT_SPAN_VERSE', payload: { verse } });
         return;
       }
       dispatch({ type: 'SELECT_RANGE_VERSE', payload: { verse } });
@@ -172,15 +172,7 @@ export default function PassagePicker({
   );
 
   const handleSelectEndChapter = useCallback((chapter: number) => {
-    dispatch({ type: 'SELECT_END_CHAPTER', payload: { chapter } });
-  }, []);
-
-  const handleSelectEdge = useCallback((edge: 'start' | 'end') => {
-    dispatch({ type: 'SET_RANGE_EDGE', payload: { edge } });
-  }, []);
-
-  const handleClearVerses = useCallback(() => {
-    dispatch({ type: 'CLEAR_VERSES' });
+    dispatch({ type: 'SELECT_SPAN_CHAPTER', payload: { chapter } });
   }, []);
 
   const handleEntireChapter = useCallback(() => {
@@ -320,9 +312,9 @@ export default function PassagePicker({
                     startVerse={state.selectedVerseStart}
                     endVerse={state.selectedVerseEnd}
                     verseAnchor={state.verseAnchor}
-                    rangeEdge={state.rangeEdge}
+                    chapterAnchor={state.chapterAnchor}
                     totalVerses={
-                      sameChapter || state.rangeEdge === 'start'
+                      sameChapter || state.selectedVerseStart === null
                         ? startChapterVerses
                         : endChapterVerses
                     }
@@ -330,23 +322,12 @@ export default function PassagePicker({
                     tileSize={squareTileSize}
                     onSelectVerse={handleSelectVerse}
                     onSelectEndChapter={handleSelectEndChapter}
-                    onSelectEdge={handleSelectEdge}
-                    onClearVerses={
-                      state.step !== 'end_chapter' && state.selectedVerseStart !== null
-                        ? handleClearVerses
-                        : undefined
-                    }
                     onEntireChapter={
                       state.step !== 'end_chapter' && sameChapter ? handleEntireChapter : undefined
                     }
                     onAnotherChapter={
                       state.step !== 'end_chapter' && (currentBookMeta?.chapters ?? 1) > 1
                         ? () => dispatch({ type: 'SET_STEP', payload: { step: 'end_chapter' } })
-                        : undefined
-                    }
-                    onStayInChapter={
-                      state.step === 'end_chapter'
-                        ? () => handleSelectEndChapter(state.selectedChapter as number)
                         : undefined
                     }
                   />

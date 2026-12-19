@@ -244,14 +244,6 @@ export const styles = StyleSheet.create({
     color: colors.accentKeyIdea,
     fontWeight: '500',
   },
-  edgeChipActive: {
-    backgroundColor: colors.accentKeyIdea,
-    borderColor: colors.accentKeyIdea,
-  },
-  edgeChipTextActive: {
-    color: colors.bgBase,
-    fontWeight: '700',
-  },
   verseGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
