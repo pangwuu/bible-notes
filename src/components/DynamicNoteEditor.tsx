@@ -4,13 +4,15 @@
  * Governed strictly by DESIGN.md.
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
   TextInput,
   StyleSheet,
   Pressable,
+  Platform,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { TemplateIcon } from './TemplateIcon';
@@ -20,6 +22,9 @@ import { NoteVisibility, NoteSectionValue } from '../types/note';
 import { NoteTemplate } from '../types/template';
 import TagInput from './TagInput';
 import VersePill from './VersePill';
+import { measureTextareaHeight } from '../utils/measureTextareaHeight';
+
+const IS_WEB = Platform.OS === 'web';
 
 export interface DynamicNoteEditorProps {
   template: NoteTemplate;
@@ -84,6 +89,25 @@ export const DynamicNoteEditor: React.FC<DynamicNoteEditorProps> = ({
   hideVisibility = false,
 }) => {
   const [inputHeights, setInputHeights] = useState<Record<string, number>>({});
+  const inputRefs = useRef<Record<string, TextInput | null>>({});
+  const { width: windowWidth } = useWindowDimensions();
+
+  // Web: measure every section after each commit that could change wrapping (text edits,
+  // programmatic inserts, window resizes). Running in a layout effect means the corrected
+  // height is applied before the browser paints, so there's no visible jump.
+  useLayoutEffect(() => {
+    if (!IS_WEB) return;
+    const measured: Record<string, number> = {};
+    for (const [id, input] of Object.entries(inputRefs.current)) {
+      if (!input) continue;
+      const node = input as unknown as HTMLTextAreaElement;
+      measured[id] = Math.max(MIN_SECTION_INPUT_HEIGHT, Math.ceil(measureTextareaHeight(node)));
+    }
+    setInputHeights((prev) => {
+      const changed = Object.keys(measured).some((id) => prev[id] !== measured[id]);
+      return changed ? { ...prev, ...measured } : prev;
+    });
+  }, [sections, windowWidth]);
   const combinedSuggestions = useMemo(() => {
     return Array.from(new Set([...(suggestionTags || []), ...COMMON_TAG_SUGGESTIONS]));
   }, [suggestionTags]);
@@ -224,6 +248,9 @@ export const DynamicNoteEditor: React.FC<DynamicNoteEditorProps> = ({
               )}
 
               <TextInput
+                ref={(input) => {
+                  if (sectionId) inputRefs.current[sectionId] = input;
+                }}
                 value={section.content}
                 accessibilityLabel={section.title}
                 onChangeText={(val) => onChangeSection(idx, val)}
@@ -233,10 +260,14 @@ export const DynamicNoteEditor: React.FC<DynamicNoteEditorProps> = ({
                     Math.ceil(e.nativeEvent.contentSize.height)
                   );
                   if (sectionId) {
-                    setInputHeights((prev) => {
-                      if (prev[sectionId] === nextHeight) return prev;
-                      return { ...prev, [sectionId]: nextHeight };
-                    });
+                    // Web reports max(content, current height) here, so it can't shrink;
+                    // the layout effect above measures web instead.
+                    if (!IS_WEB) {
+                      setInputHeights((prev) => {
+                        if (prev[sectionId] === nextHeight) return prev;
+                        return { ...prev, [sectionId]: nextHeight };
+                      });
+                    }
                     onSectionContentSizeChange?.(
                       sectionId,
                       e.nativeEvent.contentSize.width,
