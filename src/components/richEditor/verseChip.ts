@@ -1,4 +1,5 @@
-import { Node, mergeAttributes } from '@tiptap/core';
+import { InputRule, Node, PasteRule, mergeAttributes } from '@tiptap/core';
+import { Plugin, PluginKey } from '@tiptap/pm/state';
 import {
   CANONICAL_VERSE_TAG_REGEX,
   VERSE_TAG_REGEX,
@@ -32,6 +33,17 @@ export function findVerseTagStart(src: string): number {
   }
   return -1;
 }
+
+/** True when the tag at `index` in `text` is preceded by a backslash, i.e. meant literally. */
+function isEscapedAt(text: string, index: number): boolean {
+  return index > 0 && text[index - 1] === '\\';
+}
+
+/**
+ * Remembers the chip that typing `]` just created, so an immediate Backspace can turn
+ * it back into the text it came from. Any other edit or cursor move forgets it.
+ */
+const justTypedChip = new PluginKey<number | null>('verseChipJustTyped');
 
 export function verseTagLabel(tag: string): string {
   return tag.replace(/^\[/, '').replace(/\]$/, '').replace(/(\d)-(\d)/g, '$1–$2');
@@ -82,6 +94,74 @@ export const VerseChip = Node.create({
       }),
       verseTagLabel(node.attrs.tag),
     ];
+  },
+
+  addInputRules() {
+    return [
+      new InputRule({
+        find: /\[[^\][\n]{1,80}\]$/,
+        undoable: false,
+        handler: ({ state, range, match }) => {
+          const tag = match[0];
+          if (!isVerseTag(tag) || isEscapedAt(match.input ?? '', match.index ?? 0)) return null;
+          state.tr
+            .replaceWith(range.from, range.to, this.type.create({ tag }))
+            .setMeta(justTypedChip, range.from);
+        },
+      }),
+    ];
+  },
+
+  addPasteRules() {
+    return [
+      new PasteRule({
+        find: /\[[^\][\n]{1,80}\](?!\()/g,
+        handler: ({ state, range, match }) => {
+          const tag = match[0];
+          if (!isVerseTag(tag) || isEscapedAt(match.input ?? '', match.index ?? 0)) return;
+          state.tr.replaceWith(range.from, range.to, this.type.create({ tag }));
+        },
+      }),
+    ];
+  },
+
+  addProseMirrorPlugins() {
+    return [
+      new Plugin<number | null>({
+        key: justTypedChip,
+        state: {
+          init: () => null,
+          apply: (tr, prev) => {
+            const created = tr.getMeta(justTypedChip);
+            if (created !== undefined) return created;
+            if (tr.docChanged || tr.selectionSet) return null;
+            return prev;
+          },
+        },
+      }),
+    ];
+  },
+
+  addKeyboardShortcuts() {
+    return {
+      Backspace: ({ editor }) => {
+        const chipPos = justTypedChip.getState(editor.state);
+        if (chipPos == null) return false;
+        const { selection, doc } = editor.state;
+        const chip = doc.nodeAt(chipPos);
+        if (!selection.empty || chip?.type !== this.type || selection.from !== chipPos + chip.nodeSize) {
+          return false;
+        }
+        const typed = String(chip.attrs.tag).replace(/\]$/, '');
+        return editor
+          .chain()
+          .command(({ tr }) => {
+            tr.replaceWith(chipPos, chipPos + chip.nodeSize, editor.schema.text(typed)).setMeta(justTypedChip, null);
+            return true;
+          })
+          .run();
+      },
+    };
   },
 
   renderText({ node }) {
