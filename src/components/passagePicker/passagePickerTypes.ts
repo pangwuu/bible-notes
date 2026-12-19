@@ -37,6 +37,8 @@ export interface PassagePickerState {
   selectedChapterEnd: number | null;
   selectedVerseStart: number | null;
   selectedVerseEnd: number | null;
+  /** First chapter tapped in the Change chapters grid, waiting for the last one. */
+  chapterAnchor: number | null;
   /** Verse waiting for a second tap to finish a same-chapter range. */
   verseAnchor: number | null;
   /** Index of the committed passage currently being edited, if any. */
@@ -67,8 +69,8 @@ export type PassagePickerAction =
   | { type: 'SELECT_BOOK'; payload: { book: CanonicalBook } }
   | { type: 'SELECT_START_CHAPTER'; payload: { chapter: number } }
   | { type: 'SELECT_START_VERSE'; payload: { verse: number } }
-  | { type: 'SELECT_END_CHAPTER'; payload: { chapter: number } }
-  | { type: 'SELECT_END_VERSE'; payload: { verse: number } }
+  | { type: 'SELECT_SPAN_CHAPTER'; payload: { chapter: number } }
+  | { type: 'SELECT_SPAN_VERSE'; payload: { verse: number } }
   | { type: 'SELECT_ENTIRE_CHAPTER'; payload: { totalVerses: number } }
   | { type: 'SELECT_RANGE_VERSE'; payload: { verse: number } }
   | { type: 'ADD_SEGMENT'; payload: { segment: PassageSegment } }

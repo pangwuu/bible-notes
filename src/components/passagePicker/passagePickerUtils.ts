@@ -156,6 +156,12 @@ export function draftFromSelection(selection: {
   ) {
     return null;
   }
+  const spansChapters =
+    selection.selectedChapterEnd !== null &&
+    selection.selectedChapterEnd !== selection.selectedChapter;
+  if (spansChapters && selection.selectedVerseEnd === null) {
+    return null;
+  }
   return buildSegment(
     selection.selectedBook,
     selection.selectedChapter,

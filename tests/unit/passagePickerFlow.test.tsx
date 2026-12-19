@@ -283,6 +283,57 @@ describe('PassagePicker Component Flow', () => {
     expect(selection.display).toContain('Romans 8:1');
   });
 
+  test('editing a passage can start it in an earlier chapter: first then last, every time', async () => {
+    const { getByText, getByLabelText, queryByText } = await render(
+      <PassagePicker
+        visible={true}
+        onClose={mockOnClose}
+        onSelect={mockOnSelect}
+        initialPassage={{
+          segments: [
+            { book: 'Romans', startChapter: 8, startVerse: 1, endChapter: 8, endVerse: 11 },
+          ],
+        }}
+      />
+    );
+
+    await act(async () => {
+      fireEvent.press(getByLabelText('Edit Romans 8:1–11'));
+    });
+    await act(async () => {
+      fireEvent.press(getByText('Change chapters'));
+    });
+    expect(getByText('Tap the first chapter.')).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(getByLabelText('Romans chapter 7'));
+    });
+    await act(async () => {
+      fireEvent.press(getByLabelText('Romans chapter 8'));
+    });
+
+    expect(getByText('Tap the first verse in chapter 7.')).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(getByLabelText('Verse 24'));
+    });
+    expect(getByText('Tap the last verse in chapter 8.')).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(getByLabelText('Verse 11'));
+    });
+    expect(queryByText('Tap the last verse in chapter 8.')).toBeNull();
+
+    await act(async () => {
+      fireEvent.press(getByText('Save passage'));
+    });
+    await act(async () => {
+      fireEvent.press(getByText('Done'));
+    });
+
+    expect(mockOnSelect.mock.calls[0][0].segments).toEqual([
+      { book: 'Romans', startChapter: 7, startVerse: 24, endChapter: 7, endVerse: 25 },
+      { book: 'Romans', startChapter: 8, startVerse: 1, endChapter: 8, endVerse: 11 },
+    ]);
+  });
+
   test('searching hebrews then using the book and chapter grids keeps the filter', async () => {
     const { getByPlaceholderText, getByText, queryByText, getByDisplayValue, getByLabelText } =
       await render(
@@ -382,7 +433,7 @@ describe('PassagePicker Component Flow', () => {
     });
 
     expect(getByText('Entire chapter')).toBeTruthy();
-    expect(queryByText('Another chapter')).toBeNull();
+    expect(queryByText('Change chapters')).toBeNull();
     expect(getByText('Back')).toBeTruthy();
   });
 

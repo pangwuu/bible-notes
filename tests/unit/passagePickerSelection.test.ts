@@ -11,6 +11,7 @@ import {
   passagePickerReducer,
   initialPickerState,
   findCanonicalBook,
+  draftFromSelection,
 } from '../../src/components/PassagePicker';
 
 describe('computeSquareTileSize', () => {
@@ -383,20 +384,14 @@ describe('PassagePicker Selection Logic & State Machine', () => {
       expect(state.selectedVerseStart).toBe(14);
       expect(state.selectedVerseEnd).toBe(14);
 
-      // Select end verse expands range
+      // The second tap finishes the range
       state = passagePickerReducer(state, {
-        type: 'SELECT_END_VERSE',
+        type: 'SELECT_RANGE_VERSE',
         payload: { verse: 18 },
       });
       expect(state.selectedVerseStart).toBe(14);
       expect(state.selectedVerseEnd).toBe(18);
-
-      // In same chapter, selecting end verse earlier than start verse is clamped
-      state = passagePickerReducer(state, {
-        type: 'SELECT_END_VERSE',
-        payload: { verse: 10 },
-      });
-      expect(state.selectedVerseEnd).toBe(14);
+      expect(state.verseAnchor).toBeNull();
     });
 
     test('SELECT_ENTIRE_CHAPTER selects entire chapter verse range', () => {
@@ -418,34 +413,82 @@ describe('PassagePicker Selection Logic & State Machine', () => {
       expect(state.selectedVerseEnd).toBe(39);
     });
 
-    test('cross-chapter selection via SELECT_END_CHAPTER', () => {
-      const romans = findCanonicalBook('Romans')!;
-      let state = passagePickerReducer(initialPickerState, {
-        type: 'SELECT_BOOK',
-        payload: { book: romans },
-      });
-      state = passagePickerReducer(state, {
-        type: 'SELECT_START_CHAPTER',
-        payload: { chapter: 8 },
-      });
-      state = passagePickerReducer(state, {
-        type: 'SELECT_START_VERSE',
-        payload: { verse: 31 },
-      });
-      state = passagePickerReducer(state, {
-        type: 'SELECT_END_CHAPTER',
-        payload: { chapter: 9 },
-      });
-      expect(state.step).toBe('end_verse');
-      expect(state.selectedChapter).toBe(8);
-      expect(state.selectedChapterEnd).toBe(9);
-      expect(state.selectedVerseEnd).toBe(33); // Romans 9 has 33 verses
+    test('Change chapters is first chapter then last chapter, then first verse then last verse', () => {
+      let state: typeof initialPickerState = {
+        ...initialPickerState,
+        segments: [
+          { book: 'Romans', startChapter: 8, startVerse: 1, endChapter: 8, endVerse: 11 },
+        ],
+      };
+      state = passagePickerReducer(state, { type: 'START_EDIT', payload: { index: 0 } });
+      state = passagePickerReducer(state, { type: 'SET_STEP', payload: { step: 'end_chapter' } });
 
-      state = passagePickerReducer(state, {
-        type: 'SELECT_END_VERSE',
-        payload: { verse: 5 },
-      });
-      expect(state.selectedVerseEnd).toBe(5);
+      // Last chapter tapped first: order does not matter.
+      state = passagePickerReducer(state, { type: 'SELECT_SPAN_CHAPTER', payload: { chapter: 8 } });
+      expect(state.chapterAnchor).toBe(8);
+      expect(state.step).toBe('end_chapter');
+      state = passagePickerReducer(state, { type: 'SELECT_SPAN_CHAPTER', payload: { chapter: 7 } });
+      expect(state.step).toBe('end_verse');
+      expect(state.chapterAnchor).toBeNull();
+      expect(state.selectedChapter).toBe(7);
+      expect(state.selectedChapterEnd).toBe(8);
+      expect(state.selectedVerseStart).toBeNull();
+      expect(draftFromSelection(state)).toBeNull();
+
+      state = passagePickerReducer(state, { type: 'SELECT_SPAN_VERSE', payload: { verse: 24 } });
+      expect(state.selectedVerseStart).toBe(24);
+      expect(state.selectedVerseEnd).toBeNull();
+      expect(draftFromSelection(state)).toBeNull();
+
+      state = passagePickerReducer(state, { type: 'SELECT_SPAN_VERSE', payload: { verse: 11 } });
+      expect(state.selectedVerseStart).toBe(24);
+      expect(state.selectedVerseEnd).toBe(11);
+
+      state = passagePickerReducer(state, { type: 'SAVE_EDIT' });
+      expect(state.segments).toEqual([
+        { book: 'Romans', startChapter: 7, startVerse: 24, endChapter: 7, endVerse: 25 },
+        { book: 'Romans', startChapter: 8, startVerse: 1, endChapter: 8, endVerse: 11 },
+      ]);
+    });
+
+    test('tapping the same chapter twice narrows to that one chapter', () => {
+      let state: typeof initialPickerState = {
+        ...initialPickerState,
+        selectedBook: 'Romans',
+        selectedChapter: 7,
+        selectedChapterEnd: 8,
+        selectedVerseStart: 20,
+        selectedVerseEnd: 39,
+        step: 'end_chapter',
+      };
+      state = passagePickerReducer(state, { type: 'SELECT_SPAN_CHAPTER', payload: { chapter: 9 } });
+      state = passagePickerReducer(state, { type: 'SELECT_SPAN_CHAPTER', payload: { chapter: 9 } });
+      expect(state.selectedChapter).toBe(9);
+      expect(state.selectedChapterEnd).toBe(9);
+      expect(state.selectedVerseStart).toBeNull();
+
+      state = passagePickerReducer(state, { type: 'SELECT_RANGE_VERSE', payload: { verse: 3 } });
+      state = passagePickerReducer(state, { type: 'SELECT_RANGE_VERSE', payload: { verse: 1 } });
+      expect(draftFromSelection(state)).toEqual(
+        { book: 'Romans', startChapter: 9, startVerse: 1, endChapter: 9, endVerse: 3 }
+      );
+    });
+
+    test('leaving the chapter grid drops a half-finished chapter tap', () => {
+      let state: typeof initialPickerState = {
+        ...initialPickerState,
+        selectedBook: 'Romans',
+        selectedChapter: 8,
+        selectedChapterEnd: 8,
+        selectedVerseStart: 1,
+        selectedVerseEnd: 11,
+        step: 'end_chapter',
+      };
+      state = passagePickerReducer(state, { type: 'SELECT_SPAN_CHAPTER', payload: { chapter: 5 } });
+      state = passagePickerReducer(state, { type: 'STEP_BACK' });
+      expect(state.chapterAnchor).toBeNull();
+      expect(state.selectedChapter).toBe(8);
+      expect(state.selectedVerseEnd).toBe(11);
     });
 
     test('STEP_BACK traverses up the selection hierarchy properly', () => {

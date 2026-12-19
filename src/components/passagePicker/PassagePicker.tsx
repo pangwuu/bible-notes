@@ -117,7 +117,7 @@ export default function PassagePicker({
     if (!onVersePanel) {
       return state.editingIndex !== null ? 'Edit passage' : 'Choose a passage';
     }
-    if (state.step === 'end_chapter') return 'End chapter';
+    if (state.step === 'end_chapter') return 'Change chapters';
     if (!state.selectedBook || state.selectedChapter === null) return 'Verses';
     if (state.selectedChapterEnd && state.selectedChapterEnd !== state.selectedChapter) {
       return `${state.selectedBook} ${state.selectedChapter}–${state.selectedChapterEnd}`;
@@ -163,7 +163,7 @@ export default function PassagePicker({
   const handleSelectVerse = useCallback(
     (verse: number) => {
       if (!sameChapter) {
-        dispatch({ type: 'SELECT_END_VERSE', payload: { verse } });
+        dispatch({ type: 'SELECT_SPAN_VERSE', payload: { verse } });
         return;
       }
       dispatch({ type: 'SELECT_RANGE_VERSE', payload: { verse } });
@@ -172,7 +172,7 @@ export default function PassagePicker({
   );
 
   const handleSelectEndChapter = useCallback((chapter: number) => {
-    dispatch({ type: 'SELECT_END_CHAPTER', payload: { chapter } });
+    dispatch({ type: 'SELECT_SPAN_CHAPTER', payload: { chapter } });
   }, []);
 
   const handleEntireChapter = useCallback(() => {
@@ -312,7 +312,12 @@ export default function PassagePicker({
                     startVerse={state.selectedVerseStart}
                     endVerse={state.selectedVerseEnd}
                     verseAnchor={state.verseAnchor}
-                    totalVerses={sameChapter ? startChapterVerses : endChapterVerses}
+                    chapterAnchor={state.chapterAnchor}
+                    totalVerses={
+                      sameChapter || state.selectedVerseStart === null
+                        ? startChapterVerses
+                        : endChapterVerses
+                    }
                     totalChapters={currentBookMeta?.chapters ?? 1}
                     tileSize={squareTileSize}
                     onSelectVerse={handleSelectVerse}
@@ -323,11 +328,6 @@ export default function PassagePicker({
                     onAnotherChapter={
                       state.step !== 'end_chapter' && (currentBookMeta?.chapters ?? 1) > 1
                         ? () => dispatch({ type: 'SET_STEP', payload: { step: 'end_chapter' } })
-                        : undefined
-                    }
-                    onStayInChapter={
-                      state.step === 'end_chapter'
-                        ? () => handleSelectEndChapter(state.selectedChapter as number)
                         : undefined
                     }
                   />
