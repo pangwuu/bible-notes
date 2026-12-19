@@ -261,14 +261,16 @@ export const markdownStyles = {
   heading1: {
     color: colors.text.primary,
     fontSize: 24,
-    fontWeight: '600' as const,
+    fontFamily: 'SourceSerifPro-SemiBold',
+    fontWeight: 'normal' as const,
     marginTop: spacing.md,
     marginBottom: spacing.xs,
   },
   heading2: {
     color: colors.text.primary,
     fontSize: 20,
-    fontWeight: '600' as const,
+    fontFamily: 'SourceSerifPro-SemiBold',
+    fontWeight: 'normal' as const,
     marginTop: spacing.md,
     marginBottom: spacing.xs,
   },

@@ -19,7 +19,12 @@ import { NoteVisibility, NoteSectionValue } from '../types/note';
 import { NoteTemplate } from '../types/template';
 import TagInput from './TagInput';
 import VersePill from './VersePill';
-import { KeyboardFit, RichSectionInput, SectionFormatControls } from './richEditor/RichSectionInput';
+import {
+  KeyboardFit,
+  RichSectionInput,
+  SectionFormatPanel,
+  SectionFormatToggle,
+} from './richEditor/RichSectionInput';
 import { revealActiveCaret } from './richEditor/activeEditor';
 import { extractVerseReferences } from '../utils/verseLinkUtils';
 
@@ -92,6 +97,11 @@ export const DynamicNoteEditor: React.FC<DynamicNoteEditorProps> = ({
   const [writingSectionId, setWritingSectionId] = useState<string | null>(null);
   const writingExitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isWriting = writingSectionId !== null;
+  const [formatOpen, setFormatOpen] = useState(false);
+
+  useEffect(() => {
+    setFormatOpen(false);
+  }, [writingSectionId]);
 
   const startWriting = (sectionId: string) => {
     if (writingExitTimer.current) clearTimeout(writingExitTimer.current);
@@ -212,6 +222,7 @@ export const DynamicNoteEditor: React.FC<DynamicNoteEditorProps> = ({
         const placeholder =
           templateSec?.placeholder || `Write your reflection for ${section.title}...`;
         const sectionId = section.id;
+        const isFocusedSection = Boolean(sectionId) && writingSectionId === sectionId;
 
         return (
           <React.Fragment key={section.id || idx}>
@@ -239,11 +250,15 @@ export const DynamicNoteEditor: React.FC<DynamicNoteEditorProps> = ({
                     {section.title}
                   </Text>
                 </View>
-                <SectionFormatControls
-                  visible={Boolean(sectionId) && writingSectionId === sectionId}
+                <SectionFormatToggle
+                  visible={isFocusedSection}
+                  open={formatOpen}
+                  onToggle={() => setFormatOpen((o) => !o)}
                   accentColor={color}
                 />
               </View>
+
+              <SectionFormatPanel visible={isFocusedSection && formatOpen} accentColor={color} />
 
               {/* Section Attached Verse Pills */}
               {section.verseReferences && section.verseReferences.length > 0 && (

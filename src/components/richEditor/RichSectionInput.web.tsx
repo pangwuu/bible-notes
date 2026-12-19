@@ -169,42 +169,68 @@ type FormatAction = {
   run: (editor: Editor) => void;
 };
 
-const FORMAT_ACTIONS: FormatAction[] = [
-  {
-    key: 'bold',
-    label: 'Bold',
-    icon: <span style={{ fontWeight: 700, fontFamily: 'Georgia, serif' }}>B</span>,
-    isActive: (e) => e.isActive('bold'),
-    run: (e) => e.chain().focus().toggleBold().run(),
-  },
-  {
-    key: 'italic',
-    label: 'Italic',
-    icon: <span style={{ fontStyle: 'italic', fontFamily: 'Georgia, serif' }}>I</span>,
-    isActive: (e) => e.isActive('italic'),
-    run: (e) => e.chain().focus().toggleItalic().run(),
-  },
-  {
-    key: 'bullet',
-    label: 'Bulleted list',
-    icon: <ListIcon numbered={false} />,
-    isActive: (e) => e.isActive('bulletList'),
-    run: (e) => e.chain().focus().toggleBulletList().run(),
-  },
-  {
-    key: 'ordered',
-    label: 'Numbered list',
-    icon: <ListIcon numbered />,
-    isActive: (e) => e.isActive('orderedList'),
-    run: (e) => e.chain().focus().toggleOrderedList().run(),
-  },
-  {
-    key: 'quote',
-    label: 'Quote',
-    icon: <QuoteIcon />,
-    isActive: (e) => e.isActive('blockquote'),
-    run: (e) => e.chain().focus().toggleBlockquote().run(),
-  },
+const headingIcon = (level: 1 | 2) => (
+  <span className="bn-format-heading-icon">
+    H<small>{level}</small>
+  </span>
+);
+
+const FORMAT_GROUPS: FormatAction[][] = [
+  [
+    {
+      key: 'h1',
+      label: 'Heading 1',
+      icon: headingIcon(1),
+      isActive: (e) => e.isActive('heading', { level: 1 }),
+      run: (e) => e.chain().focus().toggleHeading({ level: 1 }).run(),
+    },
+    {
+      key: 'h2',
+      label: 'Heading 2',
+      icon: headingIcon(2),
+      isActive: (e) => e.isActive('heading', { level: 2 }),
+      run: (e) => e.chain().focus().toggleHeading({ level: 2 }).run(),
+    },
+  ],
+  [
+    {
+      key: 'bold',
+      label: 'Bold',
+      icon: <span style={{ fontWeight: 700, fontFamily: 'Georgia, serif' }}>B</span>,
+      isActive: (e) => e.isActive('bold'),
+      run: (e) => e.chain().focus().toggleBold().run(),
+    },
+    {
+      key: 'italic',
+      label: 'Italic',
+      icon: <span style={{ fontStyle: 'italic', fontFamily: 'Georgia, serif' }}>I</span>,
+      isActive: (e) => e.isActive('italic'),
+      run: (e) => e.chain().focus().toggleItalic().run(),
+    },
+  ],
+  [
+    {
+      key: 'bullet',
+      label: 'Bulleted list',
+      icon: <ListIcon numbered={false} />,
+      isActive: (e) => e.isActive('bulletList'),
+      run: (e) => e.chain().focus().toggleBulletList().run(),
+    },
+    {
+      key: 'ordered',
+      label: 'Numbered list',
+      icon: <ListIcon numbered />,
+      isActive: (e) => e.isActive('orderedList'),
+      run: (e) => e.chain().focus().toggleOrderedList().run(),
+    },
+    {
+      key: 'quote',
+      label: 'Quote',
+      icon: <QuoteIcon />,
+      isActive: (e) => e.isActive('blockquote'),
+      run: (e) => e.chain().focus().toggleBlockquote().run(),
+    },
+  ],
 ];
 
 /** Keeps focus (and the on-screen keyboard) in the editor while a button is tapped. */
@@ -219,28 +245,56 @@ function useActiveEditor(): Editor | null {
   return editor;
 }
 
+type FormatControlProps = { visible: boolean; accentColor: string };
+
 /**
- * Formatting for the section being edited, shown in that section's label row.
- * It starts as a single "Aa" button (formatting is occasional; lists also start
- * by typing "- " or "1. ") and opens into the five formats when tapped.
+ * The "Aa" button in the focused section's label row. Formatting is occasional
+ * (lists also start by typing "- " or "1. "), so the buttons stay folded until asked for.
  */
-export function SectionFormatControls({ visible, accentColor }: { visible: boolean; accentColor: string }) {
+export function SectionFormatToggle({
+  visible,
+  open,
+  onToggle,
+  accentColor,
+}: FormatControlProps & { open: boolean; onToggle: () => void }) {
   const editor = useActiveEditor();
-  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    ensureGlobalStyles();
+  }, []);
+
+  if (!visible || !editor) return null;
+
+  return (
+    <div className="bn-format-controls bn-format-toggle-wrap" style={{ ['--bn-accent' as any]: accentColor }}>
+      <button
+        type="button"
+        aria-label={open ? 'Hide formatting' : 'Show formatting'}
+        aria-expanded={open}
+        title="Formatting"
+        className={open ? 'bn-format-toggle is-open' : 'bn-format-toggle'}
+        {...keepEditorFocus}
+        onClick={onToggle}
+      >
+        Aa
+      </button>
+    </div>
+  );
+}
+
+/** The opened formatting buttons, on their own row between the label and the text. */
+export function SectionFormatPanel({ visible, accentColor }: FormatControlProps) {
+  const editor = useActiveEditor();
   const [, forceRender] = useState(0);
 
   useEffect(() => {
-    if (!visible) setOpen(false);
-  }, [visible]);
-
-  useEffect(() => {
-    if (!editor || !open) return;
+    if (!editor || !visible) return;
     const update = () => forceRender((n) => n + 1);
     editor.on('transaction', update);
     return () => {
       editor.off('transaction', update);
     };
-  }, [editor, open]);
+  }, [editor, visible]);
 
   useEffect(() => {
     ensureGlobalStyles();
@@ -250,40 +304,32 @@ export function SectionFormatControls({ visible, accentColor }: { visible: boole
 
   return (
     <div
-      className="bn-format-controls"
+      className="bn-format-controls bn-format-panel"
       role="toolbar"
       aria-label="Text formatting"
       style={{ ['--bn-accent' as any]: accentColor }}
     >
-      {open &&
-        FORMAT_ACTIONS.map((action) => {
-          const active = action.isActive(editor);
-          return (
-            <button
-              key={action.key}
-              type="button"
-              aria-label={action.label}
-              aria-pressed={active}
-              title={action.label}
-              className={active ? 'bn-format-button is-active' : 'bn-format-button'}
-              {...keepEditorFocus}
-              onClick={() => action.run(editor)}
-            >
-              {action.icon}
-            </button>
-          );
-        })}
-      <button
-        type="button"
-        aria-label={open ? 'Hide formatting' : 'Show formatting'}
-        aria-expanded={open}
-        title="Formatting"
-        className={open ? 'bn-format-toggle is-open' : 'bn-format-toggle'}
-        {...keepEditorFocus}
-        onClick={() => setOpen((o) => !o)}
-      >
-        Aa
-      </button>
+      {FORMAT_GROUPS.map((group, gi) => (
+        <div key={gi} className="bn-format-group">
+          {group.map((action) => {
+            const active = action.isActive(editor);
+            return (
+              <button
+                key={action.key}
+                type="button"
+                aria-label={action.label}
+                aria-pressed={active}
+                title={action.label}
+                className={active ? 'bn-format-button is-active' : 'bn-format-button'}
+                {...keepEditorFocus}
+                onClick={() => action.run(editor)}
+              >
+                {action.icon}
+              </button>
+            );
+          })}
+        </div>
+      ))}
     </div>
   );
 }
@@ -408,8 +454,8 @@ function ensureGlobalStyles() {
 .bn-rich-editor em { font-family: 'SourceSerifPro-Italic', 'SourceSerifPro', Georgia, serif; font-style: normal; }
 .bn-rich-editor strong em, .bn-rich-editor em strong { font-family: 'SourceSerifPro-Italic', Georgia, serif; font-weight: 700; }
 .bn-rich-editor h1, .bn-rich-editor h2, .bn-rich-editor h3 { font-family: 'SourceSerifPro-SemiBold', 'SourceSerifPro', Georgia, serif; font-weight: normal; margin: 8px 0 4px; }
-.bn-rich-editor h1 { font-size: 22px; line-height: 28px; }
-.bn-rich-editor h2 { font-size: 19px; line-height: 26px; }
+.bn-rich-editor h1 { font-size: 24px; line-height: 30px; }
+.bn-rich-editor h2 { font-size: 20px; line-height: 26px; }
 .bn-rich-editor h3 { font-size: 17px; line-height: 24px; }
 .bn-rich-editor ul, .bn-rich-editor ol { margin: 4px 0; padding-left: 22px; }
 .bn-rich-editor li { margin: 2px 0; }
@@ -461,9 +507,14 @@ function ensureGlobalStyles() {
   display: flex;
   align-items: center;
   gap: 2px;
-  margin: -6px 0 -6px auto;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
+.bn-format-toggle-wrap { margin: -6px 0 -6px auto; }
+.bn-format-panel { margin: 6px 0 2px -6px; flex-wrap: wrap; row-gap: 4px; }
+.bn-format-group { display: flex; gap: 2px; }
+.bn-format-group + .bn-format-group { margin-left: 6px; padding-left: 8px; border-left: 1px solid ${colors.border.hairline}; }
+.bn-format-heading-icon { font-weight: 700; font-size: 15px; letter-spacing: -0.2px; }
+.bn-format-heading-icon small { font-size: 10px; font-weight: 700; }
 .bn-format-button, .bn-format-toggle {
   height: 30px;
   display: inline-flex;

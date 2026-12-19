@@ -49,7 +49,16 @@ export function RichSectionInput({
   );
 }
 
-export function SectionFormatControls(_props: { visible: boolean; accentColor: string }) {
+export function SectionFormatToggle(_props: {
+  visible: boolean;
+  open: boolean;
+  onToggle: () => void;
+  accentColor: string;
+}) {
+  return null;
+}
+
+export function SectionFormatPanel(_props: { visible: boolean; accentColor: string }) {
   return null;
 }
 

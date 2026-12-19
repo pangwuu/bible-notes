@@ -34,6 +34,16 @@ describe('rich editor markdown round trip', () => {
     expect(paragraph?.content?.[1].attrs?.tag).toBe('[Rom 8:28]');
   });
 
+  it('keeps level 1 and 2 headings as # and ## lines', () => {
+    const doc = manager.parse('# Big idea\n\n## Detail\n\nBody text');
+    expect(doc.content?.map((n) => [n.type, n.attrs?.level])).toEqual([
+      ['heading', 1],
+      ['heading', 2],
+      ['paragraph', undefined],
+    ]);
+    expect(roundTrip('# Big idea\n\n## Detail\n\nBody text')).toBe('# Big idea\n\n## Detail\n\nBody text');
+  });
+
   it('escapes brackets that are not verse tags so they stay literal text', () => {
     expect(roundTrip('Not a verse [hello]')).toBe('Not a verse \\[hello\\]');
   });
