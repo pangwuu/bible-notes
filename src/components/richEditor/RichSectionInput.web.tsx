@@ -12,6 +12,7 @@ import {
 } from './activeEditor';
 import { RichSectionInputProps } from './types';
 import { computeEditingLayout } from './keyboardLayout';
+import { reopenVerseChip } from './verseChip';
 
 const STYLE_ELEMENT_ID = 'bn-rich-editor-styles';
 /** Room kept above and below the cursor when scrolling it into view. */
@@ -87,9 +88,15 @@ export function RichSectionInput(props: RichSectionInputProps) {
         },
         scrollMargin: CARET_MARGIN,
         scrollThreshold: CARET_MARGIN,
-        handleClickOn: (_view, _pos, node) => {
+        handleClickOn: (view, _pos, node, nodePos) => {
           if (node.type.name === 'verseChip') {
-            propsRef.current.onPressVerseTag?.(node.attrs.tag);
+            const tag: string = node.attrs.tag;
+            propsRef.current.onPressVerseTag?.(tag, () => {
+              const reopened = reopenVerseChip(view, nodePos, tag);
+              return () => {
+                if (reopened) view.focus();
+              };
+            });
             return true;
           }
           return false;

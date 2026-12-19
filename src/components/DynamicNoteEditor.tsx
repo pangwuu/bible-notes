@@ -41,7 +41,11 @@ export interface DynamicNoteEditorProps {
   suggestionTags?: string[];
   templateSelector?: React.ReactNode;
   onFocusTagInput?: () => void;
-  onPreviewVerse?: (startVerse: number, endVerse: number, context?: { book?: string; chapter?: number; verses?: number[] }) => void;
+  onPreviewVerse?: (
+    startVerse: number,
+    endVerse: number,
+    context?: { book?: string; chapter?: number; verses?: number[]; onEdit?: () => (() => void) | void }
+  ) => void;
   onRemoveVerseReference?: (sectionIndex: number, referenceIndex: number) => void;
   onSectionLayout?: (sectionId: string, y: number, height: number) => void;
   onSectionContentSizeChange?: (sectionId: string, width: number, height: number) => void;
@@ -298,13 +302,14 @@ export const DynamicNoteEditor: React.FC<DynamicNoteEditorProps> = ({
                   }
                   onBlur?.();
                 }}
-                onPressVerseTag={(tag) => {
+                onPressVerseTag={(tag, reopen) => {
                   const ref = extractVerseReferences(tag)[0];
                   if (!ref) return;
                   onPreviewVerse?.(ref.startVerse, ref.endVerse, {
                     book: ref.book,
                     chapter: ref.chapter,
                     verses: ref.verses,
+                    onEdit: editable ? reopen : undefined,
                   });
                 }}
               />

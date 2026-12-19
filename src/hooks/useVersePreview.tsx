@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import { PassageReference, formatPassageDisplay } from '../types/note';
 import { createPassageReference } from '../utils/passageParser';
 import { findCanonicalBook } from '../constants/bibleData';
@@ -21,6 +21,11 @@ export interface VersePreviewContext {
     endVerse: number;
   }>;
   customTitle?: string;
+  /**
+   * Offered as an Edit button in the preview header, e.g. to change a verse chip.
+   * It may return a function to run once the sheet has closed, such as focusing an editor.
+   */
+  onEdit?: () => (() => void) | void;
 }
 
 export interface PreviewVerseData {
@@ -35,6 +40,7 @@ export interface PreviewVerseData {
   canJumpToPassage?: boolean;
   customTitle?: string;
   attribution?: string;
+  onEdit?: () => (() => void) | void;
 }
 
 export interface UseVersePreviewOptions {
@@ -116,6 +122,7 @@ export function useVersePreview({
         canJumpToPassage: computedCanJump,
         customTitle: context?.customTitle,
         attribution: versionMeta.fullName,
+        onEdit: context?.onEdit,
       });
 
       // Handle Compound Multi-Segment Fetching
@@ -221,6 +228,22 @@ export function useVersePreview({
     setPreviewVerseData((prev) => ({ ...prev, visible: false }));
   }, []);
 
+  // The sheet keeps focus inside itself until it has finished closing, so anything that
+  // needs focus (the editor's cursor) waits for onDismiss.
+  const afterDismiss = useRef<(() => void) | null>(null);
+
+  const handleEdit = useCallback(() => {
+    const after = previewVerseData.onEdit?.();
+    afterDismiss.current = typeof after === 'function' ? after : null;
+    setPreviewVerseData((prev) => ({ ...prev, visible: false, onEdit: undefined }));
+  }, [previewVerseData.onEdit]);
+
+  const handleDismiss = useCallback(() => {
+    const after = afterDismiss.current;
+    afterDismiss.current = null;
+    after?.();
+  }, []);
+
   const handleViewInContext = useCallback(() => {
     if (onViewInContext) {
       onViewInContext(previewVerseData);
@@ -245,9 +268,20 @@ export function useVersePreview({
         canJumpToPassage={previewVerseData.canJumpToPassage}
         customTitle={previewVerseData.customTitle}
         onViewInContext={onViewInContext ? handleViewInContext : undefined}
+        onEdit={previewVerseData.onEdit ? handleEdit : undefined}
+        onDismiss={handleDismiss}
       />
     );
-  }, [previewVerseData, closeVersePreview, passage, versionMeta, onViewInContext, handleViewInContext]);
+  }, [
+    previewVerseData,
+    closeVersePreview,
+    passage,
+    versionMeta,
+    onViewInContext,
+    handleViewInContext,
+    handleEdit,
+    handleDismiss,
+  ]);
 
   return {
     previewVerseData,

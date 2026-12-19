@@ -29,6 +29,10 @@ export interface VersePreviewModalProps {
   onViewInContext?: () => void;
   canJumpToPassage?: boolean;
   customTitle?: string;
+  /** Shows an Edit button in the header, for previews opened from an editable reference. */
+  onEdit?: () => void;
+  /** Called once the sheet has finished closing. */
+  onDismiss?: () => void;
 }
 
 export default function VersePreviewModal({
@@ -47,6 +51,8 @@ export default function VersePreviewModal({
   onViewInContext,
   canJumpToPassage = true,
   customTitle,
+  onEdit,
+  onDismiss,
 }: VersePreviewModalProps) {
   const title = customTitle || (book
     ? formatVerseRangeLabel(startVerse, endVerse, { book, chapter }, verses)
@@ -58,6 +64,7 @@ export default function VersePreviewModal({
       transparent
       animationType="fade"
       onRequestClose={onClose}
+      onDismiss={onDismiss}
     >
       <View style={styles.modalRoot}>
         {/* Backdrop overlay */}
@@ -81,6 +88,18 @@ export default function VersePreviewModal({
                 <Text style={styles.translationText}>{translation}</Text>
               </View>
             </View>
+            {onEdit && (
+              <Pressable
+                onPress={onEdit}
+                style={styles.editButton}
+                accessibilityRole="button"
+                accessibilityLabel={`Edit reference ${title}`}
+                hitSlop={8}
+              >
+                <Ionicons name="create-outline" size={16} color={colors.accent.keyIdea} />
+                <Text style={styles.editButtonText}>Edit</Text>
+              </Pressable>
+            )}
             <Pressable
               onPress={onClose}
               style={styles.closeButton}
@@ -198,6 +217,22 @@ const styles = StyleSheet.create({
   },
   closeButton: {
     padding: 4,
+  },
+  editButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 4,
+    paddingHorizontal: spacing.sm,
+    marginRight: spacing.xs,
+    borderRadius: radii.controls,
+    borderWidth: 1,
+    borderColor: colors.border.hairline,
+  },
+  editButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.accent.keyIdea,
   },
   divider: {
     height: 1,

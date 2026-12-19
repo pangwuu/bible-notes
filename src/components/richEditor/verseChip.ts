@@ -1,5 +1,6 @@
 import { InputRule, Node, PasteRule, mergeAttributes } from '@tiptap/core';
-import { Plugin, PluginKey } from '@tiptap/pm/state';
+import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
+import type { EditorView } from '@tiptap/pm/view';
 import {
   CANONICAL_VERSE_TAG_REGEX,
   VERSE_TAG_REGEX,
@@ -44,6 +45,32 @@ function isEscapedAt(text: string, index: number): boolean {
  * it back into the text it came from. Any other edit or cursor move forgets it.
  */
 const justTypedChip = new PluginKey<number | null>('verseChipJustTyped');
+
+/**
+ * Turns the chip at `pos` back into its tag text without the closing bracket, with the
+ * cursor at the end, so the reference can be corrected and closed again with `]`.
+ * Focusing is left to the caller, which may need to wait for a sheet to close first.
+ */
+export function reopenVerseChip(view: EditorView, pos: number, tag: string): boolean {
+  let chipPos = pos;
+  const isThisChip = (at: number) => {
+    const node = view.state.doc.nodeAt(at);
+    return node?.type.name === 'verseChip' && node.attrs.tag === tag;
+  };
+  if (!isThisChip(chipPos)) {
+    chipPos = -1;
+    view.state.doc.descendants((node, at) => {
+      if (chipPos === -1 && node.type.name === 'verseChip' && node.attrs.tag === tag) chipPos = at;
+      return chipPos === -1;
+    });
+    if (chipPos === -1) return false;
+  }
+  const text = tag.replace(/\]$/, '');
+  const tr = view.state.tr.replaceWith(chipPos, chipPos + 1, view.state.schema.text(text));
+  tr.setSelection(TextSelection.create(tr.doc, chipPos + text.length)).scrollIntoView();
+  view.dispatch(tr);
+  return true;
+}
 
 export function verseTagLabel(tag: string): string {
   return tag.replace(/^\[/, '').replace(/\]$/, '').replace(/(\d)-(\d)/g, '$1–$2');

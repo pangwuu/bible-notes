@@ -13,5 +13,9 @@ export interface RichSectionInputProps {
   onSelectionChange?: (start: number, end: number) => void;
   onContentSizeChange?: (width: number, height: number) => void;
   /** Called with the raw tag (e.g. "[Matt 1:1-3]") when a verse chip is tapped. */
-  onPressVerseTag?: (tag: string) => void;
+  /**
+   * `reopen` turns the tapped chip back into editable `[John 3:16` text and returns a
+   * function that puts the cursor there.
+   */
+  onPressVerseTag?: (tag: string, reopen: () => () => void) => void;
 }
