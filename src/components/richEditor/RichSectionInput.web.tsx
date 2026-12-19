@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/core';
 import { EditorContent, useEditor } from '@tiptap/react';
@@ -6,8 +6,12 @@ import { colors, radii } from '../../constants/theme';
 import { createNoteExtensions, tidySerializedMarkdown } from './extensions';
 import { clearActiveEditor, getActiveEditor, setActiveEditor, subscribeActiveEditor } from './activeEditor';
 import { RichSectionInputProps } from './types';
+import { computeEditingLayout } from './keyboardLayout';
 
 const STYLE_ELEMENT_ID = 'bn-rich-editor-styles';
+const TOOLBAR_FALLBACK_HEIGHT = 49;
+/** Room kept between the cursor and the toolbar (or the top edge) when scrolling it into view. */
+const CARET_MARGIN = { top: 72, bottom: 32, left: 0, right: 0 };
 
 function serialize(editor: Editor, json = editor.getJSON()): string {
   return editor.markdown ? tidySerializedMarkdown(editor.markdown.serialize(json)) : '';
@@ -77,6 +81,8 @@ export function RichSectionInput(props: RichSectionInputProps) {
           autocapitalize: 'sentences',
           spellcheck: 'true',
         },
+        scrollMargin: CARET_MARGIN,
+        scrollThreshold: CARET_MARGIN,
         handleClickOn: (_view, _pos, node) => {
           if (node.type.name === 'verseChip') {
             propsRef.current.onPressVerseTag?.(node.attrs.tag);
@@ -144,11 +150,7 @@ export function RichSectionInput(props: RichSectionInputProps) {
     <div
       ref={containerRef}
       className="bn-rich-editor-shell"
-      style={{ minHeight, ['--bn-accent' as any]: accentColor }}
-      onClick={(e) => {
-        // Tapping the empty space under short text should still place the cursor.
-        if (editor && e.target === e.currentTarget) editor.commands.focus('end');
-      }}
+      style={{ ['--bn-accent' as any]: accentColor, ['--bn-min-height' as any]: `${minHeight}px` }}
     >
       <EditorContent editor={editor} />
     </div>
@@ -203,14 +205,16 @@ const ACTIONS: ToolbarAction[] = [
 
 /**
  * One toolbar for the whole note, shown while any section is being edited.
- * It sits on top of the on-screen keyboard: iOS Safari doesn't shrink the page
- * when the keyboard opens, so the bar follows `visualViewport` instead of
- * relying on `bottom: 0`.
+ * While it's showing, the app is resized to the area above the keyboard and the
+ * toolbar is pinned to the bottom of that area (see computeEditingLayout), so
+ * iOS doesn't slide the whole page around and the toolbar never covers text.
  */
 export function FormattingToolbar() {
   const [editor, setEditor] = useState<Editor | null>(getActiveEditor());
   const [, forceRender] = useState(0);
-  const [keyboardOffset, setKeyboardOffset] = useState(0);
+  const [toolbarTop, setToolbarTop] = useState<number | null>(null);
+  const toolbarRef = useRef<HTMLDivElement | null>(null);
+  const isEditing = editor !== null;
 
   useEffect(() => subscribeActiveEditor(setEditor), []);
 
@@ -223,30 +227,74 @@ export function FormattingToolbar() {
     };
   }, [editor]);
 
-  useEffect(() => {
-    const vv = typeof window !== 'undefined' ? window.visualViewport : null;
-    if (!vv) return;
-    const update = () => {
-      const offset = window.innerHeight - (vv.height + vv.offsetTop);
-      setKeyboardOffset(Math.max(0, Math.round(offset)));
+  // Keyed on "is anything being edited", not on which editor, so moving between
+  // sections doesn't resize the app twice.
+  useLayoutEffect(() => {
+    if (!isEditing || typeof window === 'undefined') return;
+    const root = document.getElementById('root');
+    const vv = window.visualViewport;
+    const previousRootHeight = root?.style.height ?? '';
+    let frame = 0;
+    let lastVisibleHeight = -1;
+    let revealPending = false;
+
+    const apply = (revealCaret: boolean) => {
+      // Several events arrive together (window + visualViewport resize); coalesce
+      // them into one frame without losing a pending reveal.
+      revealPending = revealPending || revealCaret;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const reveal = revealPending;
+        revealPending = false;
+        // Undo the page slide iOS does when the keyboard opens; scrolling happens
+        // inside the note's own scroll view instead.
+        if (window.scrollY !== 0) window.scrollTo(0, 0);
+        const layout = computeEditingLayout({
+          innerHeight: window.innerHeight,
+          visibleHeight: vv ? vv.height : window.innerHeight,
+          visibleOffsetTop: vv ? vv.offsetTop : 0,
+          toolbarHeight: toolbarRef.current?.offsetHeight || TOOLBAR_FALLBACK_HEIGHT,
+        });
+        if (root) root.style.height = `${layout.rootHeight}px`;
+        setToolbarTop(layout.toolbarTop);
+        if (reveal) {
+          // Wait one more frame so the app has re-laid out at its new height.
+          requestAnimationFrame(() => getActiveEditor()?.commands.scrollIntoView());
+        }
+      });
     };
-    update();
-    vv.addEventListener('resize', update);
-    vv.addEventListener('scroll', update);
+
+    const onResize = () => {
+      const height = vv ? vv.height : window.innerHeight;
+      const changed = Math.abs(height - lastVisibleHeight) > 1;
+      lastVisibleHeight = height;
+      apply(changed);
+    };
+    const onPan = () => apply(false);
+
+    onResize();
+    vv?.addEventListener('resize', onResize);
+    vv?.addEventListener('scroll', onPan);
+    window.addEventListener('resize', onResize);
     return () => {
-      vv.removeEventListener('resize', update);
-      vv.removeEventListener('scroll', update);
+      cancelAnimationFrame(frame);
+      vv?.removeEventListener('resize', onResize);
+      vv?.removeEventListener('scroll', onPan);
+      window.removeEventListener('resize', onResize);
+      if (root) root.style.height = previousRootHeight;
+      setToolbarTop(null);
     };
-  }, []);
+  }, [isEditing]);
 
   if (!editor || typeof document === 'undefined') return null;
 
   return createPortal(
     <div
+      ref={toolbarRef}
       className="bn-format-toolbar"
       role="toolbar"
       aria-label="Text formatting"
-      style={{ transform: `translateY(${-keyboardOffset}px)` }}
+      style={toolbarTop === null ? { visibility: 'hidden', top: 0 } : { top: toolbarTop }}
     >
       {ACTIONS.map((action) => {
         const active = action.isActive(editor);
@@ -274,8 +322,9 @@ export function FormattingToolbar() {
         onPointerDown={(e) => e.preventDefault()}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => {
-          editor.commands.blur();
           setActiveEditor(null);
+          editor.commands.blur();
+          (document.activeElement as HTMLElement | null)?.blur?.();
         }}
       >
         Done
@@ -323,9 +372,12 @@ function ensureGlobalStyles() {
   const style = document.createElement('style');
   style.id = STYLE_ELEMENT_ID;
   style.textContent = `
-.bn-rich-editor-shell { padding: 4px 0 28px; cursor: text; }
+.bn-rich-editor-shell { cursor: text; }
 .bn-rich-editor {
   outline: none;
+  box-sizing: border-box;
+  min-height: var(--bn-min-height);
+  padding: 4px 0 28px;
   color: ${colors.text.primary};
   font-family: 'SourceSerifPro', Georgia, serif;
   font-size: 16px;
@@ -395,12 +447,13 @@ function ensureGlobalStyles() {
   position: fixed;
   left: 0;
   right: 0;
-  bottom: 0;
   z-index: 1000;
+  box-sizing: border-box;
+  height: ${TOOLBAR_FALLBACK_HEIGHT}px;
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 6px 10px calc(6px + env(safe-area-inset-bottom, 0px));
+  padding: 0 10px;
   background: ${colors.bg.surface};
   border-top: 1px solid ${colors.border.hairline};
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
