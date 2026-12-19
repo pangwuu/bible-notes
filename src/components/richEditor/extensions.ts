@@ -16,7 +16,7 @@ const LineBreak = HardBreak.extend({
 });
 
 /**
- * Only formats that the toolbar offers and that the note view already renders.
+ * Only formats that the formatting controls offer and that the note view already renders.
  * Anything else (underline, code, horizontal rules) is switched off so the editor
  * can't create something that wouldn't survive the round trip to markdown.
  */

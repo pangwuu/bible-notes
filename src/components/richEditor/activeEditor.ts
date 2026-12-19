@@ -1,12 +1,12 @@
 import type { Editor } from '@tiptap/core';
 
 /**
- * Each section has its own editor, but there is one formatting toolbar for the
- * whole note. This tiny store tells the toolbar which editor currently has focus.
+ * Each section has its own editor. This tiny store tells the formatting controls
+ * and the keyboard-sized layout which editor currently has focus.
  *
  * Clearing is delayed briefly: moving from one section to the next blurs the
- * first editor before the second one focuses, and without the delay the toolbar
- * (and the keyboard-sized layout) would drop out for a frame in between.
+ * first editor before the second one focuses, and without the delay the layout
+ * would drop out for a frame in between.
  */
 type Listener = (editor: Editor | null) => void;
 
@@ -48,4 +48,10 @@ export function subscribeActiveEditor(listener: Listener) {
   return () => {
     listeners.delete(listener);
   };
+}
+
+/** Scrolls the focused editor's cursor into view once the current layout has settled. */
+export function revealActiveCaret() {
+  if (typeof requestAnimationFrame === 'undefined') return;
+  requestAnimationFrame(() => getActiveEditor()?.commands.scrollIntoView());
 }

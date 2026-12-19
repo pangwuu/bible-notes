@@ -1,26 +1,21 @@
 import { computeEditingLayout } from '../../src/components/richEditor/keyboardLayout';
 
 describe('computeEditingLayout', () => {
-  it('fills the screen above the toolbar when no keyboard is showing', () => {
-    expect(
-      computeEditingLayout({ innerHeight: 844, visibleHeight: 844, visibleOffsetTop: 0, toolbarHeight: 48 })
-    ).toEqual({ rootHeight: 796, toolbarTop: 796, keyboardOpen: false });
+  it('fills the screen when no keyboard is showing', () => {
+    expect(computeEditingLayout({ innerHeight: 844, visibleHeight: 844 })).toEqual({
+      rootHeight: 844,
+      keyboardOpen: false,
+    });
   });
 
   it('fits the app between the top of the screen and the keyboard', () => {
-    expect(
-      computeEditingLayout({ innerHeight: 844, visibleHeight: 508, visibleOffsetTop: 0, toolbarHeight: 48 })
-    ).toEqual({ rootHeight: 460, toolbarTop: 460, keyboardOpen: true });
+    expect(computeEditingLayout({ innerHeight: 844, visibleHeight: 508 })).toEqual({
+      rootHeight: 508,
+      keyboardOpen: true,
+    });
   });
 
-  it('follows the visible area when iOS has panned the page', () => {
-    const layout = computeEditingLayout({
-      innerHeight: 844,
-      visibleHeight: 508,
-      visibleOffsetTop: 120,
-      toolbarHeight: 48,
-    });
-    expect(layout.toolbarTop).toBe(580);
-    expect(layout.rootHeight).toBe(460);
+  it('never grows past the layout viewport', () => {
+    expect(computeEditingLayout({ innerHeight: 600, visibleHeight: 640 }).rootHeight).toBe(600);
   });
 });

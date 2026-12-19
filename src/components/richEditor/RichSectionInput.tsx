@@ -49,7 +49,11 @@ export function RichSectionInput({
   );
 }
 
-export function FormattingToolbar() {
+export function SectionFormatControls(_props: { visible: boolean; accentColor: string }) {
+  return null;
+}
+
+export function KeyboardFit() {
   return null;
 }
 

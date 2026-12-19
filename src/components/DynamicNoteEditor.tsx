@@ -4,7 +4,7 @@
  * Governed strictly by DESIGN.md.
  */
 
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -19,7 +19,8 @@ import { NoteVisibility, NoteSectionValue } from '../types/note';
 import { NoteTemplate } from '../types/template';
 import TagInput from './TagInput';
 import VersePill from './VersePill';
-import { FormattingToolbar, RichSectionInput } from './richEditor/RichSectionInput';
+import { KeyboardFit, RichSectionInput, SectionFormatControls } from './richEditor/RichSectionInput';
+import { revealActiveCaret } from './richEditor/activeEditor';
 import { extractVerseReferences } from '../utils/verseLinkUtils';
 
 export interface DynamicNoteEditorProps {
@@ -47,6 +48,8 @@ export interface DynamicNoteEditorProps {
 }
 
 const MIN_SECTION_INPUT_HEIGHT = 64;
+/** Moving between sections blurs one before focusing the next; wait this long before leaving writing mode. */
+const WRITING_EXIT_DELAY_MS = 150;
 
 const COMMON_TAG_SUGGESTIONS = [
   'faith',
@@ -84,6 +87,34 @@ export const DynamicNoteEditor: React.FC<DynamicNoteEditorProps> = ({
   onSelectionChangeSection,
   hideVisibility = false,
 }) => {
+  // Writing mode: while a section has focus, the set-once rows (visibility,
+  // template) fold away so the text gets the space above the keyboard.
+  const [writingSectionId, setWritingSectionId] = useState<string | null>(null);
+  const writingExitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isWriting = writingSectionId !== null;
+
+  const startWriting = (sectionId: string) => {
+    if (writingExitTimer.current) clearTimeout(writingExitTimer.current);
+    writingExitTimer.current = null;
+    setWritingSectionId(sectionId);
+  };
+  const stopWriting = (sectionId: string) => {
+    if (writingExitTimer.current) clearTimeout(writingExitTimer.current);
+    writingExitTimer.current = setTimeout(() => {
+      writingExitTimer.current = null;
+      setWritingSectionId((current) => (current === sectionId ? null : current));
+    }, WRITING_EXIT_DELAY_MS);
+  };
+
+  useEffect(() => () => {
+    if (writingExitTimer.current) clearTimeout(writingExitTimer.current);
+  }, []);
+
+  // Folding the rows away moves the section up; keep the cursor on screen.
+  useEffect(() => {
+    if (isWriting) revealActiveCaret();
+  }, [isWriting]);
+
   const combinedSuggestions = useMemo(() => {
     return Array.from(new Set([...(suggestionTags || []), ...COMMON_TAG_SUGGESTIONS]));
   }, [suggestionTags]);
@@ -95,7 +126,7 @@ export const DynamicNoteEditor: React.FC<DynamicNoteEditorProps> = ({
   return (
     <View style={styles.container}>
       {/* Visibility Toggle Row */}
-      {!hideVisibility && (
+      {!hideVisibility && !isWriting && (
         <>
           <View style={styles.metaRow}>
             <View style={styles.headerLeft}>
@@ -164,7 +195,7 @@ export const DynamicNoteEditor: React.FC<DynamicNoteEditorProps> = ({
       )}
 
       {/* Template Quick Selector (Underneath Scripture Component, Below Visibility) */}
-      {templateSelector && (
+      {templateSelector && !isWriting && (
         <>
           <View style={styles.templateSelectorWrapper}>
             {templateSelector}
@@ -197,10 +228,21 @@ export const DynamicNoteEditor: React.FC<DynamicNoteEditorProps> = ({
               }}
             >
               <View style={styles.sectionHeaderRow}>
-                <TemplateIcon name={iconName} size={15} color={color} />
-                <Text style={[styles.sectionCaption, { color }]}>
-                  {section.title}
-                </Text>
+                <View
+                  style={[
+                    styles.sectionLabel,
+                    isWriting && writingSectionId !== sectionId ? styles.sectionLabelResting : null,
+                  ]}
+                >
+                  <TemplateIcon name={iconName} size={15} color={color} />
+                  <Text style={[styles.sectionCaption, { color }]}>
+                    {section.title}
+                  </Text>
+                </View>
+                <SectionFormatControls
+                  visible={Boolean(sectionId) && writingSectionId === sectionId}
+                  accentColor={color}
+                />
               </View>
 
               {/* Section Attached Verse Pills */}
@@ -234,13 +276,18 @@ export const DynamicNoteEditor: React.FC<DynamicNoteEditorProps> = ({
                   if (sectionId) onSectionContentSizeChange?.(sectionId, width, height);
                 }}
                 onFocus={() => {
-                  if (sectionId) onFocusSection?.(sectionId);
+                  if (!sectionId) return;
+                  startWriting(sectionId);
+                  onFocusSection?.(sectionId);
                 }}
                 onSelectionChange={(start, end) => {
                   if (sectionId) onSelectionChangeSection?.(sectionId, start, end);
                 }}
                 onBlur={() => {
-                  if (sectionId) onBlurSection?.(sectionId);
+                  if (sectionId) {
+                    stopWriting(sectionId);
+                    onBlurSection?.(sectionId);
+                  }
                   onBlur?.();
                 }}
                 onPressVerseTag={(tag) => {
@@ -269,7 +316,7 @@ export const DynamicNoteEditor: React.FC<DynamicNoteEditorProps> = ({
         editable={editable}
         onFocus={onFocusTagInput}
       />
-      <FormattingToolbar />
+      <KeyboardFit />
     </View>
   );
 };
@@ -335,8 +382,17 @@ const styles = StyleSheet.create({
   sectionHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     gap: 6,
     marginBottom: spacing.xs,
+  },
+  sectionLabel: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  sectionLabelResting: {
+    opacity: 0.55,
   },
   sectionCaption: {
     ...typography.caption,

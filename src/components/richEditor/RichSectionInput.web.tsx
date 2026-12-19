@@ -1,16 +1,20 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/core';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { colors, radii } from '../../constants/theme';
 import { createNoteExtensions, tidySerializedMarkdown } from './extensions';
-import { clearActiveEditor, getActiveEditor, setActiveEditor, subscribeActiveEditor } from './activeEditor';
+import {
+  clearActiveEditor,
+  getActiveEditor,
+  revealActiveCaret,
+  setActiveEditor,
+  subscribeActiveEditor,
+} from './activeEditor';
 import { RichSectionInputProps } from './types';
 import { computeEditingLayout } from './keyboardLayout';
 
 const STYLE_ELEMENT_ID = 'bn-rich-editor-styles';
-const TOOLBAR_FALLBACK_HEIGHT = 49;
-/** Room kept between the cursor and the toolbar (or the top edge) when scrolling it into view. */
+/** Room kept above and below the cursor when scrolling it into view. */
 const CARET_MARGIN = { top: 72, bottom: 32, left: 0, right: 0 };
 
 function serialize(editor: Editor, json = editor.getJSON()): string {
@@ -109,7 +113,7 @@ export function RichSectionInput(props: RichSectionInputProps) {
       },
       onBlur: ({ editor: ed, event }) => {
         const next = event?.relatedTarget as HTMLElement | null;
-        if (!next?.closest?.('.bn-format-toolbar')) clearActiveEditor(ed);
+        if (!next?.closest?.('.bn-format-controls')) clearActiveEditor(ed);
         propsRef.current.onBlur?.();
       },
     },
@@ -157,7 +161,7 @@ export function RichSectionInput(props: RichSectionInputProps) {
   );
 }
 
-type ToolbarAction = {
+type FormatAction = {
   key: string;
   label: string;
   icon: React.ReactNode;
@@ -165,7 +169,7 @@ type ToolbarAction = {
   run: (editor: Editor) => void;
 };
 
-const ACTIONS: ToolbarAction[] = [
+const FORMAT_ACTIONS: FormatAction[] = [
   {
     key: 'bold',
     label: 'Bold',
@@ -203,32 +207,96 @@ const ACTIONS: ToolbarAction[] = [
   },
 ];
 
-/**
- * One toolbar for the whole note, shown while any section is being edited.
- * While it's showing, the app is resized to the area above the keyboard and the
- * toolbar is pinned to the bottom of that area (see computeEditingLayout), so
- * iOS doesn't slide the whole page around and the toolbar never covers text.
- */
-export function FormattingToolbar() {
-  const [editor, setEditor] = useState<Editor | null>(getActiveEditor());
-  const [, forceRender] = useState(0);
-  const [toolbarTop, setToolbarTop] = useState<number | null>(null);
-  const toolbarRef = useRef<HTMLDivElement | null>(null);
-  const isEditing = editor !== null;
+/** Keeps focus (and the on-screen keyboard) in the editor while a button is tapped. */
+const keepEditorFocus = {
+  onPointerDown: (e: React.PointerEvent) => e.preventDefault(),
+  onMouseDown: (e: React.MouseEvent) => e.preventDefault(),
+};
 
+function useActiveEditor(): Editor | null {
+  const [editor, setEditor] = useState<Editor | null>(getActiveEditor());
   useEffect(() => subscribeActiveEditor(setEditor), []);
+  return editor;
+}
+
+/**
+ * Formatting for the section being edited, shown in that section's label row.
+ * It starts as a single "Aa" button (formatting is occasional; lists also start
+ * by typing "- " or "1. ") and opens into the five formats when tapped.
+ */
+export function SectionFormatControls({ visible, accentColor }: { visible: boolean; accentColor: string }) {
+  const editor = useActiveEditor();
+  const [open, setOpen] = useState(false);
+  const [, forceRender] = useState(0);
 
   useEffect(() => {
-    if (!editor) return;
+    if (!visible) setOpen(false);
+  }, [visible]);
+
+  useEffect(() => {
+    if (!editor || !open) return;
     const update = () => forceRender((n) => n + 1);
     editor.on('transaction', update);
     return () => {
       editor.off('transaction', update);
     };
-  }, [editor]);
+  }, [editor, open]);
 
-  // Keyed on "is anything being edited", not on which editor, so moving between
-  // sections doesn't resize the app twice.
+  useEffect(() => {
+    ensureGlobalStyles();
+  }, []);
+
+  if (!visible || !editor) return null;
+
+  return (
+    <div
+      className="bn-format-controls"
+      role="toolbar"
+      aria-label="Text formatting"
+      style={{ ['--bn-accent' as any]: accentColor }}
+    >
+      {open &&
+        FORMAT_ACTIONS.map((action) => {
+          const active = action.isActive(editor);
+          return (
+            <button
+              key={action.key}
+              type="button"
+              aria-label={action.label}
+              aria-pressed={active}
+              title={action.label}
+              className={active ? 'bn-format-button is-active' : 'bn-format-button'}
+              {...keepEditorFocus}
+              onClick={() => action.run(editor)}
+            >
+              {action.icon}
+            </button>
+          );
+        })}
+      <button
+        type="button"
+        aria-label={open ? 'Hide formatting' : 'Show formatting'}
+        aria-expanded={open}
+        title="Formatting"
+        className={open ? 'bn-format-toggle is-open' : 'bn-format-toggle'}
+        {...keepEditorFocus}
+        onClick={() => setOpen((o) => !o)}
+      >
+        Aa
+      </button>
+    </div>
+  );
+}
+
+/**
+ * While a section is being edited, resize the app to the area the keyboard
+ * leaves visible (see computeEditingLayout). iOS otherwise slides the whole page
+ * up to show the cursor; this keeps the header still and does all scrolling
+ * inside the note's own scroll view.
+ */
+export function KeyboardFit() {
+  const isEditing = useActiveEditor() !== null;
+
   useLayoutEffect(() => {
     if (!isEditing || typeof window === 'undefined') return;
     const root = document.getElementById('root');
@@ -246,21 +314,13 @@ export function FormattingToolbar() {
       frame = requestAnimationFrame(() => {
         const reveal = revealPending;
         revealPending = false;
-        // Undo the page slide iOS does when the keyboard opens; scrolling happens
-        // inside the note's own scroll view instead.
         if (window.scrollY !== 0) window.scrollTo(0, 0);
         const layout = computeEditingLayout({
           innerHeight: window.innerHeight,
           visibleHeight: vv ? vv.height : window.innerHeight,
-          visibleOffsetTop: vv ? vv.offsetTop : 0,
-          toolbarHeight: toolbarRef.current?.offsetHeight || TOOLBAR_FALLBACK_HEIGHT,
         });
         if (root) root.style.height = `${layout.rootHeight}px`;
-        setToolbarTop(layout.toolbarTop);
-        if (reveal) {
-          // Wait one more frame so the app has re-laid out at its new height.
-          requestAnimationFrame(() => getActiveEditor()?.commands.scrollIntoView());
-        }
+        if (reveal) revealActiveCaret();
       });
     };
 
@@ -282,56 +342,10 @@ export function FormattingToolbar() {
       vv?.removeEventListener('scroll', onPan);
       window.removeEventListener('resize', onResize);
       if (root) root.style.height = previousRootHeight;
-      setToolbarTop(null);
     };
   }, [isEditing]);
 
-  if (!editor || typeof document === 'undefined') return null;
-
-  return createPortal(
-    <div
-      ref={toolbarRef}
-      className="bn-format-toolbar"
-      role="toolbar"
-      aria-label="Text formatting"
-      style={toolbarTop === null ? { visibility: 'hidden', top: 0 } : { top: toolbarTop }}
-    >
-      {ACTIONS.map((action) => {
-        const active = action.isActive(editor);
-        return (
-          <button
-            key={action.key}
-            type="button"
-            aria-label={action.label}
-            aria-pressed={active}
-            title={action.label}
-            className={active ? 'bn-format-button is-active' : 'bn-format-button'}
-            // Keep focus (and the keyboard) in the editor while tapping a button.
-            onPointerDown={(e) => e.preventDefault()}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => action.run(editor)}
-          >
-            {action.icon}
-          </button>
-        );
-      })}
-      <span className="bn-format-spacer" />
-      <button
-        type="button"
-        className="bn-format-done"
-        onPointerDown={(e) => e.preventDefault()}
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={() => {
-          setActiveEditor(null);
-          editor.commands.blur();
-          (document.activeElement as HTMLElement | null)?.blur?.();
-        }}
-      >
-        Done
-      </button>
-    </div>,
-    document.body
-  );
+  return null;
 }
 
 function ListIcon({ numbered }: { numbered: boolean }) {
@@ -443,24 +457,15 @@ function ensureGlobalStyles() {
   mask: ${BOOKMARK_SVG} center / contain no-repeat;
 }
 .bn-verse-chip.ProseMirror-selectednode { outline: 2px solid var(--bn-accent); outline-offset: 1px; }
-.bn-format-toolbar {
-  position: fixed;
-  left: 0;
-  right: 0;
-  z-index: 1000;
-  box-sizing: border-box;
-  height: ${TOOLBAR_FALLBACK_HEIGHT}px;
+.bn-format-controls {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 0 10px;
-  background: ${colors.bg.surface};
-  border-top: 1px solid ${colors.border.hairline};
+  gap: 2px;
+  margin: -6px 0 -6px auto;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
-.bn-format-button {
-  width: 40px;
-  height: 36px;
+.bn-format-button, .bn-format-toggle {
+  height: 30px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -468,21 +473,20 @@ function ensureGlobalStyles() {
   border-radius: ${radii.controls}px;
   background: transparent;
   color: ${colors.text.secondary};
-  font-size: 18px;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
+.bn-format-button { width: 34px; font-size: 16px; }
+.bn-format-button svg { width: 18px; height: 18px; }
 .bn-format-button.is-active { background: ${colors.bg.surfaceRaised}; color: ${colors.text.primary}; }
-.bn-format-spacer { flex: 1; }
-.bn-format-done {
-  border: none;
-  background: transparent;
-  color: ${colors.text.primary};
-  font-size: 15px;
+.bn-format-toggle {
+  min-width: 40px;
+  padding: 0 8px;
+  font-size: 14px;
   font-weight: 600;
-  padding: 8px 10px;
-  cursor: pointer;
+  border: 1px solid ${colors.border.hairline};
 }
+.bn-format-toggle.is-open { color: var(--bn-accent); border-color: var(--bn-accent); }
 `;
   document.head.appendChild(style);
 }
