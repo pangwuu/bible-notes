@@ -25,7 +25,6 @@ import {
   SectionFormatPanel,
   SectionFormatToggle,
 } from './richEditor/RichSectionInput';
-import { revealActiveCaret } from './richEditor/activeEditor';
 import { extractVerseReferences } from '../utils/verseLinkUtils';
 
 export interface DynamicNoteEditorProps {
@@ -53,7 +52,7 @@ export interface DynamicNoteEditorProps {
 }
 
 const MIN_SECTION_INPUT_HEIGHT = 64;
-/** Moving between sections blurs one before focusing the next; wait this long before leaving writing mode. */
+/** Moving between sections blurs one before focusing the next; wait this long before clearing the focused section. */
 const WRITING_EXIT_DELAY_MS = 150;
 
 const COMMON_TAG_SUGGESTIONS = [
@@ -92,8 +91,7 @@ export const DynamicNoteEditor: React.FC<DynamicNoteEditorProps> = ({
   onSelectionChangeSection,
   hideVisibility = false,
 }) => {
-  // Writing mode: while a section has focus, the set-once rows (visibility,
-  // template) fold away so the text gets the space above the keyboard.
+  // The section being written in gets the formatting control; the other labels dim.
   const [writingSectionId, setWritingSectionId] = useState<string | null>(null);
   const writingExitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isWriting = writingSectionId !== null;
@@ -120,11 +118,6 @@ export const DynamicNoteEditor: React.FC<DynamicNoteEditorProps> = ({
     if (writingExitTimer.current) clearTimeout(writingExitTimer.current);
   }, []);
 
-  // Folding the rows away moves the section up; keep the cursor on screen.
-  useEffect(() => {
-    if (isWriting) revealActiveCaret();
-  }, [isWriting]);
-
   const combinedSuggestions = useMemo(() => {
     return Array.from(new Set([...(suggestionTags || []), ...COMMON_TAG_SUGGESTIONS]));
   }, [suggestionTags]);
@@ -136,7 +129,7 @@ export const DynamicNoteEditor: React.FC<DynamicNoteEditorProps> = ({
   return (
     <View style={styles.container}>
       {/* Visibility Toggle Row */}
-      {!hideVisibility && !isWriting && (
+      {!hideVisibility && (
         <>
           <View style={styles.metaRow}>
             <View style={styles.headerLeft}>
@@ -205,7 +198,7 @@ export const DynamicNoteEditor: React.FC<DynamicNoteEditorProps> = ({
       )}
 
       {/* Template Quick Selector (Underneath Scripture Component, Below Visibility) */}
-      {templateSelector && !isWriting && (
+      {templateSelector && (
         <>
           <View style={styles.templateSelectorWrapper}>
             {templateSelector}

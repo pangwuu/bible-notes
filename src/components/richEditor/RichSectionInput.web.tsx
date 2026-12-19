@@ -509,7 +509,7 @@ function ensureGlobalStyles() {
   gap: 2px;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
-.bn-format-toggle-wrap { margin: -6px 0 -6px auto; }
+.bn-format-toggle-wrap { margin: -8px 0 -8px auto; }
 .bn-format-panel { margin: 6px 0 2px -6px; flex-wrap: wrap; row-gap: 4px; }
 .bn-format-group { display: flex; gap: 2px; }
 .bn-format-group + .bn-format-group { margin-left: 6px; padding-left: 8px; border-left: 1px solid ${colors.border.hairline}; }
