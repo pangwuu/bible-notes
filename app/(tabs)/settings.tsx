@@ -386,6 +386,7 @@ export default function SettingsScreen() {
                 accessibilityState={{ selected: isSelected }}
                 style={[
                   styles.translationChip,
+                  styles.translationChipQuarter,
                   !isSelected && styles.translationChipOutlined,
                 ]}
                 labelStyle={styles.translationChipLabel}
@@ -931,6 +932,10 @@ const styles = StyleSheet.create({
   translationChip: {
     borderRadius: radius.control,
     minWidth: 70,
+    flexGrow: 1,
+  },
+  translationChipQuarter: {
+    flexBasis: '22%',
   },
   translationChipOutlined: {
     borderColor: colors.borderHairline,
