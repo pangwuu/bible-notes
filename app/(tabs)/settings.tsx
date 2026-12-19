@@ -348,6 +348,15 @@ export default function SettingsScreen() {
             );
           })}
         </View>
+        <Button
+          mode="text"
+          icon="pencil-outline"
+          textColor={colors.accentKeyIdea}
+          style={styles.aboutVersionsButton}
+          onPress={() => router.push('/templates')}
+        >
+          Create or edit your templates
+        </Button>
       </View>
 
       {/* Default note visibility */}

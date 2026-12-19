@@ -7,7 +7,6 @@ import {
   ScrollView,
   Pressable,
 } from 'react-native';
-import { Alert } from '../utils/alert';
 import { Ionicons } from '@expo/vector-icons';
 import { TemplateIcon } from './TemplateIcon';
 import { colors, spacing, radii, typography } from '../constants/theme';
@@ -19,9 +18,8 @@ interface TemplateManagerModalProps {
   selectedTemplateId: string;
   onClose: () => void;
   onSelectTemplate: (template: NoteTemplate) => void;
-  onCreateNew: () => void;
-  onEditTemplate: (template: NoteTemplate) => void;
-  onDeleteTemplate: (templateId: string) => void;
+  /** Opens the template library (create, edit, delete), which lives in its own screens. */
+  onManageTemplates: () => void;
 }
 
 export const TemplateManagerModal: React.FC<TemplateManagerModalProps> = ({
@@ -30,25 +28,8 @@ export const TemplateManagerModal: React.FC<TemplateManagerModalProps> = ({
   selectedTemplateId,
   onClose,
   onSelectTemplate,
-  onCreateNew,
-  onEditTemplate,
-  onDeleteTemplate,
+  onManageTemplates,
 }) => {
-  const handleDelete = (template: NoteTemplate) => {
-    Alert.alert(
-      'Delete Template',
-      `Are you sure you want to delete the "${template.name}" template?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () => onDeleteTemplate(template.id),
-        },
-      ]
-    );
-  };
-
   return (
     <Modal
       visible={visible}
@@ -68,7 +49,7 @@ export const TemplateManagerModal: React.FC<TemplateManagerModalProps> = ({
           <View style={styles.header}>
             <View>
               <Text style={styles.title}>Note Templates</Text>
-              <Text style={styles.subtitle}>Choose or create structured reflection formats</Text>
+              <Text style={styles.subtitle}>Choose how this note is laid out</Text>
             </View>
             <Pressable
               onPress={onClose}
@@ -81,20 +62,6 @@ export const TemplateManagerModal: React.FC<TemplateManagerModalProps> = ({
             </Pressable>
           </View>
 
-          {/* Create New CTA */}
-          <Pressable
-            onPress={() => {
-              onClose();
-              onCreateNew();
-            }}
-            style={styles.createButton}
-            accessibilityRole="button"
-            accessibilityLabel="Create custom template"
-          >
-            <Ionicons name="add-circle-outline" size={18} color={colors.bg.base} />
-            <Text style={styles.createButtonText}>Create Custom Template</Text>
-          </Pressable>
-
           {/* Template Cards List */}
           <ScrollView
             contentContainerStyle={styles.listContainer}
@@ -104,9 +71,22 @@ export const TemplateManagerModal: React.FC<TemplateManagerModalProps> = ({
               const isSelected = template.id === selectedTemplateId;
               const templateColor = template.color || colors.accent.keyIdea;
               return (
-                <View
+                <Pressable
                   key={template.id}
-                  style={[styles.card, isSelected && styles.cardActive]}
+                  onPress={() => {
+                    onSelectTemplate(template);
+                    onClose();
+                  }}
+                  style={({ pressed }) => [
+                    styles.card,
+                    isSelected && styles.cardActive,
+                    pressed && styles.cardPressed,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isSelected }}
+                  accessibilityLabel={
+                    isSelected ? `${template.name}, in use` : `Use ${template.name}`
+                  }
                 >
                   <View style={styles.cardHeader}>
                     <View style={styles.cardTitleRow}>
@@ -125,57 +105,15 @@ export const TemplateManagerModal: React.FC<TemplateManagerModalProps> = ({
                       </View>
                     </View>
 
-                    {/* Action buttons */}
-                    <View style={styles.actionRow}>
-                      {!template.isBuiltIn && (
-                        <>
-                          <Pressable
-                            onPress={() => {
-                              onClose();
-                              onEditTemplate(template);
-                            }}
-                            style={styles.actionIconBtn}
-                            hitSlop={8}
-                            accessibilityRole="button"
-                            accessibilityLabel={`Edit ${template.name} template`}
-                          >
-                            <Ionicons name="pencil-outline" size={16} color={colors.text.secondary} />
-                          </Pressable>
-                          <Pressable
-                            onPress={() => handleDelete(template)}
-                            style={styles.actionIconBtn}
-                            hitSlop={8}
-                            accessibilityRole="button"
-                            accessibilityLabel={`Delete ${template.name} template`}
-                          >
-                            <Ionicons name="trash-outline" size={16} color={colors.accent.danger} />
-                          </Pressable>
-                        </>
-                      )}
-                      <Pressable
-                        onPress={() => {
-                          onSelectTemplate(template);
-                          onClose();
-                        }}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: isSelected }}
-                        accessibilityLabel={
-                          isSelected ? `Active: ${template.name}` : `Use ${template.name}`
-                        }
-                        style={[
-                          styles.selectBtn,
-                          isSelected && styles.selectBtnActive,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.selectBtnText,
-                            isSelected && styles.selectBtnTextActive,
-                          ]}
-                        >
-                          {isSelected ? 'Active' : 'Use'}
-                        </Text>
-                      </Pressable>
+                    <View
+                      style={[styles.selectBadge, isSelected && styles.selectBadgeActive]}
+                    >
+                      {isSelected ? (
+                        <Ionicons name="checkmark" size={14} color={colors.bg.base} />
+                      ) : null}
+                      <Text style={[styles.selectBadgeText, isSelected && styles.selectBadgeTextActive]}>
+                        {isSelected ? 'In use' : 'Use'}
+                      </Text>
                     </View>
                   </View>
 
@@ -199,9 +137,23 @@ export const TemplateManagerModal: React.FC<TemplateManagerModalProps> = ({
                       </View>
                     ))}
                   </View>
-                </View>
+                </Pressable>
               );
             })}
+
+            <Pressable
+              onPress={() => {
+                onClose();
+                onManageTemplates();
+              }}
+              style={({ pressed }) => [styles.manageRow, pressed && styles.cardPressed]}
+              accessibilityRole="button"
+              accessibilityLabel="Create or edit your templates"
+            >
+              <Ionicons name="create-outline" size={18} color={colors.accent.keyIdea} />
+              <Text style={styles.manageText}>Create or edit your templates</Text>
+              <Ionicons name="chevron-forward" size={16} color={colors.text.secondary} />
+            </Pressable>
           </ScrollView>
         </View>
       </View>
@@ -244,24 +196,6 @@ const styles = StyleSheet.create({
   },
   closeBtn: {
     padding: spacing.xs,
-  },
-  createButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.accent.keyIdea,
-    marginHorizontal: spacing.md,
-    marginTop: spacing.md,
-    marginBottom: spacing.xs,
-    paddingVertical: spacing.sm,
-    borderRadius: radii.controls,
-    gap: spacing.xs,
-  },
-  createButtonText: {
-    ...typography.label,
-    fontSize: 16,
-    fontWeight: '600',
-    color: colors.bg.base,
   },
   listContainer: {
     padding: spacing.md,
@@ -312,33 +246,48 @@ const styles = StyleSheet.create({
     ...typography.caption,
     color: colors.text.secondary,
   },
-  actionRow: {
+  cardPressed: {
+    backgroundColor: colors.bg.surfaceRaised,
+  },
+  selectBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
-  },
-  actionIconBtn: {
-    padding: 6,
-  },
-  selectBtn: {
+    gap: 4,
     paddingHorizontal: spacing.sm,
-    paddingVertical: 5,
-    borderRadius: radii.content,
+    minHeight: 32,
+    borderRadius: radii.controls,
     backgroundColor: colors.bg.surface,
     borderWidth: 1,
     borderColor: colors.border.hairline,
   },
-  selectBtnActive: {
+  selectBadgeActive: {
     backgroundColor: colors.accent.keyIdea,
     borderColor: colors.accent.keyIdea,
   },
-  selectBtnText: {
+  selectBadgeText: {
     ...typography.caption,
     fontWeight: '600',
     color: colors.text.primary,
   },
-  selectBtnTextActive: {
+  selectBadgeTextActive: {
     color: colors.bg.base,
+  },
+  manageRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    minHeight: 48,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.controls,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.border.hairline,
+  },
+  manageText: {
+    ...typography.label,
+    flex: 1,
+    color: colors.accent.keyIdea,
+    fontWeight: '600',
   },
   description: {
     ...typography.caption,

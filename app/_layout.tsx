@@ -19,6 +19,7 @@ import { getAuthRedirect } from '../src/utils/authRouting';
 import { applyWebThemeChrome, resolveWebThemeChromeColor } from '../src/utils/webThemeChrome';
 import { useIosPwaHeaderOptions } from '../src/hooks/useIosPwaHeaderOptions';
 import DeletedNoteSnackbar from '../src/components/DeletedNoteSnackbar';
+import DeletedTemplateSnackbar from '../src/components/DeletedTemplateSnackbar';
 import WebAlertDialogHost from '../src/components/WebAlertDialogHost';
 
 // Keep splash screen visible while fonts and initial resources load
@@ -139,6 +140,24 @@ function RootNavigationLayout() {
         />
 
         <Stack.Screen
+          name="templates/index"
+          options={{
+            title: 'My templates',
+            headerShown: true,
+            headerBackTitle: 'Back',
+          }}
+        />
+
+        <Stack.Screen
+          name="templates/[id]"
+          options={{
+            title: 'Template',
+            headerShown: true,
+            headerBackTitle: 'Back',
+          }}
+        />
+
+        <Stack.Screen
           name="bible-versions"
           options={{
             title: 'Bible Versions',
@@ -159,6 +178,7 @@ function RootNavigationLayout() {
         />
       </Stack>
       {user ? <DeletedNoteSnackbar /> : null}
+      {user ? <DeletedTemplateSnackbar /> : null}
     </>
   );
 }
