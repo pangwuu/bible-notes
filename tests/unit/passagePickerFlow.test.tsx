@@ -301,7 +301,7 @@ describe('PassagePicker Component Flow', () => {
       fireEvent.press(getByLabelText('Edit Romans 8:1–11'));
     });
     await act(async () => {
-      fireEvent.press(getByText('Another chapter'));
+      fireEvent.press(getByText('Change chapters'));
     });
     await act(async () => {
       fireEvent.press(getByLabelText('Romans chapter 7'));
@@ -425,7 +425,7 @@ describe('PassagePicker Component Flow', () => {
     });
 
     expect(getByText('Entire chapter')).toBeTruthy();
-    expect(queryByText('Another chapter')).toBeNull();
+    expect(queryByText('Change chapters')).toBeNull();
     expect(getByText('Back')).toBeTruthy();
   });
 

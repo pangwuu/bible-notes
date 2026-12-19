@@ -179,6 +179,10 @@ export default function PassagePicker({
     dispatch({ type: 'SET_RANGE_EDGE', payload: { edge } });
   }, []);
 
+  const handleClearVerses = useCallback(() => {
+    dispatch({ type: 'CLEAR_VERSES' });
+  }, []);
+
   const handleEntireChapter = useCallback(() => {
     dispatch({
       type: 'SELECT_ENTIRE_CHAPTER',
@@ -327,6 +331,11 @@ export default function PassagePicker({
                     onSelectVerse={handleSelectVerse}
                     onSelectEndChapter={handleSelectEndChapter}
                     onSelectEdge={handleSelectEdge}
+                    onClearVerses={
+                      state.step !== 'end_chapter' && state.selectedVerseStart !== null
+                        ? handleClearVerses
+                        : undefined
+                    }
                     onEntireChapter={
                       state.step !== 'end_chapter' && sameChapter ? handleEntireChapter : undefined
                     }

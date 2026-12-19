@@ -623,7 +623,7 @@ describe('PassagePicker Selection Logic & State Machine', () => {
       expect(s2.selectedVerseEnd).toBe(8);
     });
 
-    test('SELECT_RANGE_VERSE two-tap builds a range in either direction, then starts over', () => {
+    test('SELECT_RANGE_VERSE two-tap builds a range in either direction, then extends or restarts', () => {
       const romans = findCanonicalBook('Romans')!;
       let state = passagePickerReducer(initialPickerState, {
         type: 'SELECT_BOOK',
@@ -654,9 +654,49 @@ describe('PassagePicker Selection Logic & State Machine', () => {
         type: 'SELECT_RANGE_VERSE',
         payload: { verse: 28 },
       });
-      expect(state.verseAnchor).toBe(28);
-      expect(state.selectedVerseStart).toBe(28);
+      expect(state.verseAnchor).toBeNull();
+      expect(state.selectedVerseStart).toBe(10);
       expect(state.selectedVerseEnd).toBe(28);
+
+      state = passagePickerReducer(state, {
+        type: 'SELECT_RANGE_VERSE',
+        payload: { verse: 5 },
+      });
+      expect(state.selectedVerseStart).toBe(5);
+      expect(state.selectedVerseEnd).toBe(28);
+
+      state = passagePickerReducer(state, {
+        type: 'SELECT_RANGE_VERSE',
+        payload: { verse: 20 },
+      });
+      expect(state.verseAnchor).toBe(20);
+      expect(state.selectedVerseStart).toBe(20);
+      expect(state.selectedVerseEnd).toBe(20);
+
+      state = passagePickerReducer(state, { type: 'CLEAR_VERSES' });
+      expect(state.selectedVerseStart).toBeNull();
+      expect(state.selectedVerseEnd).toBeNull();
+      state = passagePickerReducer(state, {
+        type: 'SELECT_RANGE_VERSE',
+        payload: { verse: 35 },
+      });
+      expect(state.verseAnchor).toBe(35);
+      expect(state.selectedVerseStart).toBe(35);
+    });
+
+    test('editing a passage extends it with one tap outside the range', () => {
+      let state: typeof initialPickerState = {
+        ...initialPickerState,
+        segments: [
+          { book: 'John', startChapter: 3, startVerse: 16, endChapter: 3, endVerse: 16 },
+        ],
+      };
+      state = passagePickerReducer(state, { type: 'START_EDIT', payload: { index: 0 } });
+      state = passagePickerReducer(state, { type: 'SELECT_RANGE_VERSE', payload: { verse: 18 } });
+      state = passagePickerReducer(state, { type: 'SAVE_EDIT' });
+      expect(state.segments).toEqual([
+        { book: 'John', startChapter: 3, startVerse: 16, endChapter: 3, endVerse: 18 },
+      ]);
     });
 
     test('SELECT_START_CHAPTER keeps a finished range when a different chapter is opened', () => {

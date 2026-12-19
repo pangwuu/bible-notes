@@ -216,6 +216,22 @@ export function passagePickerReducer(
       const verse = action.payload.verse;
       if (state.selectedChapter === null) return state;
 
+      if (
+        state.verseAnchor === null &&
+        state.selectedVerseStart !== null &&
+        state.selectedVerseEnd !== null &&
+        (verse < state.selectedVerseStart || verse > state.selectedVerseEnd)
+      ) {
+        // A tap outside a finished range stretches the nearest end to reach it.
+        return {
+          ...state,
+          selectedChapterEnd: state.selectedChapter,
+          selectedVerseStart: Math.min(state.selectedVerseStart, verse),
+          selectedVerseEnd: Math.max(state.selectedVerseEnd, verse),
+          step: 'end_verse',
+        };
+      }
+
       if (state.verseAnchor === null) {
         return {
           ...state,
@@ -302,6 +318,19 @@ export function passagePickerReducer(
 
     case 'SET_RANGE_EDGE': {
       return { ...state, rangeEdge: action.payload.edge };
+    }
+
+    case 'CLEAR_VERSES': {
+      if (state.selectedChapter === null) return state;
+      return {
+        ...state,
+        selectedChapterEnd: state.selectedChapter,
+        selectedVerseStart: null,
+        selectedVerseEnd: null,
+        rangeEdge: 'end',
+        verseAnchor: null,
+        step: 'end_verse',
+      };
     }
 
     case 'SELECT_END_VERSE': {

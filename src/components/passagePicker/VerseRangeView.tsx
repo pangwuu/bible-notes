@@ -18,6 +18,7 @@ interface VerseRangeViewProps {
   onSelectEndChapter: (chapter: number) => void;
   onSelectEdge: (edge: 'start' | 'end') => void;
   onEntireChapter?: () => void;
+  onClearVerses?: () => void;
   onAnotherChapter?: () => void;
   onStayInChapter?: () => void;
 }
@@ -38,6 +39,7 @@ export const VerseRangeView: React.FC<VerseRangeViewProps> = ({
   onSelectEndChapter,
   onSelectEdge,
   onEntireChapter,
+  onClearVerses,
   onAnotherChapter,
   onStayInChapter,
 }) => {
@@ -60,7 +62,7 @@ export const VerseRangeView: React.FC<VerseRangeViewProps> = ({
       return 'Tap the last verse. Tap the same verse again for just that one.';
     }
     if (startVerse !== null && endVerse !== null && startVerse !== endVerse) {
-      return 'Range selected. Tap a verse to start a different range.';
+      return 'Tap outside the range to extend it, or inside to start a new one from there.';
     }
     if (startVerse !== null) {
       return 'One verse selected. Tap another verse to extend the range.';
@@ -111,9 +113,19 @@ export const VerseRangeView: React.FC<VerseRangeViewProps> = ({
             style={styles.wholeChapterChip}
             onPress={onAnotherChapter}
             accessibilityRole="button"
-            accessibilityLabel="Another chapter"
+            accessibilityLabel="Change chapters"
           >
-            <Text style={styles.wholeChapterChipText}>Another chapter</Text>
+            <Text style={styles.wholeChapterChipText}>Change chapters</Text>
+          </Pressable>
+        )}
+        {mode === 'verses' && onClearVerses && (
+          <Pressable
+            style={styles.wholeChapterChip}
+            onPress={onClearVerses}
+            accessibilityRole="button"
+            accessibilityLabel="Clear verses"
+          >
+            <Text style={styles.wholeChapterChipText}>Clear</Text>
           </Pressable>
         )}
         {mode === 'end-chapter' && onStayInChapter && (

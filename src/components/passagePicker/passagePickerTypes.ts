@@ -75,6 +75,7 @@ export type PassagePickerAction =
   | { type: 'SELECT_END_CHAPTER'; payload: { chapter: number } }
   | { type: 'SELECT_END_VERSE'; payload: { verse: number } }
   | { type: 'SELECT_EDGE_VERSE'; payload: { verse: number } }
+  | { type: 'CLEAR_VERSES' }
   | { type: 'SET_RANGE_EDGE'; payload: { edge: RangeEdge } }
   | { type: 'SELECT_ENTIRE_CHAPTER'; payload: { totalVerses: number } }
   | { type: 'SELECT_RANGE_VERSE'; payload: { verse: number } }
