@@ -33,7 +33,8 @@ interface RawCompositionEntry {
 
 /**
  * Cleans markdown headers, Swedish emojis, and verse reference tags from raw reflection text
- * so only the user's written reflection remains.
+ * so only the user's written reflection remains. Inline formatting (bold, italic, list and
+ * quote markers, backslash escapes) is reduced to its plain text for card previews.
  */
 export function cleanNoteSnippet(raw: string): string {
   if (!raw) return '';
@@ -44,6 +45,11 @@ export function cleanNoteSnippet(raw: string): string {
     )
     .replace(/^#{1,6}\s+.*$/gm, '')
     .replace(/[💡❓🏹]/gu, '')
+    .replace(/^\s*(?:>\s?)+/gm, '')
+    .replace(/^\s*(?:[-*+]|\d+[.)])\s+/gm, '')
+    .replace(/(\*\*|__)(?=\S)([\s\S]*?\S)\1/g, '$2')
+    .replace(/(^|[^\\*\w])([*_])(?=\S)([^*_\n]*?\S)\2(?![\w*])/g, '$1$3')
+    .replace(/\\([\\`*_[\]{}()#+\-.!>~|])/g, '$1')
     .replace(/\s+/g, ' ')
     .trim();
 }

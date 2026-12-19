@@ -287,6 +287,16 @@ export const markdownStyles = {
     marginTop: spacing.xs,
     marginBottom: spacing.xs,
   },
+  // The serif weights are registered as separate font families, so bold/italic must
+  // switch family; a fontWeight on the regular family can't select another file.
+  strong: {
+    fontFamily: 'SourceSerifPro-Bold',
+    fontWeight: 'normal' as const,
+  },
+  em: {
+    fontFamily: 'SourceSerifPro-Italic',
+    fontStyle: 'normal' as const,
+  },
   hr: {
     backgroundColor: colors.border.hairline,
     height: 1,

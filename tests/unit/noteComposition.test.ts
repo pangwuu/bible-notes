@@ -271,3 +271,14 @@ describe('noteComposition', () => {
     });
   });
 });
+
+describe('cleanNoteSnippet formatting', () => {
+  it('reduces bold, italic, lists, quotes and escapes to plain text', () => {
+    const { cleanNoteSnippet } = require('../../src/utils/noteComposition');
+    expect(cleanNoteSnippet('God is **faithful** and *kind*')).toBe('God is faithful and kind');
+    expect(cleanNoteSnippet('- one\n- two\n1. three')).toBe('one two three');
+    expect(cleanNoteSnippet('> a quote')).toBe('a quote');
+    expect(cleanNoteSnippet('2 \\* 3 and \\[hello\\]')).toBe('2 * 3 and [hello]');
+    expect(cleanNoteSnippet('snake_case_word stays')).toBe('snake_case_word stays');
+  });
+});

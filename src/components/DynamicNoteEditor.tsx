@@ -4,11 +4,10 @@
  * Governed strictly by DESIGN.md.
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import {
   View,
   Text,
-  TextInput,
   StyleSheet,
   Pressable,
 } from 'react-native';
@@ -20,6 +19,8 @@ import { NoteVisibility, NoteSectionValue } from '../types/note';
 import { NoteTemplate } from '../types/template';
 import TagInput from './TagInput';
 import VersePill from './VersePill';
+import { FormattingToolbar, RichSectionInput } from './richEditor/RichSectionInput';
+import { extractVerseReferences } from '../utils/verseLinkUtils';
 
 export interface DynamicNoteEditorProps {
   template: NoteTemplate;
@@ -83,7 +84,6 @@ export const DynamicNoteEditor: React.FC<DynamicNoteEditorProps> = ({
   onSelectionChangeSection,
   hideVisibility = false,
 }) => {
-  const [inputHeights, setInputHeights] = useState<Record<string, number>>({});
   const combinedSuggestions = useMemo(() => {
     return Array.from(new Set([...(suggestionTags || []), ...COMMON_TAG_SUGGESTIONS]));
   }, [suggestionTags]);
@@ -181,7 +181,6 @@ export const DynamicNoteEditor: React.FC<DynamicNoteEditorProps> = ({
         const placeholder =
           templateSec?.placeholder || `Write your reflection for ${section.title}...`;
         const sectionId = section.id;
-        const measuredHeight = sectionId ? inputHeights[sectionId] : undefined;
 
         return (
           <React.Fragment key={section.id || idx}>
@@ -223,51 +222,36 @@ export const DynamicNoteEditor: React.FC<DynamicNoteEditorProps> = ({
                 </View>
               )}
 
-              <TextInput
+              <RichSectionInput
                 value={section.content}
                 accessibilityLabel={section.title}
+                accentColor={color}
+                placeholder={placeholder}
+                editable={editable}
+                minHeight={MIN_SECTION_INPUT_HEIGHT}
                 onChangeText={(val) => onChangeSection(idx, val)}
-                onContentSizeChange={(e) => {
-                  const nextHeight = Math.max(
-                    MIN_SECTION_INPUT_HEIGHT,
-                    Math.ceil(e.nativeEvent.contentSize.height)
-                  );
-                  if (sectionId) {
-                    setInputHeights((prev) => {
-                      if (prev[sectionId] === nextHeight) return prev;
-                      return { ...prev, [sectionId]: nextHeight };
-                    });
-                    onSectionContentSizeChange?.(
-                      sectionId,
-                      e.nativeEvent.contentSize.width,
-                      e.nativeEvent.contentSize.height
-                    );
-                  }
+                onContentSizeChange={(width, height) => {
+                  if (sectionId) onSectionContentSizeChange?.(sectionId, width, height);
                 }}
                 onFocus={() => {
                   if (sectionId) onFocusSection?.(sectionId);
                 }}
-                onSelectionChange={(e) => {
-                  if (!sectionId) return;
-                  const { start, end } = e.nativeEvent.selection;
-                  onSelectionChangeSection?.(sectionId, start, end);
+                onSelectionChange={(start, end) => {
+                  if (sectionId) onSelectionChangeSection?.(sectionId, start, end);
                 }}
                 onBlur={() => {
                   if (sectionId) onBlurSection?.(sectionId);
                   onBlur?.();
                 }}
-                placeholder={placeholder}
-                placeholderTextColor={colors.text.secondary}
-                multiline
-                scrollEnabled={false}
-                textAlignVertical="top"
-                autoCapitalize="sentences"
-                autoCorrect={true}
-                editable={editable}
-                style={[
-                  styles.unborderedInput,
-                  measuredHeight ? { height: measuredHeight } : null,
-                ]}
+                onPressVerseTag={(tag) => {
+                  const ref = extractVerseReferences(tag)[0];
+                  if (!ref) return;
+                  onPreviewVerse?.(ref.startVerse, ref.endVerse, {
+                    book: ref.book,
+                    chapter: ref.chapter,
+                    verses: ref.verses,
+                  });
+                }}
               />
             </View>
             <View style={styles.divider} accessibilityRole="none" importantForAccessibility="no" />
@@ -285,6 +269,7 @@ export const DynamicNoteEditor: React.FC<DynamicNoteEditorProps> = ({
         editable={editable}
         onFocus={onFocusTagInput}
       />
+      <FormattingToolbar />
     </View>
   );
 };
@@ -362,15 +347,6 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     marginTop: 2,
     marginBottom: spacing.xs,
-  },
-  unborderedInput: {
-    ...typography.body,
-    color: colors.text.primary,
-    minHeight: MIN_SECTION_INPUT_HEIGHT,
-    paddingTop: 4,
-    paddingBottom: 28,
-    paddingHorizontal: 0,
-    backgroundColor: 'transparent',
   },
 });
 
