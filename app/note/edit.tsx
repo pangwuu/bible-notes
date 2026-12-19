@@ -61,6 +61,7 @@ import { createPassageReference, formatSegmentDisplay } from '../../src/utils/pa
 import { useReaderFontSize } from '../../src/hooks/useReaderFontSize';
 import HeaderOverflowMenu from '../../src/components/HeaderOverflowMenu';
 import { useVersePreview } from '../../src/hooks/useVersePreview';
+import { useKeyboardDismissOnDrag } from '../../src/hooks/useKeyboardDismissOnDrag';
 import TOCSegmentBar from '../../src/components/note/TOCSegmentBar';
 import { safeStorage } from '../../src/utils/safeStorage';
 import {
@@ -268,6 +269,7 @@ export default function NoteEditScreen() {
   const verseLayoutMap = useRef<Record<string, number>>({});
   const isSavingRef = useRef(false);
   const scrollViewRef = useRef<ScrollView>(null);
+  const keyboardDismissOnDrag = useKeyboardDismissOnDrag();
   const bibleReaderTop = useRef<number>(0);
   const bibleReaderBottom = useRef<number>(0);
   const tocTop = useRef<number>(0);
@@ -297,6 +299,9 @@ export default function NoteEditScreen() {
   }, []);
 
   const revealSectionTail = useCallback((sectionId: string) => {
+    // Browsers already keep the caret in view, and web has no keyboard height to work from;
+    // a second, animated scroll on top of the browser's own fights it and makes typing jumpy.
+    if (Platform.OS === 'web') return;
     const sectionY = sectionLayoutMap.current[sectionId];
     const sectionHeight = sectionHeightMap.current[sectionId];
     if (typeof sectionY !== 'number' || typeof sectionHeight !== 'number') return;
@@ -1401,12 +1406,11 @@ export default function NoteEditScreen() {
           ref={scrollViewRef}
           contentContainerStyle={styles.container}
           keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
+          {...keyboardDismissOnDrag}
           automaticallyAdjustKeyboardInsets
           onLayout={(e) => {
             scrollViewportHeight.current = e.nativeEvent.layout.height;
           }}
-          onScrollBeginDrag={Keyboard.dismiss}
           onScroll={(e) => {
             const offsetY = e.nativeEvent.contentOffset.y;
             scrollOffsetY.current = offsetY;

@@ -19,10 +19,12 @@ import { useRouter } from 'expo-router';
 import { colors, spacing, radius } from '../../src/constants/theme';
 import { loginUser, sendPasswordReset } from '../../src/services/authService';
 import { validateEmail } from '../../src/utils/validation';
+import { useKeyboardDismissOnDrag } from '../../src/hooks/useKeyboardDismissOnDrag';
 
 export default function LoginScreen() {
   const router = useRouter();
   const passwordInputRef = useRef<RNTextInput>(null);
+  const keyboardDismissOnDrag = useKeyboardDismissOnDrag();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [secureText, setSecureText] = useState(true);
@@ -109,7 +111,7 @@ export default function LoginScreen() {
       <ScrollView
         contentContainerStyle={styles.container}
         keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
+        {...keyboardDismissOnDrag}
         automaticallyAdjustKeyboardInsets={true}
         showsVerticalScrollIndicator={false}
       >
