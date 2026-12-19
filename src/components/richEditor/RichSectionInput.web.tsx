@@ -257,32 +257,22 @@ function useSectionEditor(key: string): Editor | null {
 }
 
 /**
- * Formatting buttons for one section, shown in that section's label row at all times
- * so they're found without hunting. Tapping one in a section that isn't being edited
- * moves the cursor into it and applies the format there.
+ * Formatting buttons for the section being written in, right-aligned in its label row.
+ * The negative vertical margin keeps the row the same height with or without the bar,
+ * so the text below doesn't move when it appears.
  */
-export function SectionFormatBar({
-  formatKey,
-  accentColor,
-  focused,
-  dimmed,
-}: {
-  formatKey: string;
-  accentColor: string;
-  focused: boolean;
-  dimmed: boolean;
-}) {
+export function SectionFormatBar({ formatKey, accentColor }: { formatKey: string; accentColor: string }) {
   const editor = useSectionEditor(formatKey);
   const [, forceRender] = useState(0);
 
   useEffect(() => {
-    if (!editor || !focused) return;
+    if (!editor) return;
     const update = () => forceRender((n) => n + 1);
     editor.on('transaction', update);
     return () => {
       editor.off('transaction', update);
     };
-  }, [editor, focused]);
+  }, [editor]);
 
   useEffect(() => {
     ensureGlobalStyles();
@@ -292,7 +282,7 @@ export function SectionFormatBar({
 
   return (
     <div
-      className={dimmed ? 'bn-format-controls bn-format-bar is-dimmed' : 'bn-format-controls bn-format-bar'}
+      className="bn-format-controls bn-format-bar"
       role="toolbar"
       aria-label="Text formatting"
       style={{ ['--bn-accent' as any]: accentColor }}
@@ -300,7 +290,7 @@ export function SectionFormatBar({
       {FORMAT_GROUPS.map((group, gi) => (
         <div key={gi} className="bn-format-group">
           {group.map((action) => {
-            const active = focused && action.isActive(editor);
+            const active = action.isActive(editor);
             return (
               <button
                 key={action.key}
@@ -476,8 +466,7 @@ function ensureGlobalStyles() {
   gap: 2px;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
-.bn-format-bar { margin: -7px -4px -7px auto; transition: opacity 150ms ease; }
-.bn-format-bar.is-dimmed { opacity: 0.55; }
+.bn-format-bar { margin: -7px -4px -7px auto; }
 .bn-format-group { display: flex; gap: 2px; }
 .bn-format-group + .bn-format-group { margin-left: 3px; padding-left: 3px; border-left: 1px solid ${colors.border.hairline}; }
 .bn-format-heading-icon { font-weight: 700; font-size: 15px; letter-spacing: -0.2px; }

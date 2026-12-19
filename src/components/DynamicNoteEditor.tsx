@@ -93,10 +93,9 @@ export const DynamicNoteEditor: React.FC<DynamicNoteEditorProps> = ({
   onSelectionChangeSection,
   hideVisibility = false,
 }) => {
-  // The section being written in keeps full strength; the other labels and formatting bars dim.
+  // The section being written in shows its formatting bar.
   const [writingSectionId, setWritingSectionId] = useState<string | null>(null);
   const writingExitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const isWriting = writingSectionId !== null;
   const startWriting = (sectionId: string) => {
     if (writingExitTimer.current) clearTimeout(writingExitTimer.current);
     writingExitTimer.current = null;
@@ -228,24 +227,14 @@ export const DynamicNoteEditor: React.FC<DynamicNoteEditorProps> = ({
               }}
             >
               <View style={styles.sectionHeaderRow}>
-                <View
-                  style={[
-                    styles.sectionLabel,
-                    isWriting && writingSectionId !== sectionId ? styles.sectionLabelResting : null,
-                  ]}
-                >
+                <View style={styles.sectionLabel}>
                   <TemplateIcon name={iconName} size={17} color={color} />
                   <Text style={[styles.sectionCaption, { color }]}>
                     {section.title}
                   </Text>
                 </View>
-                {editable && sectionId ? (
-                  <SectionFormatBar
-                    formatKey={sectionId}
-                    accentColor={color}
-                    focused={isFocusedSection}
-                    dimmed={isWriting && !isFocusedSection}
-                  />
+                {editable && isFocusedSection ? (
+                  <SectionFormatBar formatKey={sectionId} accentColor={color} />
                 ) : null}
               </View>
 
@@ -390,9 +379,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 7,
     flexShrink: 1,
-  },
-  sectionLabelResting: {
-    opacity: 0.55,
   },
   sectionCaption: {
     ...typography.caption,

@@ -50,12 +50,7 @@ export function RichSectionInput({
 }
 
 /** The native editor is a plain text box, so there is nothing to format. */
-export function SectionFormatBar(_props: {
-  formatKey: string;
-  accentColor: string;
-  focused: boolean;
-  dimmed: boolean;
-}) {
+export function SectionFormatBar(_props: { formatKey: string; accentColor: string }) {
   return null;
 }
 
