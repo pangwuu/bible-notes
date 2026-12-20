@@ -102,7 +102,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 function describeDraft(draft: NoteDraft): string {
   return draft.payload.passage ? formatPassageDisplay(draft.payload.passage) : 'no passage yet';
 }
-import { tailScrollOffset } from '../../src/utils/noteScroll';
+import { sectionTopScrollOffset, tailScrollOffset } from '../../src/utils/noteScroll';
 
 export default function NoteEditScreen() {
   const insets = useSafeAreaInsets();
@@ -313,16 +313,28 @@ export default function NoteEditScreen() {
     scrollViewRef.current?.scrollTo({ y: nextOffset, animated: true });
   }, []);
 
+  const scrollToSection = useCallback((sectionId: string) => {
+    const sectionY = sectionLayoutMap.current[sectionId];
+    if (typeof sectionY !== 'number') {
+      scrollViewRef.current?.scrollToEnd({ animated: true });
+      return;
+    }
+    scrollViewRef.current?.scrollTo({
+      y: sectionTopScrollOffset({ editorY: editorLayoutY.current, sectionY }),
+      animated: true,
+    });
+  }, []);
+
   const scheduleRevealSection = useCallback(
     (sectionId: string) => {
       pendingRevealSectionId.current = sectionId;
       setTimeout(() => {
         if (pendingRevealSectionId.current !== sectionId) return;
-        revealSectionTail(sectionId);
+        scrollToSection(sectionId);
         pendingRevealSectionId.current = null;
       }, 50);
     },
-    [revealSectionTail]
+    [scrollToSection]
   );
 
   // Apply default template preference for new notes
@@ -1464,15 +1476,7 @@ export default function NoteEditScreen() {
               onVerseLayout={(key, y) => {
                 verseLayoutMap.current[key] = y;
               }}
-              onJumpToSection={(sectionId) => {
-                const secY = sectionLayoutMap.current[sectionId];
-                if (typeof secY === 'number') {
-                  const targetY = editorLayoutY.current + secY;
-                  scrollViewRef.current?.scrollTo({ y: Math.max(0, targetY - 16), animated: true });
-                } else {
-                  scrollViewRef.current?.scrollToEnd({ animated: true });
-                }
-              }}
+              onJumpToSection={scrollToSection}
               targetHighlightedVerse={targetHighlightedVerse}
               actionBarPlacement="docked"
             />
@@ -1518,10 +1522,8 @@ export default function NoteEditScreen() {
               const previousHeight = sectionHeightMap.current[sectionId];
               sectionHeightMap.current[sectionId] = height;
               const grew = previousHeight !== undefined && height > previousHeight + 0.5;
-              const pendingReveal = pendingRevealSectionId.current === sectionId;
-              if (!pendingReveal && !(focusedSectionIdRef.current === sectionId && grew)) {
-                return;
-              }
+              if (pendingRevealSectionId.current === sectionId) return;
+              if (!(focusedSectionIdRef.current === sectionId && grew)) return;
               revealSectionTail(sectionId);
             }}
             onChangeSection={(index, val) => {
