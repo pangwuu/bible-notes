@@ -139,7 +139,7 @@ export default function NoteEditScreen() {
     labelMovedSections,
   } = useEditorPreferences();
   const [linkFeedback, setLinkFeedback] = useState<
-    { sectionId: string; sectionTitle: string; kind: 'prompt' | 'linked' } | null
+    { sectionId: string; sectionTitle: string; kind: 'prompt' | 'linked'; returnY?: number } | null
   >(null);
   const sectionCursorRef = useRef<Record<string, number>>({});
   const [templateNotice, setTemplateNotice] = useState<{
@@ -510,7 +510,7 @@ export default function NoteEditScreen() {
     if (autoScrollOnLink) {
       scheduleRevealSection(sectionId);
       if (!autoScrollPromptSeen) {
-        setLinkFeedback({ sectionId, sectionTitle, kind: 'prompt' });
+        setLinkFeedback({ sectionId, sectionTitle, kind: 'prompt', returnY: scrollOffsetY.current });
       }
     } else {
       setLinkFeedback({ sectionId, sectionTitle, kind: 'linked' });
@@ -1583,6 +1583,10 @@ export default function NoteEditScreen() {
           <View style={styles.linkPromptActions}>
             <Pressable
               onPress={() => {
+                const returnY = linkFeedback?.returnY;
+                if (typeof returnY === 'number') {
+                  scrollViewRef.current?.scrollTo({ y: returnY, animated: true });
+                }
                 setAutoScrollOnLink(false);
                 markAutoScrollPromptSeen();
                 setLinkFeedback(null);
