@@ -10,6 +10,7 @@ interface VerseRangeViewProps {
   startVerse: number | null;
   endVerse: number | null;
   verseAnchor: number | null;
+  chapterAnchor: number | null;
   totalVerses: number;
   totalChapters: number;
   tileSize: number;
@@ -17,7 +18,6 @@ interface VerseRangeViewProps {
   onSelectEndChapter: (chapter: number) => void;
   onEntireChapter?: () => void;
   onAnotherChapter?: () => void;
-  onStayInChapter?: () => void;
 }
 
 export const VerseRangeView: React.FC<VerseRangeViewProps> = ({
@@ -28,6 +28,7 @@ export const VerseRangeView: React.FC<VerseRangeViewProps> = ({
   startVerse,
   endVerse,
   verseAnchor,
+  chapterAnchor,
   totalVerses,
   totalChapters,
   tileSize,
@@ -35,7 +36,6 @@ export const VerseRangeView: React.FC<VerseRangeViewProps> = ({
   onSelectEndChapter,
   onEntireChapter,
   onAnotherChapter,
-  onStayInChapter,
 }) => {
   const sameChapter = startChapter === endChapter;
   const verses = Array.from({ length: totalVerses }, (_, i) => i + 1);
@@ -43,10 +43,14 @@ export const VerseRangeView: React.FC<VerseRangeViewProps> = ({
 
   const instruction = (() => {
     if (mode === 'end-chapter') {
-      return `Choose the last chapter. The passage starts in chapter ${startChapter}.`;
+      return chapterAnchor === null
+        ? 'Tap the first chapter.'
+        : `Tap the last chapter. Tap ${chapterAnchor} again for just that chapter.`;
     }
     if (!sameChapter) {
-      return `Tap the last verse in chapter ${endChapter}.`;
+      if (startVerse === null) return `Tap the first verse in chapter ${startChapter}.`;
+      if (endVerse === null) return `Tap the last verse in chapter ${endChapter}.`;
+      return `Tap a different last verse, or Change chapters to start again.`;
     }
     if (verseAnchor !== null) {
       return 'Tap the last verse. Tap the same verse again for just that one.';
@@ -78,19 +82,9 @@ export const VerseRangeView: React.FC<VerseRangeViewProps> = ({
             style={styles.wholeChapterChip}
             onPress={onAnotherChapter}
             accessibilityRole="button"
-            accessibilityLabel="Another chapter"
+            accessibilityLabel="Change chapters"
           >
-            <Text style={styles.wholeChapterChipText}>Another chapter</Text>
-          </Pressable>
-        )}
-        {mode === 'end-chapter' && onStayInChapter && (
-          <Pressable
-            style={styles.wholeChapterChip}
-            onPress={onStayInChapter}
-            accessibilityRole="button"
-            accessibilityLabel="This chapter"
-          >
-            <Text style={styles.wholeChapterChipText}>This chapter</Text>
+            <Text style={styles.wholeChapterChipText}>Change chapters</Text>
           </Pressable>
         )}
       </View>
@@ -105,19 +99,19 @@ export const VerseRangeView: React.FC<VerseRangeViewProps> = ({
         {mode === 'end-chapter' ? (
           <View style={styles.chapterGrid}>
             {chapters.map((chapter) => {
-              const isDisabled = chapter < startChapter;
-              const isSelected = chapter === endChapter;
+              const isSelected =
+                chapterAnchor !== null
+                  ? chapter === chapterAnchor
+                  : chapter === startChapter || chapter === endChapter;
               return (
                 <Pressable
                   key={chapter}
-                  disabled={isDisabled}
                   accessibilityRole="button"
-                  accessibilityState={{ disabled: isDisabled, selected: isSelected }}
+                  accessibilityState={{ selected: isSelected }}
                   accessibilityLabel={`${bookName} chapter ${chapter}`}
                   style={[
                     styles.chapterTile,
                     { width: tileSize, height: tileSize },
-                    isDisabled && { opacity: 0.35 },
                     isSelected && styles.chapterTileSelected,
                   ]}
                   onPress={() => onSelectEndChapter(chapter)}
@@ -138,12 +132,13 @@ export const VerseRangeView: React.FC<VerseRangeViewProps> = ({
           <View style={styles.verseGrid}>
             {verses.map((verse) => {
               const isCross = !sameChapter;
+              const showingFirstChapter = isCross && startVerse === null;
               const isEndpoint = isCross
-                ? endVerse !== null && verse === endVerse
+                ? !showingFirstChapter && endVerse !== null && verse === endVerse
                 : (startVerse !== null && verse === startVerse) ||
                   (endVerse !== null && verse === endVerse);
               const inRange = isCross
-                ? endVerse !== null && verse < endVerse
+                ? !showingFirstChapter && endVerse !== null && verse < endVerse
                 : startVerse !== null &&
                   endVerse !== null &&
                   verse > startVerse &&
