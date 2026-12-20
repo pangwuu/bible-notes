@@ -19,3 +19,15 @@ export function tailScrollOffset({
   if (tailY <= visibleBottom) return null;
   return Math.max(0, tailY - (viewportHeight - keyboardHeight - gap));
 }
+
+export function sectionTopScrollOffset({
+  editorY,
+  sectionY,
+  gap = 16,
+}: {
+  editorY: number;
+  sectionY: number;
+  gap?: number;
+}): number {
+  return Math.max(0, editorY + sectionY - gap);
+}
