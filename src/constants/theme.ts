@@ -10,7 +10,7 @@
  * - NO monospace fonts for UI
  */
 
-import { Platform } from 'react-native';
+import { Platform, type TextStyle } from 'react-native';
 import { MD3DarkTheme, type MD3Theme } from 'react-native-paper';
 import { DarkTheme as NavigationDarkTheme, type Theme as NavigationTheme } from '@react-navigation/native';
 import { useTheme } from 'react-native-paper';
@@ -248,55 +248,72 @@ export const componentStyles = {
 } as const;
 
 // ---------------------------------------------------------------------------
-// 8. Markdown Display Stylesheet (react-native-markdown-display)
+// 8. Note Prose (shared by the note editor and the note view)
 // ---------------------------------------------------------------------------
+
+/**
+ * One set of measurements for formatted note text. The web editor turns these into
+ * CSS and the note view into react-native-markdown-display styles, so a note looks
+ * the same whether it is being written or read.
+ */
+export const noteProse = {
+  fonts: {
+    regular: 'SourceSerifPro',
+    semiBold: 'SourceSerifPro-SemiBold',
+    bold: 'SourceSerifPro-Bold',
+    italic: 'SourceSerifPro-Italic',
+  },
+  body: { fontSize: 16, lineHeight: 24 },
+  heading1: { fontSize: 24, lineHeight: 30 },
+  heading2: { fontSize: 20, lineHeight: 26 },
+  heading3: { fontSize: 17, lineHeight: 24 },
+  headingMargin: { top: 8, bottom: 4 },
+  paragraphGap: 8,
+  listIndent: 22,
+  listItemGap: 2,
+  blockquote: { borderWidth: 3, paddingLeft: 12, paddingVertical: 2, marginVertical: 6 },
+} as const;
+
+// ---------------------------------------------------------------------------
+// 9. Markdown Display Stylesheet (react-native-markdown-display)
+// ---------------------------------------------------------------------------
+
+// react-native-markdown-display passes text properties down from each node to its
+// children, deepest node winning. Colour is set once on `body` (and on blockquote),
+// not on paragraphs or list items, so a quote's muted colour reaches its text.
+const headingStyle = (metrics: { fontSize: number; lineHeight: number }) => ({
+  ...metrics,
+  fontFamily: noteProse.fonts.semiBold,
+  fontWeight: 'normal' as const,
+  // Paragraphs carry half the paragraph gap above and below; these margins add up to
+  // the editor's spacing around a heading.
+  marginTop: noteProse.headingMargin.top - noteProse.paragraphGap / 2,
+  marginBottom: Math.max(0, noteProse.headingMargin.bottom - noteProse.paragraphGap / 2),
+});
 
 export const markdownStyles = {
   body: {
     color: colors.text.primary,
-    fontSize: 16,
-    fontFamily: 'SourceSerifPro',
-    lineHeight: 24,
+    fontFamily: noteProse.fonts.regular,
+    ...noteProse.body,
   },
-  heading1: {
-    color: colors.text.primary,
-    fontSize: 24,
-    fontFamily: 'SourceSerifPro-SemiBold',
-    fontWeight: 'normal' as const,
-    marginTop: spacing.md,
-    marginBottom: spacing.xs,
-  },
-  heading2: {
-    color: colors.text.primary,
-    fontSize: 20,
-    fontFamily: 'SourceSerifPro-SemiBold',
-    fontWeight: 'normal' as const,
-    marginTop: spacing.md,
-    marginBottom: spacing.xs,
-  },
-  heading3: {
-    color: colors.text.primary,
-    fontSize: 16,
-    fontWeight: '600' as const,
-    marginTop: spacing.sm,
-    marginBottom: spacing.xs,
-  },
+  heading1: headingStyle(noteProse.heading1),
+  heading2: headingStyle(noteProse.heading2),
+  heading3: headingStyle(noteProse.heading3),
   paragraph: {
-    color: colors.text.primary,
-    fontSize: 16,
-    fontFamily: 'SourceSerifPro',
-    lineHeight: 24,
-    marginTop: spacing.xs,
-    marginBottom: spacing.xs,
+    fontFamily: noteProse.fonts.regular,
+    ...noteProse.body,
+    marginTop: noteProse.paragraphGap / 2,
+    marginBottom: noteProse.paragraphGap / 2,
   },
   // The serif weights are registered as separate font families, so bold/italic must
   // switch family; a fontWeight on the regular family can't select another file.
   strong: {
-    fontFamily: 'SourceSerifPro-Bold',
+    fontFamily: noteProse.fonts.bold,
     fontWeight: 'normal' as const,
   },
   em: {
-    fontFamily: 'SourceSerifPro-Italic',
+    fontFamily: noteProse.fonts.italic,
     fontStyle: 'normal' as const,
   },
   hr: {
@@ -305,12 +322,16 @@ export const markdownStyles = {
     marginVertical: spacing.md,
   },
   blockquote: {
-    backgroundColor: colors.bg.surfaceRaised,
+    color: colors.text.secondary,
+    backgroundColor: 'transparent',
     borderColor: colors.border.hairline,
-    borderLeftWidth: 3,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    marginVertical: spacing.xs,
+    borderLeftWidth: noteProse.blockquote.borderWidth,
+    marginLeft: 0,
+    paddingHorizontal: 0,
+    paddingLeft: noteProse.blockquote.paddingLeft,
+    // The quoted paragraph brings its own margins inside the bar; take them back out.
+    paddingVertical: Math.max(0, noteProse.blockquote.paddingVertical - noteProse.paragraphGap / 2),
+    marginVertical: noteProse.blockquote.marginVertical - noteProse.paragraphGap / 2,
   },
   bullet_list: {
     marginVertical: spacing.xs,
@@ -319,16 +340,47 @@ export const markdownStyles = {
     marginVertical: spacing.xs,
   },
   list_item: {
-    color: colors.text.primary,
-    fontSize: 16,
-    fontFamily: 'SourceSerifPro',
-    lineHeight: 24,
-    marginVertical: 2,
+    fontFamily: noteProse.fonts.regular,
+    ...noteProse.body,
+    // CSS collapses neighbouring margins and React Native adds them, so halve the gap.
+    marginVertical: noteProse.listItemGap / 2,
   },
-} as const;
+  // The marker sits in the indent, like the editor's ::marker.
+  bullet_list_icon: {
+    width: noteProse.listIndent,
+    marginLeft: 0,
+    marginRight: 0,
+    paddingLeft: 4,
+  },
+  ordered_list_icon: {
+    width: noteProse.listIndent,
+    marginLeft: 0,
+    marginRight: 0,
+  },
+};
+
+type NoteMarkdownStyles = Record<keyof typeof markdownStyles, TextStyle>;
+
+const noteMarkdownStylesCache: Record<string, NoteMarkdownStyles> = {};
+
+/**
+ * Markdown styles for one note section: quote bars and list markers take the
+ * section's colour, matching how the editor tints them.
+ */
+export function getNoteMarkdownStyles(accentColor: string): NoteMarkdownStyles {
+  if (!noteMarkdownStylesCache[accentColor]) {
+    noteMarkdownStylesCache[accentColor] = {
+      ...markdownStyles,
+      blockquote: { ...markdownStyles.blockquote, borderColor: accentColor },
+      bullet_list_icon: { ...markdownStyles.bullet_list_icon, color: accentColor },
+      ordered_list_icon: { ...markdownStyles.ordered_list_icon, color: accentColor },
+    };
+  }
+  return noteMarkdownStylesCache[accentColor];
+}
 
 // ---------------------------------------------------------------------------
-// 9. Type Declarations & Custom Hook
+// 10. Type Declarations & Custom Hook
 // ---------------------------------------------------------------------------
 
 export interface AppTheme extends MD3Theme {
