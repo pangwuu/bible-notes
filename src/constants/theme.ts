@@ -270,6 +270,10 @@ export const noteProse = {
   headingMargin: { top: 8, bottom: 4 },
   paragraphGap: 8,
   listIndent: 22,
+  /** Matches the browser's disc marker at body size. */
+  bulletDiameter: 5,
+  /** Space between a list number and its text. */
+  markerGap: 5,
   listItemGap: 2,
   blockquote: { borderWidth: 3, paddingLeft: 12, paddingVertical: 2, marginVertical: 6 },
 } as const;
@@ -345,17 +349,17 @@ export const markdownStyles = {
     // CSS collapses neighbouring margins and React Native adds them, so halve the gap.
     marginVertical: noteProse.listItemGap / 2,
   },
-  // The marker sits in the indent, like the editor's ::marker.
+  // Markers sit in the indent, like the editor's ::marker. The bullet is drawn by
+  // noteListItemRule, which reads its colour from here.
   bullet_list_icon: {
-    width: noteProse.listIndent,
-    marginLeft: 0,
-    marginRight: 0,
-    paddingLeft: 4,
+    color: colors.text.primary,
   },
   ordered_list_icon: {
     width: noteProse.listIndent,
     marginLeft: 0,
     marginRight: 0,
+    paddingRight: noteProse.markerGap,
+    textAlign: 'right' as const,
   },
 };
 

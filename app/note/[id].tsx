@@ -19,6 +19,7 @@ import { useLocalSearchParams, useNavigation, useRouter, useFocusEffect } from '
 import { Ionicons } from '@expo/vector-icons';
 import { TemplateIcon } from '../../src/components/TemplateIcon';
 import Markdown from 'react-native-markdown-display';
+import { noteListItemRule } from '../../src/components/noteMarkdownRules';
 import { colors, spacing, radii, typography, getNoteMarkdownStyles, layout } from '../../src/constants/theme';
 import { getSectionColor } from '../../src/constants/templates';
 import * as notesService from '../../src/services/notesService';
@@ -430,6 +431,7 @@ export default function NoteDetailScreen() {
     (secColor: string) => {
       if (!markdownRulesCache.current[secColor]) {
         markdownRulesCache.current[secColor] = {
+          list_item: noteListItemRule,
           link: (node: any, children: any, _parent: any, _styles: any) => {
             const href = node.attributes?.href || '';
             const isVerse = href.startsWith('verse:');
