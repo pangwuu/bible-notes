@@ -9,6 +9,7 @@ import {
   NotesSortMode,
   ShelfArrangement,
   SpineTextDirection,
+  isNotesSortMode,
 } from '../utils/notesLibrary';
 
 export const NOTES_PREF_KEYS = {
@@ -48,7 +49,7 @@ export function useNotesBrowserPreferences() {
         if (arrangement && VALID_ARRANGEMENTS.has(arrangement)) {
           setShelfArrangementState(arrangement as ShelfArrangement);
         }
-        if (sort === 'recent' || sort === 'canonical') {
+        if (isNotesSortMode(sort)) {
           setSortByState(sort);
         }
         if (direction === 'down' || direction === 'up') {

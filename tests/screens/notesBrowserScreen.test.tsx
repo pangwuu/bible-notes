@@ -294,6 +294,40 @@ describe('NotesBrowserScreen (app/(tabs)/notes.tsx)', () => {
       expect(offered()).toEqual(['sort', 'visibility', 'tag']);
     });
 
+    test('sort button in a book cycles all three orders and persists the choice', async () => {
+      const setItem = jest.spyOn(safeStorage, 'setItem');
+      const { press, getByTestId } = await renderScreen();
+      const label = () => getByTestId('drilldown-sort-toggle').props.accessibilityLabel;
+      await press('book-spine-Romans');
+      expect(label()).toBe('Sort notes, currently Last edited');
+      await press('drilldown-sort-toggle');
+      expect(label()).toBe('Sort notes, currently Created');
+      expect(setItem).toHaveBeenCalledWith('notes_sort_by', 'created');
+      await press('drilldown-sort-toggle');
+      expect(label()).toBe('Sort notes, currently Bible order');
+      await press('drilldown-sort-toggle');
+      expect(label()).toBe('Sort notes, currently Last edited');
+      setItem.mockRestore();
+    });
+
+    test('sorting by created shows the created date on cards', async () => {
+      const { press, queryByText, rerender } = await renderScreen();
+      const created = new Date(2020, 2, 5).getTime();
+      const edited = new Date(2021, 6, 5).getTime();
+      (notesService.getUserNotes as jest.Mock).mockResolvedValue([
+        { ...mockNotes[0], createdAt: created, updatedAt: edited },
+      ]);
+      await act(async () => {
+        rerender(<NotesBrowserScreen key="reloaded" />);
+      });
+      await press('notes-tab-all');
+      expect(queryByText('Jul 2021')).toBeTruthy();
+      await press('notes-filter-button');
+      await press('filter-sort-created');
+      expect(queryByText('Mar 2020')).toBeTruthy();
+      expect(queryByText('Jul 2021')).toBeNull();
+    });
+
     test('inside a book: sorting, and only tags used in that book', async () => {
       const { press, offered, queryByTestId } = await renderScreen();
       await press('book-spine-Romans');

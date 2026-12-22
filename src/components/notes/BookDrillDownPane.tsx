@@ -9,7 +9,7 @@ import { View, Text, Pressable, FlatList, ScrollView, StyleSheet } from 'react-n
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, radii, typography, layout } from '../../constants/theme';
 import { Note } from '../../types/note';
-import { NotesSortMode } from '../../utils/notesLibrary';
+import { NotesSortMode, getSortLabel } from '../../utils/notesLibrary';
 import NoteCard from '../NoteCard';
 import EmptyState from '../EmptyState';
 
@@ -83,11 +83,11 @@ export const BookDrillDownPane: React.FC<BookDrillDownPaneProps> = ({
                 testID="drilldown-sort-toggle"
                 onPress={onToggleSort}
                 accessibilityRole="button"
-                accessibilityLabel={`Sort notes, currently ${sortBy === 'canonical' ? 'Bible order' : 'Recent'}`}
+                accessibilityLabel={`Sort notes, currently ${getSortLabel(sortBy)}`}
                 style={({ pressed }) => [styles.sortButton, pressed && styles.pressed]}
               >
                 <Text style={styles.sortButtonText}>
-                  {sortBy === 'canonical' ? 'Bible order' : 'Recent'}
+                  {getSortLabel(sortBy)}
                 </Text>
               </Pressable>
 
@@ -180,7 +180,11 @@ export const BookDrillDownPane: React.FC<BookDrillDownPaneProps> = ({
         }
         renderItem={({ item }) => (
           <View style={styles.cardWrapper}>
-            <NoteCard note={item} onPress={() => onOpenNote(item.id)} />
+            <NoteCard
+              note={item}
+              showCreatedDate={sortBy === 'created'}
+              onPress={() => onOpenNote(item.id)}
+            />
           </View>
         )}
       />

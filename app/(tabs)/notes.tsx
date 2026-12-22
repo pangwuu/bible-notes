@@ -37,6 +37,8 @@ import {
   filterAndSortNotes,
   getNoteChapters,
   getTagCounts,
+  getNextSortMode,
+  getSortLabel,
 } from '../../src/utils/notesLibrary';
 import BookshelfView from '../../src/components/notes/BookshelfView';
 import BookIndexList from '../../src/components/notes/BookIndexList';
@@ -549,9 +551,7 @@ export default function NotesBrowserScreen() {
               showNewNoteButton
               headerBanner={renderStatusAndDrafts()}
               onSelectChapter={setSelectedChapter}
-              onToggleSort={() =>
-                setSortBy(sortBy === 'recent' ? 'canonical' : 'recent')
-              }
+              onToggleSort={() => setSortBy(getNextSortMode(sortBy))}
               onNewNote={handleNewNote}
               onOpenNote={handleOpenNote}
               onClearFilters={handleClearFilters}
@@ -576,14 +576,12 @@ export default function NotesBrowserScreen() {
                     </View>
                     <View style={styles.wideAllActions}>
                       <Pressable
-                        onPress={() =>
-                          setSortBy(sortBy === 'recent' ? 'canonical' : 'recent')
-                        }
+                        onPress={() => setSortBy(getNextSortMode(sortBy))}
                         accessibilityRole="button"
                         style={styles.wideSortBtn}
                       >
                         <Text style={styles.wideSortText}>
-                          Sort: {sortBy === 'recent' ? 'Recent' : 'Bible order'}
+                          Sort: {getSortLabel(sortBy)}
                         </Text>
                       </Pressable>
                       <Pressable
@@ -603,7 +601,11 @@ export default function NotesBrowserScreen() {
               }
               renderItem={({ item }) => (
                 <View style={styles.wideCardWrapper}>
-                  <NoteCard note={item} onPress={() => handleOpenNote(item.id)} />
+                  <NoteCard
+                    note={item}
+                    showCreatedDate={sortBy === 'created'}
+                    onPress={() => handleOpenNote(item.id)}
+                  />
                 </View>
               )}
             />
@@ -650,7 +652,11 @@ export default function NotesBrowserScreen() {
               loading && notes.length === 0 ? renderSkeletons() : renderEmpty()
             }
             renderItem={({ item }) => (
-              <NoteCard note={item} onPress={() => handleOpenNote(item.id)} />
+              <NoteCard
+                note={item}
+                showCreatedDate={sortBy === 'created'}
+                onPress={() => handleOpenNote(item.id)}
+              />
             )}
           />
         </View>
@@ -682,9 +688,7 @@ export default function NotesBrowserScreen() {
               setSelectedChapter(null);
             }}
             onSelectChapter={setSelectedChapter}
-            onToggleSort={() =>
-              setSortBy(sortBy === 'recent' ? 'canonical' : 'recent')
-            }
+            onToggleSort={() => setSortBy(getNextSortMode(sortBy))}
             onNewNote={handleNewNote}
             onOpenNote={handleOpenNote}
             onClearFilters={handleClearFilters}
@@ -720,7 +724,11 @@ export default function NotesBrowserScreen() {
               loading && notes.length === 0 ? renderSkeletons() : renderEmpty()
             }
             renderItem={({ item }) => (
-              <NoteCard note={item} onPress={() => handleOpenNote(item.id)} />
+              <NoteCard
+                note={item}
+                showCreatedDate={sortBy === 'created'}
+                onPress={() => handleOpenNote(item.id)}
+              />
             )}
           />
         </View>

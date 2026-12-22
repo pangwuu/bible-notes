@@ -18,6 +18,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, radii, typography } from '../../constants/theme';
 import {
+  NOTES_SORT_OPTIONS,
   NotesSortMode,
   NotesView,
   NotesViewSetting,
@@ -119,11 +120,8 @@ export const NotesFilterSheet: React.FC<NotesFilterSheetProps> = ({
             {shows('sort') ? (
               <View style={styles.sectionBlock}>
                 <Text style={styles.sectionLabel}>Sort notes</Text>
-                <View style={styles.twoColRow}>
-                  {[
-                    { id: 'recent' as const, label: 'Most recent' },
-                    { id: 'canonical' as const, label: 'Bible order' },
-                  ].map((opt) => {
+                <View style={styles.threeColRow}>
+                  {NOTES_SORT_OPTIONS.map((opt) => {
                     const active = sortBy === opt.id;
                     return (
                       <Pressable

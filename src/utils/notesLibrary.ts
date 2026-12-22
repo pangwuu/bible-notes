@@ -16,7 +16,8 @@ export type ShelfArrangement =
 
 export type BooksDisplayMode = 'shelf' | 'list';
 export type SpineTextDirection = 'down' | 'up';
-export type NotesSortMode = 'recent' | 'canonical';
+/** `recent` means last edited; the id predates `created` and is kept because it is persisted on devices. */
+export type NotesSortMode = 'recent' | 'created' | 'canonical';
 export type VisibilityFilter = 'all' | 'friends' | 'private';
 
 /** What the Notes Browser is currently showing. Split views show books and notes side by side. */
@@ -93,6 +94,26 @@ export const SHELF_ARRANGEMENT_OPTIONS: ReadonlyArray<{
   { id: 'alphabetical', label: 'A–Z' },
 ];
 
+export const NOTES_SORT_OPTIONS: ReadonlyArray<{ id: NotesSortMode; label: string }> = [
+  { id: 'recent', label: 'Last edited' },
+  { id: 'created', label: 'Created' },
+  { id: 'canonical', label: 'Bible order' },
+];
+
+export function isNotesSortMode(value: unknown): value is NotesSortMode {
+  return NOTES_SORT_OPTIONS.some((opt) => opt.id === value);
+}
+
+export function getSortLabel(sort: NotesSortMode): string {
+  return NOTES_SORT_OPTIONS.find((opt) => opt.id === sort)!.label;
+}
+
+/** Next mode for the one-tap sort buttons, wrapping at the end. */
+export function getNextSortMode(sort: NotesSortMode): NotesSortMode {
+  const index = NOTES_SORT_OPTIONS.findIndex((opt) => opt.id === sort);
+  return NOTES_SORT_OPTIONS[(index + 1) % NOTES_SORT_OPTIONS.length].id;
+}
+
 /** Vertical interior pixels reserved for top rule/pips and bottom count badge on a spine. */
 export const SPINE_CHROME_RESERVE = 48;
 
@@ -149,6 +170,10 @@ export function getBookGenreByIndex(canonicalOrder: number): BookGenre {
 export function getNoteTimestampMs(note: Partial<Note> | any): number {
   const raw = note?.updatedAt ?? note?.updated_at ?? note?.createdAt ?? note?.created_at;
   return parseTimestampMs(raw);
+}
+
+export function getNoteCreatedMs(note: Partial<Note>): number {
+  return parseTimestampMs(note.createdAt ?? note.created_at);
 }
 
 export function parseTimestampMs(raw: any): number {
@@ -333,6 +358,10 @@ export function filterAndSortNotes(
       if (locA.bookOrder !== locB.bookOrder) return locA.bookOrder - locB.bookOrder;
       if (locA.chapter !== locB.chapter) return locA.chapter - locB.chapter;
       if (locA.verse !== locB.verse) return locA.verse - locB.verse;
+    }
+    if (filters.sortBy === 'created') {
+      const byCreated = getNoteCreatedMs(b) - getNoteCreatedMs(a);
+      if (byCreated !== 0) return byCreated;
     }
     return getNoteTimestampMs(b) - getNoteTimestampMs(a);
   });
