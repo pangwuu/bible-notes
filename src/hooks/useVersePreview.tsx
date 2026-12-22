@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import { PassageReference, formatPassageDisplay } from '../types/note';
 import { createPassageReference } from '../utils/passageParser';
 import { findCanonicalBook } from '../constants/bibleData';
@@ -65,6 +65,9 @@ export function useVersePreview({
     attribution: versionMeta.fullName,
   });
 
+  // Identifies the newest preview, so a slow reply for an earlier verse is dropped.
+  const latestRequest = useRef(0);
+
   const openVersePreview = useCallback(
     async (
       startVerse: number,
@@ -72,6 +75,11 @@ export function useVersePreview({
       context?: VersePreviewContext,
       canJumpToPassage?: boolean
     ) => {
+      const request = ++latestRequest.current;
+      const updateIfLatest = (update: (prev: PreviewVerseData) => PreviewVerseData) => {
+        if (request === latestRequest.current) setPreviewVerseData(update);
+      };
+
       let computedCanJump = canJumpToPassage;
       const isCompound = context?.segments && context.segments.length > 1;
 
@@ -151,7 +159,7 @@ export function useVersePreview({
             }
           }
 
-          setPreviewVerseData((prev) => ({
+          updateIfLatest((prev) => ({
             ...prev,
             verseText: segmentBlocks.join('\n\n'),
             loading: false,
@@ -159,7 +167,7 @@ export function useVersePreview({
           }));
         } catch (err) {
           console.warn('Failed to load compound verse preview text:', err);
-          setPreviewVerseData((prev) => ({ ...prev, loading: false }));
+          updateIfLatest((prev) => ({ ...prev, loading: false }));
         }
         return;
       }
@@ -189,7 +197,7 @@ export function useVersePreview({
       }
 
       if (!targetPassage) {
-        setPreviewVerseData((prev) => ({ ...prev, loading: false }));
+        updateIfLatest((prev) => ({ ...prev, loading: false }));
         return;
       }
 
@@ -203,7 +211,7 @@ export function useVersePreview({
             ? extractSelectedVersesText(res.verses || [], context.verses)
             : extractVerseRangeText(res.verses || [], startVerse, endVerse);
 
-        setPreviewVerseData((prev) => ({
+        updateIfLatest((prev) => ({
           ...prev,
           verseText: text,
           loading: false,
@@ -211,7 +219,7 @@ export function useVersePreview({
         }));
       } catch (err) {
         console.warn('Failed to load verse preview text:', err);
-        setPreviewVerseData((prev) => ({ ...prev, loading: false }));
+        updateIfLatest((prev) => ({ ...prev, loading: false }));
       }
     },
     [passage, effectiveVersionId, versionMeta]

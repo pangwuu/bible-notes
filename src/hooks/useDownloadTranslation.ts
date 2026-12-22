@@ -29,7 +29,8 @@ export function useDownloadTranslation() {
       if (activeDownload) return; // Prevent concurrent downloads
 
       setActiveDownload(translation);
-      let completed = 0;
+      let attempted = 0;
+      let missing = 0;
 
       setProgress((prev) => ({
         ...prev,
@@ -63,12 +64,17 @@ export function useDownloadTranslation() {
                   cached: true,
                 })
               );
+              // safeStorage keeps quota failures to itself, so check the chapter was really kept.
+              if ((await safeStorage.getItem(cacheKey)) === null) {
+                throw new Error('Not enough storage on this device');
+              }
             } catch (err) {
+              missing++;
               console.warn(`[useDownloadTranslation] Skipping chapter ${book.name} ${ch}:`, err);
             }
 
-            completed++;
-            const pct = Math.round((completed / TOTAL_BIBLE_CHAPTERS) * 100);
+            attempted++;
+            const pct = Math.round((attempted / TOTAL_BIBLE_CHAPTERS) * 100);
 
             // Update progress state periodically or per chapter
             setProgress((prev) => ({
@@ -77,12 +83,18 @@ export function useDownloadTranslation() {
                 currentBook: book.name,
                 currentChapter: ch,
                 totalChapters: TOTAL_BIBLE_CHAPTERS,
-                completedChapters: completed,
+                completedChapters: attempted - missing,
                 percent: pct,
-                status: completed === TOTAL_BIBLE_CHAPTERS ? 'completed' : 'downloading',
+                status: 'downloading',
               },
             }));
           }
+        }
+
+        if (missing > 0) {
+          throw new Error(
+            `${missing} of ${TOTAL_BIBLE_CHAPTERS} chapters could not be saved. Check your connection and free space, then try again.`
+          );
         }
 
         setProgress((prev) => ({

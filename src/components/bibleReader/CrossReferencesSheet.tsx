@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -99,38 +99,39 @@ export const CrossReferencesSheet: React.FC<CrossReferencesSheetProps> = ({
     }
   }, [visible]);
 
-  const loadText = useCallback(
-    async (target: CrossReferenceTarget, viewScope: CrossRefScope) => {
-      setLoadingText(true);
-      try {
-        const range = buildCrossRefSegment(target, viewScope);
-        const query = formatCrossRefPassageQuery(
-          range.book,
-          range.startChapter,
-          range.startVerse,
-          range.endChapter,
-          range.endVerse
-        );
-        const result = await fetchPassageText(query, { versionId });
+  // `stale` stops a slow reply for one reference from appearing under the next.
+  useEffect(() => {
+    if (!expanded) return;
+    let stale = false;
+    const range = buildCrossRefSegment(expanded, scope);
+    const query = formatCrossRefPassageQuery(
+      range.book,
+      range.startChapter,
+      range.startVerse,
+      range.endChapter,
+      range.endVerse
+    );
+    setLoadingText(true);
+    fetchPassageText(query, { versionId })
+      .then((result) => {
+        if (stale) return;
         setVerses(result.verses || []);
         setFallbackText(result.text || '');
         setAttribution(result.attribution);
-      } catch (err: any) {
+      })
+      .catch((err: any) => {
+        if (stale) return;
         setVerses([]);
         setFallbackText('');
         console.warn('[CrossRefs] Failed to load passage:', err?.message || err);
-      } finally {
-        setLoadingText(false);
-      }
-    },
-    [versionId]
-  );
-
-  useEffect(() => {
-    if (expanded) {
-      loadText(expanded, scope);
-    }
-  }, [expanded, scope, loadText]);
+      })
+      .finally(() => {
+        if (!stale) setLoadingText(false);
+      });
+    return () => {
+      stale = true;
+    };
+  }, [expanded, scope, versionId]);
 
   const handleSelect = (ref: CrossReferenceTarget) => {
     const key = refKey(ref);
