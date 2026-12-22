@@ -54,6 +54,39 @@ export function formatSegmentToUsfm(segment: PassageSegment): string {
   return `${bookCode}.${segment.startChapter}.${segment.startVerse}-${bookCode}.${segment.endChapter}.${segment.endVerse}`;
 }
 
+export interface UsfmRange {
+  bookCode: string;
+  startChapter: number;
+  startVerse: number;
+  endChapter: number;
+  endVerse: number;
+}
+
+/**
+ * Parses a canonical USFM reference ("JHN.3", "JHN.3.16", "JHN.3.16-18",
+ * "JHN.3.16-JHN.4.2") into its bounds. A whole chapter ends at verse Infinity.
+ */
+export function parseUsfmRange(usfm: string): UsfmRange | null {
+  const match = usfm.match(
+    /^([1-3]?[A-Z]{2,3})\.(\d+)(?:\.(\d+)(?:-(?:([1-3]?[A-Z]{2,3})\.(\d+)\.)?(\d+))?)?$/
+  );
+  if (!match) return null;
+  const [, bookCode, chapter, verse, endBook, endChapter, endVerse] = match;
+  if (endBook && endBook !== bookCode) return null;
+
+  const startChapter = Number(chapter);
+  if (!verse) {
+    return { bookCode, startChapter, startVerse: 1, endChapter: startChapter, endVerse: Infinity };
+  }
+  return {
+    bookCode,
+    startChapter,
+    startVerse: Number(verse),
+    endChapter: endChapter ? Number(endChapter) : startChapter,
+    endVerse: Number(endVerse ?? verse),
+  };
+}
+
 /**
  * Converts a raw query string (e.g. "John 3:16", "Romans 8:1-8", "Luke 12")
  * into a canonical USFM passage identifier.
@@ -62,7 +95,7 @@ export function queryToUsfm(query: string): string {
   const clean = query.trim().replace(/[—–]/g, '-');
 
   // Match Book Chapter:Verse-Verse e.g. "John 3:16-18" or "1 John 1:9"
-  const verseRangeMatch = clean.match(/^([0-9]?\s*[A-Za-z]+)\s+([0-9]+):([0-9]+)(?:-([0-9]+))?$/);
+  const verseRangeMatch = clean.match(/^([0-9]?\s*[A-Za-z]+(?:\s+[A-Za-z]+)*)\s+([0-9]+):([0-9]+)(?:-([0-9]+))?$/);
   if (verseRangeMatch) {
     const book = verseRangeMatch[1].trim();
     const chapter = parseInt(verseRangeMatch[2], 10);
@@ -77,7 +110,7 @@ export function queryToUsfm(query: string): string {
   }
 
   // Match Book Chapter:Verse-Chapter:Verse e.g. "John 3:16-4:2"
-  const crossChapterMatch = clean.match(/^([0-9]?\s*[A-Za-z]+)\s+([0-9]+):([0-9]+)-([0-9]+):([0-9]+)$/);
+  const crossChapterMatch = clean.match(/^([0-9]?\s*[A-Za-z]+(?:\s+[A-Za-z]+)*)\s+([0-9]+):([0-9]+)-([0-9]+):([0-9]+)$/);
   if (crossChapterMatch) {
     const book = crossChapterMatch[1].trim();
     const ch1 = crossChapterMatch[2];
@@ -89,7 +122,7 @@ export function queryToUsfm(query: string): string {
   }
 
   // Match Book Chapter e.g. "Luke 12", "Gen 1"
-  const chapterMatch = clean.match(/^([0-9]?\s*[A-Za-z]+)\s+([0-9]+)$/);
+  const chapterMatch = clean.match(/^([0-9]?\s*[A-Za-z]+(?:\s+[A-Za-z]+)*)\s+([0-9]+)$/);
   if (chapterMatch) {
     const book = chapterMatch[1].trim();
     const chapter = parseInt(chapterMatch[2], 10);

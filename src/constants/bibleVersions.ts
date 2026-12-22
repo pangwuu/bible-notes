@@ -135,13 +135,14 @@ export const SUPPORTED_BIBLE_VERSIONS: readonly BibleVersionMetadata[] = [
 ];
 
 /**
- * Public-domain translations seeded in Firestore (`bibles/{code}/chapters/...`)
- * and safe for full offline download. Licensed YouVersion editions are excluded
- * — Platform terms allow passage fetch + cache, not bulk offline packs.
+ * Public-domain translations offered for full offline download from Firestore
+ * (`bibles/{code}/chapters/...`). Every entry must also be in
+ * SUPPORTED_BIBLE_VERSIONS, or the download could never be selected and read.
+ * Licensed YouVersion editions are excluded — Platform terms allow passage
+ * fetch + cache, not bulk offline packs.
  */
 export const OFFLINE_FIRESTORE_TRANSLATIONS = [
   { code: 'BSB', shortName: 'BSB', fullName: 'Berean Standard Bible' },
-  { code: 'KJV', shortName: 'KJV', fullName: 'King James Version' },
 ] as const;
 
 export type OfflineFirestoreTranslation = (typeof OFFLINE_FIRESTORE_TRANSLATIONS)[number]['code'];

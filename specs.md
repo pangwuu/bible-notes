@@ -62,6 +62,9 @@ Each note contains:
 - **ESV Bible API**: Passage text fetched via Crossway ESV API (`https://api.esv.org/v3/passage/text/`) using Bearer Token.
 - **Fallback API**: Free public domain World English Bible (`https://bible-api.com/{book}+{chapter}:{verse}`).
 - **Local Caching**: Fetched passages are cached in `AsyncStorage` to conserve API quota and ensure fast offline access.
+- **Offline Bible Download**: Settings offers a full download of the Berean Standard Bible (BSB), read from Firestore (`bibles/BSB/chapters/{BOOK}_{chapter}`).
+  - A translation may be offered only if it can be selected in the translation pickers and all 1,189 of its chapters are seeded in Firestore. KJV is not offered: YouVersion does not distribute it, so it is not selectable.
+  - A download is reported as complete only when every chapter was saved to the device. Otherwise Settings shows how many chapters were saved.
 
 ### 5.3 Organization & Browsing
 - **Structured View**: Native list/accordion grouped by Book → Chapter showing all notes spanning that chapter.
@@ -187,7 +190,9 @@ Enforced server-side via `firestore.rules`:
 ## 8. Bible Text Integration & Caching
 - **Primary Source**: ESV API (`https://api.esv.org/v3/passage/text/`) using Bearer Token.
 - **Fallback Source**: `https://bible-api.com/{book}+{chapter}:{verse}` serving public domain World English Bible.
-- **Client Cache**: Passage text cached locally in `AsyncStorage` with keys `bible_cache_${translation}_${passageRef}` to avoid duplicate network requests and support offline reading.
+- **Client Cache**: Passage text cached locally in `AsyncStorage` with keys `bible_cache_${versionId}_${usfmRef}` (e.g. `bible_cache_3034_jhn_3_16_18`) to avoid duplicate network requests and support offline reading.
+- **Offline Downloads**: Stored one entry per whole chapter (e.g. `bible_cache_3034_jhn_3`), holding verses only so that a full Bible fits the ~5M character `localStorage` quota on web.
+- **Range Resolution**: A passage is looked up by its exact key first, then cut out of the cached whole chapters that contain it (John 3:16-18 from John 3), and only then fetched from the network. A range spanning chapters is served from cache only if every chapter in it is cached.
 
 ## 9. Screens & Navigation Architecture (Expo Router)
 

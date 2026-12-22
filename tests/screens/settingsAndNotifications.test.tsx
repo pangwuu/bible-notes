@@ -201,11 +201,11 @@ describe('Settings Screen & Notifications Screen (app/(tabs)/settings.tsx & app/
     });
 
     test('offers public-domain offline Bible download and triggers downloadTranslation', async () => {
-      const { getByLabelText, getByText } = await renderWithPaper(<SettingsScreen />);
+      const { getByLabelText, getByText, queryByText } = await renderWithPaper(<SettingsScreen />);
 
       expect(getByText('Offline Bible download')).toBeTruthy();
       expect(getByText(/BSB — Berean Standard Bible/)).toBeTruthy();
-      expect(getByText(/KJV — King James Version/)).toBeTruthy();
+      expect(queryByText(/KJV — King James Version/)).toBeNull();
 
       await act(async () => {
         fireEvent.press(getByLabelText('Download BSB offline'));
