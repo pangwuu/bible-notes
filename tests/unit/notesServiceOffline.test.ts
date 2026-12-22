@@ -37,7 +37,7 @@ import {
   getUserNotes,
   getUserNotesPaginated,
 } from '../../src/services/notesService';
-import { CreateNoteInput, UpdateNoteInput, PassageReference } from '../../src/types/note';
+import { CreateNoteInput, PassageReference } from '../../src/types/note';
 
 const mockSetDoc = jest.fn();
 const mockGetDoc = jest.fn();
@@ -111,110 +111,39 @@ describe('Area 2: Notes Service Offline Fallback & Network Failures', () => {
     await AsyncStorage.clear();
   });
 
-  describe('createNote network failures', () => {
-    test('queues payload to pending_offline_save and caches locally when setDoc rejects with network error', async () => {
-      mockSetDoc.mockRejectedValueOnce(new Error('Network connection lost'));
+  // Resolving here would tell the editor the note is safe, and it would delete its draft.
+  describe('createNote rejected writes', () => {
+    test('rejects and leaves the local caches untouched', async () => {
+      await AsyncStorage.setItem('user_notes_offline_user_999', JSON.stringify([{ id: 'older' }]));
+      mockSetDoc.mockRejectedValueOnce(new Error('permission-denied'));
 
-      const note = await createNote(sampleInput);
+      await expect(createNote(sampleInput)).rejects.toThrow('permission-denied');
 
-      expect(note.id).toBe('offline_generated_id');
-      expect(note.userId).toBe('offline_user_999');
-      expect(note.lightContent).toBe('All things work together for good');
-
-      // Verify pending offline save was queued
-      const pendingQueue = await AsyncStorage.getItem('pending_offline_save_offline_generated_id');
-      expect(pendingQueue).not.toBeNull();
-      const parsedQueue = JSON.parse(pendingQueue!);
-      expect(parsedQueue.id).toBe('offline_generated_id');
-      expect(parsedQueue.light_content).toBe('All things work together for good');
-      expect(parsedQueue.visibility).toBe('private');
-
-      // Verify note is also cached in local storage for immediate access
-      const cachedNote = await AsyncStorage.getItem('note_offline_generated_id');
-      expect(cachedNote).not.toBeNull();
-      const parsedNote = JSON.parse(cachedNote!);
-      expect(parsedNote.id).toBe('offline_generated_id');
-      expect(parsedNote.passage.display).toBe('Romans 8:28');
-
-      // Verify user_notes list cache is populated with new note
-      const userNotes = await AsyncStorage.getItem('user_notes_offline_user_999');
-      expect(userNotes).not.toBeNull();
-      const parsedList = JSON.parse(userNotes!);
-      expect(parsedList).toHaveLength(1);
-      expect(parsedList[0].id).toBe('offline_generated_id');
+      expect(await AsyncStorage.getItem('note_offline_generated_id')).toBeNull();
+      const list = JSON.parse((await AsyncStorage.getItem('user_notes_offline_user_999'))!);
+      expect(list).toEqual([{ id: 'older' }]);
     });
 
-    test('prepends new note to existing user_notes cache even if Firestore setDoc fails', async () => {
-      mockSetDoc.mockRejectedValueOnce(new Error('Firestore unavailable'));
-
-      const existingNotes = [
-        {
-          id: 'pre_existing_note_1',
-          userId: 'offline_user_999',
-          title: 'Older note',
-          passage: samplePassage,
-          sections: [],
-          tags: ['old'],
-          visibility: 'private' as const,
-          createdAt: 1000,
-          updatedAt: 1000,
-        },
-      ];
-      await AsyncStorage.setItem('user_notes_offline_user_999', JSON.stringify(existingNotes));
+    test('prepends the new note to the cached list once the write succeeds', async () => {
+      await AsyncStorage.setItem('user_notes_offline_user_999', JSON.stringify([{ id: 'older' }]));
+      mockSetDoc.mockResolvedValueOnce(undefined);
 
       await createNote(sampleInput);
 
-      const userNotes = await AsyncStorage.getItem('user_notes_offline_user_999');
-      const parsedList = JSON.parse(userNotes!);
-      expect(parsedList).toHaveLength(2);
-      expect(parsedList[0].id).toBe('offline_generated_id');
-      expect(parsedList[1].id).toBe('pre_existing_note_1');
+      const list = JSON.parse((await AsyncStorage.getItem('user_notes_offline_user_999'))!);
+      expect(list.map((n: { id: string }) => n.id)).toEqual(['offline_generated_id', 'older']);
     });
   });
 
-  describe('updateNote network failures', () => {
-    test('queues delta updates to pending_offline_save and updates local cache when updateDoc rejects', async () => {
-      // Mock existing note in local cache
-      const cachedExisting = {
-        id: 'note_update_123',
-        userId: 'offline_user_999',
-        passage: samplePassage,
-        title: 'Original Title',
-        lightContent: 'Original Light',
-        tags: ['original'],
-        visibility: 'private' as const,
-        createdAt: 1000,
-        updatedAt: 1000,
-      };
-      await AsyncStorage.setItem('note_note_update_123', JSON.stringify(cachedExisting));
+  describe('updateNote rejected writes', () => {
+    test('rejects and keeps the last saved copy in the cache', async () => {
+      const cached = { id: 'n1', userId: 'offline_user_999', passage: samplePassage, title: 'Saved', tags: [] };
+      await AsyncStorage.setItem('note_n1', JSON.stringify(cached));
+      mockUpdateDoc.mockRejectedValueOnce(new Error('permission-denied'));
 
-      // Network error during updateDoc
-      mockUpdateDoc.mockRejectedValueOnce(new Error('Network timeout'));
+      await expect(updateNote('n1', { title: 'Unsaved' })).rejects.toThrow('permission-denied');
 
-      const updates: UpdateNoteInput = {
-        title: 'Updated Offline Title',
-        lightContent: 'Refined Light Content',
-        tags: ['updated', 'offline'],
-      };
-
-      const result = await updateNote('note_update_123', updates);
-
-      // Verify returned object reflects the update
-      expect(result.title).toBe('Updated Offline Title');
-      expect(result.lightContent).toBe('Refined Light Content');
-      expect(result.tags).toEqual(['updated', 'offline']);
-
-      // Verify pending offline delta was saved
-      const pendingDelta = await AsyncStorage.getItem('pending_offline_save_note_update_123');
-      expect(pendingDelta).not.toBeNull();
-      const parsedDelta = JSON.parse(pendingDelta!);
-      expect(parsedDelta.title).toBe('Updated Offline Title');
-      expect(parsedDelta.light_content).toBe('Refined Light Content');
-      expect(parsedDelta.tags).toEqual(['updated', 'offline']);
-
-      // Verify updated note was written to note_ cache
-      const updatedCache = await AsyncStorage.getItem('note_note_update_123');
-      expect(JSON.parse(updatedCache!).title).toBe('Updated Offline Title');
+      expect(JSON.parse((await AsyncStorage.getItem('note_n1'))!).title).toBe('Saved');
     });
 
     test('throws descriptive error if updating note that exists neither on Firestore nor in local cache', async () => {

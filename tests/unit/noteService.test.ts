@@ -133,16 +133,6 @@ describe('NotesService Unit Tests', () => {
     expect(JSON.parse(cached!).passage.display).toBe('John 3:16–17');
   });
 
-  test('createNote queues write in AsyncStorage when offline', async () => {
-    mockSetDoc.mockRejectedValueOnce(new Error('Network offline'));
-
-    const note = await createNote(sampleInput);
-    expect(note.id).toBe('generated_doc_id');
-
-    const offlineQueue = await AsyncStorage.getItem('pending_offline_save_generated_doc_id');
-    expect(offlineQueue).not.toBeNull();
-  });
-
   test('updateNote updates Firestore document and updates local cache', async () => {
     const existingDocData = {
       id: 'note_abc',

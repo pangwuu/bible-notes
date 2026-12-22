@@ -164,16 +164,9 @@ export async function createNote(input: CreateNoteInput): Promise<Note> {
     noteId
   );
 
-  try {
-    await setDoc(newDocRef, notePayload);
-  } catch (error) {
-    console.error('Firestore createNote failed, queuing offline write:', error);
-    // If offline or network drop, queue write locally
-    await safeStorage.setItem(
-      `pending_offline_save_${noteId}`,
-      JSON.stringify(notePayload)
-    );
-  }
+  // Let a rejected write reach the caller: the editor keeps its device draft
+  // until this resolves, so swallowing the error would lose the writing.
+  await setDoc(newDocRef, notePayload);
 
   // Cache note locally in safeStorage
   await safeStorage.setItem(`note_${noteId}`, JSON.stringify(createdNote));
@@ -288,14 +281,7 @@ export async function updateNote(noteId: string, updates: UpdateNoteInput): Prom
     }
   }
 
-  try {
-    await updateDoc(noteRef, firestoreUpdates);
-  } catch (err) {
-    await safeStorage.setItem(
-      `pending_offline_save_${validId}`,
-      JSON.stringify(firestoreUpdates)
-    );
-  }
+  await updateDoc(noteRef, firestoreUpdates);
 
   // Update local cache
   const existing = await getNote(validId);
@@ -362,7 +348,6 @@ function toMillis(value: any): number {
 
 async function removeFromLocalCaches(noteId: string, userId?: string) {
   await safeStorage.removeItem(`note_${noteId}`);
-  await safeStorage.removeItem(`pending_offline_save_${noteId}`);
   if (!userId) return;
   try {
     const cachedUserNotes = await safeStorage.getItem(`user_notes_${userId}`);
