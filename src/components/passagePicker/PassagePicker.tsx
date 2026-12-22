@@ -26,6 +26,7 @@ import {
   getChapterVerseCount,
   bookMatchesQuery,
   draftFromSelection,
+  draftFromEdit,
   assemblePassageSegments,
   computeSquareTileSize,
 } from './passagePickerUtils';
@@ -78,8 +79,10 @@ export default function PassagePicker({
   }, [state.selectedBook]);
 
   const activeDraft = useMemo(
-    () => draftFromSelection(state),
+    () => (state.editingIndex !== null ? draftFromEdit(state) : draftFromSelection(state)),
     [
+      state.editingIndex,
+      state.chapterAnchor,
       state.selectedBook,
       state.selectedChapter,
       state.selectedChapterEnd,
@@ -110,7 +113,8 @@ export default function PassagePicker({
       ? getChapterVerseCount(state.selectedBook, endChapter)
       : 30;
 
-  const canConfirm = state.segments.length > 0 || activeDraft !== null;
+  const canConfirm =
+    activeDraft !== null || (state.segments.length > 0 && state.editingIndex === null);
   const liveLabel = activeDraft ? formatSegmentDisplay(activeDraft) : null;
 
   const title = useMemo(() => {

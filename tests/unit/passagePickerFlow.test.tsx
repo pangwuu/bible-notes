@@ -334,6 +334,93 @@ describe('PassagePicker Component Flow', () => {
     ]);
   });
 
+  test.each([
+    ['a finished range', ['Verse 14', 'Verse 18'], [[8, 14, 18]]],
+    ['only the first verse tapped', ['Verse 14'], [[8, 14, 14]]],
+    ['only the first chapter tapped', ['Change chapters', 'Romans chapter 7'], [[7, 1, 25]]],
+    [
+      'new chapters with no verses tapped',
+      ['Change chapters', 'Romans chapter 7', 'Romans chapter 8'],
+      [[7, 1, 25], [8, 1, 39]],
+    ],
+    [
+      'new chapters with only the first verse tapped',
+      ['Change chapters', 'Romans chapter 7', 'Romans chapter 8', 'Verse 24'],
+      [[7, 24, 25], [8, 1, 39]],
+    ],
+  ])('Done saves an edit without Save passage: %s', async (_name, taps, expected) => {
+    const { getByText, getByLabelText } = await render(
+      <PassagePicker
+        visible={true}
+        onClose={mockOnClose}
+        onSelect={mockOnSelect}
+        initialPassage={{
+          segments: [
+            { book: 'Romans', startChapter: 8, startVerse: 1, endChapter: 8, endVerse: 11 },
+          ],
+        }}
+      />
+    );
+
+    for (const label of ['Edit Romans 8:1–11', ...taps]) {
+      await act(async () => {
+        fireEvent.press(getByLabelText(label));
+      });
+    }
+    await act(async () => {
+      fireEvent.press(getByText('Done'));
+    });
+
+    expect(mockOnSelect.mock.calls[0][0].segments).toEqual(
+      expected.map(([chapter, startVerse, endVerse]) => ({
+        book: 'Romans',
+        startChapter: chapter,
+        startVerse,
+        endChapter: chapter,
+        endVerse,
+      }))
+    );
+  });
+
+  test('Done waits for a chapter when an edit has only switched books', async () => {
+    const { getByText, getByLabelText } = await render(
+      <PassagePicker
+        visible={true}
+        onClose={mockOnClose}
+        onSelect={mockOnSelect}
+        initialPassage={{
+          segments: [
+            { book: 'Romans', startChapter: 8, startVerse: 1, endChapter: 8, endVerse: 11 },
+          ],
+        }}
+      />
+    );
+
+    await act(async () => {
+      fireEvent.press(getByLabelText('Edit Romans 8:1–11'));
+    });
+    await act(async () => {
+      fireEvent.press(getByText('Back'));
+    });
+    await act(async () => {
+      fireEvent.press(getByText('John'));
+    });
+    await act(async () => {
+      fireEvent.press(getByText('Done'));
+    });
+    expect(mockOnSelect).not.toHaveBeenCalled();
+
+    await act(async () => {
+      fireEvent.press(getByLabelText('John chapter 3'));
+    });
+    await act(async () => {
+      fireEvent.press(getByText('Done'));
+    });
+    expect(mockOnSelect.mock.calls[0][0].segments).toEqual([
+      { book: 'John', startChapter: 3, startVerse: 1, endChapter: 3, endVerse: 36 },
+    ]);
+  });
+
   test('searching hebrews then using the book and chapter grids keeps the filter', async () => {
     const { getByPlaceholderText, getByText, queryByText, getByDisplayValue, getByLabelText } =
       await render(
