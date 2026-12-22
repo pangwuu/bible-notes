@@ -10,6 +10,8 @@ import {
   markNotificationAsRead,
   markAllNotificationsAsRead,
   deleteNotification,
+  subscribeToNotifications,
+  subscribeToUnreadCount,
 } from '../../src/services/notificationService';
 
 const mockGetDocs = jest.fn();
@@ -23,8 +25,10 @@ const mockWhere = jest.fn((...args: any[]) => ({ field: args[0], op: args[1], va
 const mockOrderBy = jest.fn((...args: any[]) => ({ orderBy: args[0] }));
 const mockLimit = jest.fn((...args: any[]) => ({ limit: args[0] }));
 const mockWriteBatchCommit = jest.fn();
+const mockBatchUpdate = jest.fn();
+const mockOnSnapshot = jest.fn();
 const mockWriteBatch = jest.fn(() => ({
-  update: jest.fn(),
+  update: mockBatchUpdate,
   commit: mockWriteBatchCommit,
 }));
 
@@ -40,13 +44,20 @@ jest.mock('firebase/firestore', () => ({
   orderBy: (...args: any[]) => mockOrderBy(...args),
   limit: (...args: any[]) => mockLimit(...args),
   writeBatch: () => mockWriteBatch(),
-  onSnapshot: jest.fn(),
+  onSnapshot: (...args: any[]) => mockOnSnapshot(...args),
   serverTimestamp: () => 123456789,
 }));
 
 jest.mock('../../src/services/firebase', () => ({
   db: {},
 }));
+
+const snapshotOf = (docs: Array<{ id: string; [key: string]: unknown }>) => ({
+  size: docs.length,
+  empty: docs.length === 0,
+  forEach: (cb: (d: any) => void) =>
+    docs.forEach(({ id, ...data }) => cb({ id, ref: { id }, data: () => data })),
+});
 
 describe('NotificationService', () => {
   beforeEach(() => {
@@ -171,6 +182,102 @@ describe('NotificationService', () => {
     test('deleteNotification deletes doc from notifications collection', async () => {
       await deleteNotification('notif_123');
       expect(mockDeleteDoc).toHaveBeenCalled();
+    });
+  });
+
+  describe('getNotifications while the index is building', () => {
+    test('falls back to an unordered query and sorts newest first', async () => {
+      mockGetDocs.mockRejectedValueOnce({ code: 'failed-precondition' }).mockResolvedValueOnce(
+        snapshotOf([
+          { id: 'old', created_at: 100 },
+          { id: 'new', created_at: { toMillis: () => 300 } },
+          { id: 'middle', created_at: 200 },
+        ])
+      );
+
+      const list = await getNotifications('u1');
+      expect(list.map((n) => n.id)).toEqual(['new', 'middle', 'old']);
+    });
+
+    test('reads nothing without a user', async () => {
+      expect(await getNotifications('')).toEqual([]);
+      expect(mockGetDocs).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('subscribeToNotifications', () => {
+    test("delivers the user's own notifications and returns the unsubscribe", () => {
+      const unsubscribe = jest.fn();
+      mockOnSnapshot.mockReturnValueOnce(unsubscribe);
+      const onUpdate = jest.fn();
+
+      expect(subscribeToNotifications('u1', onUpdate)).toBe(unsubscribe);
+      expect(mockWhere).toHaveBeenCalledWith('user_id', '==', 'u1');
+
+      mockOnSnapshot.mock.calls[0][1](snapshotOf([{ id: 'a', read: false }]));
+      expect(onUpdate).toHaveBeenCalledWith([{ id: 'a', read: false }]);
+    });
+
+    test('reports listener errors instead of an empty list', () => {
+      const onUpdate = jest.fn();
+      const onError = jest.fn();
+      subscribeToNotifications('u1', onUpdate, onError);
+
+      const error = new Error('permission-denied');
+      mockOnSnapshot.mock.calls[0][2](error);
+      expect(onError).toHaveBeenCalledWith(error);
+      expect(onUpdate).not.toHaveBeenCalled();
+    });
+
+    test('gives a signed-out user an empty list without listening', () => {
+      const onUpdate = jest.fn();
+      const unsubscribe = subscribeToNotifications('', onUpdate);
+      expect(onUpdate).toHaveBeenCalledWith([]);
+      expect(mockOnSnapshot).not.toHaveBeenCalled();
+      expect(() => unsubscribe()).not.toThrow();
+    });
+  });
+
+  describe('subscribeToUnreadCount', () => {
+    test('counts only unread notifications and shows none on error', () => {
+      const onCount = jest.fn();
+      subscribeToUnreadCount('u1', onCount);
+      expect(mockWhere).toHaveBeenCalledWith('user_id', '==', 'u1');
+      expect(mockWhere).toHaveBeenCalledWith('read', '==', false);
+
+      const [, onNext, onError] = mockOnSnapshot.mock.calls[0];
+      onNext(snapshotOf([{ id: 'a' }, { id: 'b' }]));
+      expect(onCount).toHaveBeenLastCalledWith(2);
+      onError(new Error('unavailable'));
+      expect(onCount).toHaveBeenLastCalledWith(0);
+    });
+
+    test('is zero for a signed-out user', () => {
+      const onCount = jest.fn();
+      subscribeToUnreadCount('', onCount)();
+      expect(onCount).toHaveBeenCalledWith(0);
+      expect(mockOnSnapshot).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('markAllNotificationsAsRead', () => {
+    test('marks every unread notification in one batch', async () => {
+      mockGetDocs.mockResolvedValueOnce(snapshotOf([{ id: 'a' }, { id: 'b' }]));
+      await markAllNotificationsAsRead('u1');
+
+      expect(mockBatchUpdate.mock.calls).toEqual([
+        [{ id: 'a' }, { read: true }],
+        [{ id: 'b' }, { read: true }],
+      ]);
+      expect(mockWriteBatchCommit).toHaveBeenCalledTimes(1);
+    });
+
+    test('writes nothing when everything is read or nobody is signed in', async () => {
+      mockGetDocs.mockResolvedValueOnce(snapshotOf([]));
+      await markAllNotificationsAsRead('u1');
+      await markAllNotificationsAsRead('');
+      expect(mockGetDocs).toHaveBeenCalledTimes(1);
+      expect(mockWriteBatchCommit).not.toHaveBeenCalled();
     });
   });
 });
