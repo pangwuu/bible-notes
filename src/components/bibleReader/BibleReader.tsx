@@ -1,6 +1,6 @@
-import React, { useCallback, useContext, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { View, StyleSheet, Keyboard } from 'react-native';
-import { NavigationContext } from '@react-navigation/native';
+import { useFocusEffect } from 'expo-router';
 import { colors, spacing, radius } from '../../constants/theme';
 import { BibleReaderProps, SYSTEM_FONTS, buildScriptureHtml, SectionOption } from './types';
 import { useBibleReader } from './useBibleReader';
@@ -67,11 +67,12 @@ const BibleReaderComponent: React.FC<BibleReaderProps> = (props) => {
   } = useBibleReader(props);
 
   // A docked bar lives at the app root, so it must not outlive this screen's focus.
-  const navigation = useContext(NavigationContext);
-  useEffect(() => {
-    if (!isDocked || !navigation) return;
-    return navigation.addListener('blur', clearSelectedVerses);
-  }, [isDocked, navigation, clearSelectedVerses]);
+  useFocusEffect(
+    useCallback(() => {
+      if (!isDocked) return;
+      return clearSelectedVerses;
+    }, [isDocked, clearSelectedVerses])
+  );
 
   const hasSelection = sortedSelectedVerses.length > 0;
   useEffect(() => {

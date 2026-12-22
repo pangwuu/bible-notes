@@ -69,6 +69,7 @@ jest.mock('expo-router', () => ({
     removeListener: jest.fn(),
   }),
   useLocalSearchParams: () => mockLocalSearchParams,
+  useFocusEffect: (cb: () => void) => require('react').useEffect(cb, [cb]),
 }));
 
 let mockLocalSearchParams: { id?: string; draft?: string } = {};
