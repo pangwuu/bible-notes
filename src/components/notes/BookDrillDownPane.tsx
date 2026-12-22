@@ -1,7 +1,7 @@
 /**
  * BookDrillDownPane — Shared book notes view for Mobile drill-down and Desktop/Tablet right pane.
  * Provides single-line truncated header, mobile Back button, chapter jump pills,
- * sort toggle, New note button, and a virtualized FlatList constrained to readingMaxWidth.
+ * sort row, New note button, and a virtualized FlatList constrained to readingMaxWidth.
  */
 
 import React from 'react';
@@ -12,6 +12,7 @@ import { Note } from '../../types/note';
 import { NotesSortMode } from '../../utils/notesLibrary';
 import NoteCard from '../NoteCard';
 import EmptyState from '../EmptyState';
+import NotesSortRow from './NotesSortRow';
 
 export interface BookDrillDownPaneProps {
   book: string;
@@ -19,12 +20,14 @@ export interface BookDrillDownPaneProps {
   chapters: number[];
   selectedChapter: number | null;
   sortBy: NotesSortMode;
+  sortReversed: boolean;
   showBackButton?: boolean;
   showNewNoteButton?: boolean;
   headerBanner?: React.ReactNode;
   onBack?: () => void;
   onSelectChapter: (chapter: number | null) => void;
-  onToggleSort: () => void;
+  onChangeSort: (sort: NotesSortMode) => void;
+  onChangeSortReversed: (reversed: boolean) => void;
   onNewNote: (book: string) => void;
   onOpenNote: (noteId: string) => void;
   onClearFilters?: () => void;
@@ -36,12 +39,14 @@ export const BookDrillDownPane: React.FC<BookDrillDownPaneProps> = ({
   chapters,
   selectedChapter,
   sortBy,
+  sortReversed,
   showBackButton = false,
   showNewNoteButton = false,
   headerBanner,
   onBack,
   onSelectChapter,
-  onToggleSort,
+  onChangeSort,
+  onChangeSortReversed,
   onNewNote,
   onOpenNote,
   onClearFilters,
@@ -73,37 +78,30 @@ export const BookDrillDownPane: React.FC<BookDrillDownPaneProps> = ({
               >
                 {book}
               </Text>
-              <Text style={styles.countLabel}>
-                {notes.length} {notes.length === 1 ? 'note' : 'notes'}
-              </Text>
             </View>
 
-            <View style={styles.actionsRow}>
+            {showNewNoteButton ? (
               <Pressable
-                testID="drilldown-sort-toggle"
-                onPress={onToggleSort}
+                testID="drilldown-new-note-button"
+                onPress={() => onNewNote(book)}
                 accessibilityRole="button"
-                accessibilityLabel={`Sort notes, currently ${sortBy === 'canonical' ? 'Bible order' : 'Recent'}`}
-                style={({ pressed }) => [styles.sortButton, pressed && styles.pressed]}
+                accessibilityLabel={`New note in ${book}`}
+                style={({ pressed }) => [styles.newButton, pressed && styles.pressed]}
               >
-                <Text style={styles.sortButtonText}>
-                  {sortBy === 'canonical' ? 'Bible order' : 'Recent'}
-                </Text>
+                <Ionicons name="add" size={16} color={colors.bg.base} />
+                <Text style={styles.newButtonText}>New note</Text>
               </Pressable>
+            ) : null}
+          </View>
 
-              {showNewNoteButton ? (
-                <Pressable
-                  testID="drilldown-new-note-button"
-                  onPress={() => onNewNote(book)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`New note in ${book}`}
-                  style={({ pressed }) => [styles.newButton, pressed && styles.pressed]}
-                >
-                  <Ionicons name="add" size={16} color={colors.bg.base} />
-                  <Text style={styles.newButtonText}>New note</Text>
-                </Pressable>
-              ) : null}
-            </View>
+          <View style={styles.sortRow}>
+            <NotesSortRow
+              countLabel={`${notes.length} ${notes.length === 1 ? 'note' : 'notes'}`}
+              sortBy={sortBy}
+              sortReversed={sortReversed}
+              onChangeSort={onChangeSort}
+              onChangeSortReversed={onChangeSortReversed}
+            />
           </View>
 
           {/* Horizontal Chapter Jump Strip */}
@@ -180,7 +178,11 @@ export const BookDrillDownPane: React.FC<BookDrillDownPaneProps> = ({
         }
         renderItem={({ item }) => (
           <View style={styles.cardWrapper}>
-            <NoteCard note={item} onPress={() => onOpenNote(item.id)} />
+            <NoteCard
+              note={item}
+              showCreatedDate={sortBy === 'created'}
+              onPress={() => onOpenNote(item.id)}
+            />
           </View>
         )}
       />
@@ -229,33 +231,6 @@ const styles = StyleSheet.create({
     ...typography.title,
     color: colors.text.primary,
   },
-  countLabel: {
-    ...typography.caption,
-    color: colors.text.secondary,
-    marginTop: 1,
-  },
-  actionsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs + 2,
-    flexShrink: 0,
-  },
-  sortButton: {
-    minHeight: 40,
-    paddingHorizontal: spacing.sm + 2,
-    borderRadius: radii.controls,
-    borderWidth: 1,
-    borderColor: colors.border.hairline,
-    backgroundColor: colors.bg.surface,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  sortButtonText: {
-    ...typography.caption,
-    fontSize: 13,
-    fontWeight: '500',
-    color: colors.text.primary,
-  },
   newButton: {
     minHeight: 40,
     paddingHorizontal: spacing.sm + 4,
@@ -270,6 +245,9 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     color: colors.bg.base,
+  },
+  sortRow: {
+    paddingTop: spacing.sm,
   },
   chapterStrip: {
     flexDirection: 'row',

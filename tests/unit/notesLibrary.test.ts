@@ -209,6 +209,54 @@ describe('notesLibrary', () => {
       expect(romansCh3.map((n) => n.id)).toEqual(['n_rom_3']);
     });
 
+    it('sorts by last edited and by created date independently', () => {
+      const [first, second] = sampleNotes;
+      const editedLater = { ...first, createdAt: 1000, updatedAt: 9000 };
+      const createdLater = { ...second, createdAt: 5000, updatedAt: 6000 };
+      const order = (sortBy: 'recent' | 'created') =>
+        filterAndSortNotes([createdLater, editedLater], {
+          searchQuery: '',
+          tag: null,
+          visibility: 'all',
+          sortBy,
+        }).map((n) => n.id);
+      expect(order('recent')).toEqual([first.id, second.id]);
+      expect(order('created')).toEqual([second.id, first.id]);
+    });
+
+    it('reverses each order but keeps notes outside the canon last', () => {
+      const other = { ...sampleNotes[0], id: 'n_other', passage: { display: 'Topic', books: ['Topic'], segments: [] } };
+      const order = (sortBy: 'recent' | 'created' | 'canonical', sortReversed: boolean) =>
+        filterAndSortNotes([...sampleNotes, other], {
+          searchQuery: '',
+          tag: null,
+          visibility: 'all',
+          sortBy,
+          sortReversed,
+        }).map((n) => n.id);
+      expect(order('canonical', true)).toEqual([
+        'n_rom_8',
+        'n_rom_3',
+        'n_jhn_1',
+        'n_psa_23',
+        'n_gen_1',
+        'n_other',
+      ]);
+      const [a, b] = sampleNotes;
+      const older = { ...a, createdAt: 1000, updatedAt: 9000 };
+      const newer = { ...b, createdAt: 5000, updatedAt: 6000 };
+      const pair = (sortBy: 'recent' | 'created') =>
+        filterAndSortNotes([newer, older], {
+          searchQuery: '',
+          tag: null,
+          visibility: 'all',
+          sortBy,
+          sortReversed: true,
+        }).map((n) => n.id);
+      expect(pair('recent')).toEqual([b.id, a.id]);
+      expect(pair('created')).toEqual([a.id, b.id]);
+    });
+
     it('matches search queries in dynamic section content and tags', () => {
       const res = filterAndSortNotes(sampleNotes, {
         searchQuery: 'sets us free',

@@ -16,7 +16,8 @@ export type ShelfArrangement =
 
 export type BooksDisplayMode = 'shelf' | 'list';
 export type SpineTextDirection = 'down' | 'up';
-export type NotesSortMode = 'recent' | 'canonical';
+/** `recent` means last edited; the id predates `created` and is kept because it is persisted on devices. */
+export type NotesSortMode = 'recent' | 'created' | 'canonical';
 export type VisibilityFilter = 'all' | 'friends' | 'private';
 
 /** What the Notes Browser is currently showing. Split views show books and notes side by side. */
@@ -57,6 +58,8 @@ export interface NotesFilterState {
   tag: string | null;
   visibility: VisibilityFilter;
   sortBy: NotesSortMode;
+  /** Flips the default direction (newest first, or first to last in the Bible). */
+  sortReversed?: boolean;
 }
 
 export interface BookLibraryEntry {
@@ -92,6 +95,31 @@ export const SHELF_ARRANGEMENT_OPTIONS: ReadonlyArray<{
   { id: 'volume', label: 'Most studied' },
   { id: 'alphabetical', label: 'A–Z' },
 ];
+
+export const NOTES_SORT_OPTIONS: ReadonlyArray<{ id: NotesSortMode; label: string }> = [
+  { id: 'recent', label: 'Last edited' },
+  { id: 'created', label: 'Created' },
+  { id: 'canonical', label: 'Bible order' },
+];
+
+export function isNotesSortMode(value: unknown): value is NotesSortMode {
+  return NOTES_SORT_OPTIONS.some((opt) => opt.id === value);
+}
+
+export function getSortLabel(sort: NotesSortMode): string {
+  return NOTES_SORT_OPTIONS.find((opt) => opt.id === sort)!.label;
+}
+
+export function getSortDirectionLabel(sort: NotesSortMode, reversed: boolean): string {
+  if (sort === 'canonical') return reversed ? 'Last to first' : 'First to last';
+  return reversed ? 'Oldest first' : 'Newest first';
+}
+
+/** Next mode for the one-tap sort buttons, wrapping at the end. */
+export function getNextSortMode(sort: NotesSortMode): NotesSortMode {
+  const index = NOTES_SORT_OPTIONS.findIndex((opt) => opt.id === sort);
+  return NOTES_SORT_OPTIONS[(index + 1) % NOTES_SORT_OPTIONS.length].id;
+}
 
 /** Vertical interior pixels reserved for top rule/pips and bottom count badge on a spine. */
 export const SPINE_CHROME_RESERVE = 48;
@@ -149,6 +177,10 @@ export function getBookGenreByIndex(canonicalOrder: number): BookGenre {
 export function getNoteTimestampMs(note: Partial<Note> | any): number {
   const raw = note?.updatedAt ?? note?.updated_at ?? note?.createdAt ?? note?.created_at;
   return parseTimestampMs(raw);
+}
+
+export function getNoteCreatedMs(note: Partial<Note>): number {
+  return parseTimestampMs(note.createdAt ?? note.created_at);
 }
 
 export function parseTimestampMs(raw: any): number {
@@ -326,15 +358,28 @@ export function filterAndSortNotes(
     return true;
   });
 
+  const direction = filters.sortReversed ? -1 : 1;
+
   return [...filtered].sort((a, b) => {
     if (filters.sortBy === 'canonical') {
       const locA = getCanonicalLocation(a, targetBookCanon);
       const locB = getCanonicalLocation(b, targetBookCanon);
-      if (locA.bookOrder !== locB.bookOrder) return locA.bookOrder - locB.bookOrder;
-      if (locA.chapter !== locB.chapter) return locA.chapter - locB.chapter;
-      if (locA.verse !== locB.verse) return locA.verse - locB.verse;
+      const unknownA = locA.bookOrder === 999;
+      const unknownB = locB.bookOrder === 999;
+      // Notes outside the canon stay last in both directions.
+      if (unknownA !== unknownB) return unknownA ? 1 : -1;
+      const byPlace =
+        locA.bookOrder - locB.bookOrder ||
+        locA.chapter - locB.chapter ||
+        locA.verse - locB.verse;
+      if (byPlace !== 0) return byPlace * direction;
+      return getNoteTimestampMs(b) - getNoteTimestampMs(a);
     }
-    return getNoteTimestampMs(b) - getNoteTimestampMs(a);
+    const byEdited = getNoteTimestampMs(b) - getNoteTimestampMs(a);
+    if (filters.sortBy === 'created') {
+      return (getNoteCreatedMs(b) - getNoteCreatedMs(a) || byEdited) * direction;
+    }
+    return byEdited * direction;
   });
 }
 

@@ -18,6 +18,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, radii, typography } from '../../constants/theme';
 import {
+  NOTES_SORT_OPTIONS,
   NotesSortMode,
   NotesView,
   NotesViewSetting,
@@ -26,6 +27,7 @@ import {
   ShelfArrangement,
   SpineTextDirection,
   VisibilityFilter,
+  getSortDirectionLabel,
 } from '../../utils/notesLibrary';
 
 export interface NotesFilterSheetProps {
@@ -34,6 +36,7 @@ export interface NotesFilterSheetProps {
   /** Names the current view in the header, e.g. "your bookshelf" or "Romans". */
   viewLabel: string;
   sortBy: NotesSortMode;
+  sortReversed: boolean;
   shelfArrangement: ShelfArrangement;
   spineDirection: SpineTextDirection;
   visibility: VisibilityFilter;
@@ -41,6 +44,7 @@ export interface NotesFilterSheetProps {
   tagCounts: Array<[string, number]>;
   onClose: () => void;
   onChangeSort: (sort: NotesSortMode) => void;
+  onChangeSortReversed: (reversed: boolean) => void;
   onChangeArrangement: (arrangement: ShelfArrangement) => void;
   onChangeSpineDirection: (dir: SpineTextDirection) => void;
   onChangeVisibility: (vis: VisibilityFilter) => void;
@@ -53,6 +57,7 @@ export const NotesFilterSheet: React.FC<NotesFilterSheetProps> = ({
   view,
   viewLabel,
   sortBy,
+  sortReversed,
   shelfArrangement,
   spineDirection,
   visibility,
@@ -60,6 +65,7 @@ export const NotesFilterSheet: React.FC<NotesFilterSheetProps> = ({
   tagCounts,
   onClose,
   onChangeSort,
+  onChangeSortReversed,
   onChangeArrangement,
   onChangeSpineDirection,
   onChangeVisibility,
@@ -119,11 +125,8 @@ export const NotesFilterSheet: React.FC<NotesFilterSheetProps> = ({
             {shows('sort') ? (
               <View style={styles.sectionBlock}>
                 <Text style={styles.sectionLabel}>Sort notes</Text>
-                <View style={styles.twoColRow}>
-                  {[
-                    { id: 'recent' as const, label: 'Most recent' },
-                    { id: 'canonical' as const, label: 'Bible order' },
-                  ].map((opt) => {
+                <View style={styles.threeColRow}>
+                  {NOTES_SORT_OPTIONS.map((opt) => {
                     const active = sortBy === opt.id;
                     return (
                       <Pressable
@@ -141,6 +144,30 @@ export const NotesFilterSheet: React.FC<NotesFilterSheetProps> = ({
                           ]}
                         >
                           {opt.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <View style={[styles.twoColRow, styles.directionRow]}>
+                  {[false, true].map((reversed) => {
+                    const active = sortReversed === reversed;
+                    return (
+                      <Pressable
+                        key={String(reversed)}
+                        testID={`filter-sort-direction-${reversed ? 'reversed' : 'default'}`}
+                        onPress={() => onChangeSortReversed(reversed)}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                        style={[styles.optionBtn, active && styles.optionBtnActive]}
+                      >
+                        <Text
+                          style={[
+                            styles.optionText,
+                            active && styles.optionTextActive,
+                          ]}
+                        >
+                          {getSortDirectionLabel(sortBy, reversed)}
                         </Text>
                       </Pressable>
                     );
@@ -420,6 +447,9 @@ const styles = StyleSheet.create({
   twoColRow: {
     flexDirection: 'row',
     gap: spacing.sm,
+  },
+  directionRow: {
+    marginTop: spacing.sm,
   },
   threeColRow: {
     flexDirection: 'row',

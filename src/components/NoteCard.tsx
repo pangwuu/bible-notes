@@ -13,15 +13,17 @@ import {
   formatCompositionAccessibilitySummary,
 } from '../utils/noteComposition';
 import { NoteCompositionSpine } from './NoteCompositionSpine';
-import { formatShortNoteDate } from '../utils/notesLibrary';
+import { formatShortNoteDate, getNoteCreatedMs, getNoteTimestampMs } from '../utils/notesLibrary';
 
 export interface NoteCardProps {
   note: Note;
   onPress: () => void;
+  /** Show when the note was created instead of when it was last edited. */
+  showCreatedDate?: boolean;
   style?: any;
 }
 
-export const NoteCard: React.FC<NoteCardProps> = ({ note, onPress, style }) => {
+export const NoteCard: React.FC<NoteCardProps> = ({ note, onPress, showCreatedDate = false, style }) => {
   // Determine preview snippet from actual user content
   let rawSnippet = '';
 
@@ -66,7 +68,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({ note, onPress, style }) => {
     : 'Scripture Note';
 
   const dateLabel = formatShortNoteDate(
-    note.updatedAt ?? note.updated_at ?? note.createdAt ?? note.created_at
+    showCreatedDate ? getNoteCreatedMs(note) : getNoteTimestampMs(note)
   );
 
   const accessibilityLabel = compositionSummary
