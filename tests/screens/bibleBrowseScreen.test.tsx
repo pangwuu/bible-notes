@@ -175,4 +175,30 @@ describe('BibleBrowseScreen', () => {
       }),
     });
   });
+
+  test('jumps to a typed reference, stops at both ends of the Bible, and returns to the books', async () => {
+    const screen = await render(
+      <PaperProvider>
+        <BibleBrowseScreen />
+      </PaperProvider>
+    );
+    const go = async (reference: string) => {
+      const search = screen.getByLabelText('Search books or passages');
+      await fireEvent.changeText(search, reference);
+      await fireEvent(search, 'submitEditing');
+    };
+
+    await go('not a passage');
+    expect(screen.queryByTestId('bible-reader')).toBeNull();
+
+    await go('Revelation 22');
+    expect(mockReaderProps.passage.segments[0]).toMatchObject({ book: 'Revelation', endVerse: 21 });
+    expect(screen.getByLabelText('Next chapter').props.accessibilityState.disabled).toBe(true);
+    await fireEvent.press(screen.getByLabelText('Next chapter'));
+    expect(screen.getByLabelText('Back to books, Revelation 22')).toBeTruthy();
+
+    await fireEvent.press(screen.getByLabelText('Back to books, Revelation 22'));
+    await go('Genesis 1');
+    expect(screen.getByLabelText('Previous chapter').props.accessibilityState.disabled).toBe(true);
+  });
 });

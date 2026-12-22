@@ -123,4 +123,62 @@ describe('RecentlyDeletedScreen', () => {
     });
     await waitFor(() => expect(screen.queryByText('Hope in waiting')).toBeNull());
   });
+
+  const show = () =>
+    render(
+      <PaperProvider>
+        <RecentlyDeletedScreen />
+      </PaperProvider>
+    );
+  const confirmDestructive = async () => {
+    const buttons = (Alert.alert as jest.Mock).mock.calls.at(-1)[2];
+    await act(async () => buttons.find((b: any) => b.style === 'destructive').onPress());
+  };
+
+  test('keeps the note listed and says so when restoring or deleting fails', async () => {
+    (Alert.alert as jest.Mock).mockImplementation(() => {});
+    (notesService.getDeletedNotes as jest.Mock).mockResolvedValue(deleted);
+    (notesService.restoreNote as jest.Mock).mockRejectedValue(new Error('offline'));
+    (notesService.permanentlyDeleteNote as jest.Mock).mockRejectedValue(new Error('offline'));
+    const screen = await show();
+
+    await fireEvent.press(await screen.findByLabelText('Restore Hope in waiting'));
+    expect(Alert.alert).toHaveBeenLastCalledWith('Error', expect.stringContaining("Couldn't restore"));
+
+    await fireEvent.press(screen.getByLabelText('Delete Hope in waiting forever'));
+    await confirmDestructive();
+    expect(Alert.alert).toHaveBeenLastCalledWith('Error', expect.stringContaining("Couldn't delete"));
+    expect(screen.getByText('Hope in waiting')).toBeTruthy();
+  });
+
+  test('emptying keeps only the notes that could not be deleted', async () => {
+    (Alert.alert as jest.Mock).mockImplementation(() => {});
+    (notesService.getDeletedNotes as jest.Mock).mockResolvedValue([
+      ...deleted,
+      { ...deleted[0], id: 'n2', title: 'Stuck note' },
+    ]);
+    (notesService.permanentlyDeleteNote as jest.Mock).mockImplementation((id) =>
+      id === 'n2' ? Promise.reject(new Error('offline')) : Promise.resolve()
+    );
+    const screen = await show();
+    await screen.findByText('Stuck note');
+
+    const header = await render(
+      <PaperProvider>{mockSetOptions.mock.calls.at(-1)[0].headerRight()}</PaperProvider>
+    );
+    await fireEvent.press(header.getByLabelText('Empty Recently Deleted'));
+    expect(notesService.permanentlyDeleteNote).not.toHaveBeenCalled();
+    await confirmDestructive();
+
+    expect(screen.queryByText('Hope in waiting')).toBeNull();
+    expect(screen.getByText('Stuck note')).toBeTruthy();
+    expect(Alert.alert).toHaveBeenLastCalledWith('Error', expect.stringContaining("1 couldn't be deleted"));
+  });
+
+  test('a failed load is not shown as an empty list', async () => {
+    (notesService.getDeletedNotes as jest.Mock).mockRejectedValue(new Error('offline'));
+    const screen = await show();
+    expect(await screen.findByText(/Couldn't load deleted notes/)).toBeTruthy();
+    expect(screen.queryByText('Nothing here')).toBeNull();
+  });
 });

@@ -14,4 +14,8 @@ module.exports = {
   ],
   testMatch: ['<rootDir>/tests/**/*.test.[jt]s?(x)'],
   testEnvironment: 'node',
+  collectCoverageFrom: ['src/**/*.{ts,tsx}', 'app/**/*.{ts,tsx}'],
+  coverageThreshold: {
+    global: { statements: 81, branches: 71, functions: 76, lines: 83 },
+  },
 };

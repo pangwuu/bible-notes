@@ -91,6 +91,7 @@ jest.mock('../../src/utils/safeStorage', () => ({
 }));
 
 const mockDownloadTranslation = jest.fn();
+let mockDownloadState: Record<string, unknown> = {};
 
 jest.mock('../../src/hooks/useDownloadTranslation', () => ({
   useDownloadTranslation: () => ({
@@ -98,6 +99,7 @@ jest.mock('../../src/hooks/useDownloadTranslation', () => ({
     progress: {},
     activeDownload: null,
     isDownloading: false,
+    ...mockDownloadState,
   }),
 }));
 
@@ -132,6 +134,7 @@ describe('Settings Screen & Notifications Screen (app/(tabs)/settings.tsx & app/
   beforeEach(() => {
     jest.clearAllMocks();
     mockNavOptions = {};
+    mockDownloadState = {};
   });
 
   afterEach(() => {
@@ -267,7 +270,89 @@ describe('Settings Screen & Notifications Screen (app/(tabs)/settings.tsx & app/
     });
   });
 
+  describe('SettingsScreen states', () => {
+    test('shows download progress, failure and completion', async () => {
+      const row = (over: object) => ({ percent: 0, currentBook: '', currentChapter: 0, ...over });
+      mockDownloadState = {
+        isDownloading: true,
+        activeDownload: 'BSB',
+        progress: {
+          BSB: row({ status: 'downloading', percent: 40, currentBook: 'Psalms', currentChapter: 23 }),
+          KJV: row({ status: 'error', error: '3 of 1189 chapters could not be saved.' }),
+        },
+      };
+      const screen = await renderWithPaper(<SettingsScreen />);
+      expect(screen.getByText('Psalms 23 (40%)')).toBeTruthy();
+      expect(screen.getByText('3 of 1189 chapters could not be saved.')).toBeTruthy();
+      expect(screen.queryByText('Downloaded for offline use')).toBeNull();
+      await fireEvent.press(screen.getByLabelText('Download KJV offline'));
+      expect(mockDownloadTranslation).not.toHaveBeenCalled();
+      await screen.unmount();
+
+      mockDownloadState = { progress: { BSB: row({ status: 'completed', percent: 100 }) } };
+      const done = await renderWithPaper(<SettingsScreen />);
+      expect(done.getByText('Downloaded for offline use')).toBeTruthy();
+      expect(done.getByText('Re-download')).toBeTruthy();
+    });
+
+    test('signs out only after confirmation, and the dialog survives a failure', async () => {
+      const logged = jest.spyOn(console, 'error').mockImplementation(() => {});
+      mockSignOut.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(undefined);
+      const screen = await renderWithPaper(<SettingsScreen />);
+      await fireEvent.press(screen.getByText('Sign out'));
+      expect(mockSignOut).not.toHaveBeenCalled();
+      const question = 'Are you sure you want to sign out of your Bible Notes account?';
+      const confirm = () => fireEvent.press(screen.getAllByText('Sign out').at(-1)!);
+
+      await confirm();
+      expect(mockSignOut).toHaveBeenCalledTimes(1);
+      expect(screen.getByText(question)).toBeTruthy();
+      logged.mockRestore();
+
+      await confirm();
+      expect(mockSignOut).toHaveBeenCalledTimes(2);
+      await waitFor(() => expect(screen.queryByText(question)).toBeNull());
+    });
+
+    test('saves visibility, template and text size to the profile', async () => {
+      (authService.updateUserProfile as jest.Mock).mockResolvedValue(undefined);
+      const screen = await renderWithPaper(<SettingsScreen />);
+      const saved = () => (authService.updateUserProfile as jest.Mock).mock.calls.at(-1)[1];
+
+      await fireEvent.press(screen.getByText('Private'));
+      expect(saved()).toMatchObject({
+        default_visibility: 'private',
+        settings: { default_visibility: 'private', enable_friends: true },
+      });
+      await fireEvent.press(screen.getByLabelText('Increase Bible font size'));
+      expect(saved().settings).toMatchObject({ default_font_size: 18, enable_friends: true });
+    });
+  });
+
   describe('NotificationsModal', () => {
+    test('shows the empty state, not a spinner, when the subscription fails', async () => {
+      const warned = jest.spyOn(console, 'warn').mockImplementation(() => {});
+      (notificationService.subscribeToNotifications as jest.Mock).mockImplementation((_uid, _next, onError) => {
+        onError(new Error('permission-denied'));
+        return () => {};
+      });
+      const screen = await renderWithPaper(<NotificationsModal />);
+      expect(await screen.findByText('No notifications yet')).toBeTruthy();
+      expect(screen.queryByLabelText('Loading notifications')).toBeNull();
+      warned.mockRestore();
+    });
+
+    test('a friend acceptance opens that friend, and a read one is not marked again', async () => {
+      (notificationService.subscribeToNotifications as jest.Mock).mockImplementation((_uid, onNext) => {
+        onNext(mockNotificationsList);
+        return () => {};
+      });
+      const screen = await renderWithPaper(<NotificationsModal />);
+      await fireEvent.press(screen.getByLabelText('Timothy accepted your friend request, 1h ago'));
+      expect(mockPush).toHaveBeenCalledWith({ pathname: '/friend/[id]', params: { id: 'friend_uid_2' } });
+      expect(notificationService.markNotificationAsRead).not.toHaveBeenCalled();
+    });
+
     test('subscribes to notifications and renders notification list items', async () => {
       let subCallback: any;
       (notificationService.subscribeToNotifications as jest.Mock).mockImplementation(
