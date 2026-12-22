@@ -28,7 +28,7 @@ import EmptyState from '../../src/components/EmptyState';
 import AddNoteFAB from '../../src/components/AddNoteFAB';
 import { NoteDraft, listNewNoteDrafts, clearDraft } from '../../src/services/noteDraftStore';
 import { onNotesChanged } from '../../src/state/noteTrash';
-import { useDesktopPointer } from '../../src/hooks/useDesktopPointer';
+import { useBrowserPointer } from '../../src/hooks/useBrowserPointer';
 import { useNotesBrowserPreferences } from '../../src/hooks/useNotesBrowserPreferences';
 import {
   NotesView,
@@ -53,7 +53,7 @@ export default function NotesBrowserScreen() {
   const { user } = useAuth();
   const { width } = useWindowDimensions();
   const isWide = width >= 768;
-  const hasDesktopPointer = useDesktopPointer();
+  const browserPointer = useBrowserPointer();
 
   const {
     booksDisplayMode,
@@ -431,7 +431,7 @@ export default function NotesBrowserScreen() {
       <ResizableSplit
         windowWidth={width}
         savedWidth={railWidth}
-        resizable={hasDesktopPointer}
+        pointer={browserPointer}
         onChangeWidth={setRailWidth}
         rail={
           <ScrollView

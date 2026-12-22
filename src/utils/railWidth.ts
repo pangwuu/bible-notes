@@ -4,6 +4,9 @@ export const RAIL_MIN_WIDTH = 280;
 /** Room the notes list always keeps, however far the rail is dragged. */
 export const NOTES_PANE_MIN_WIDTH = 440;
 
+/** Below this, a touch screen has too little spare width for resizing to be worthwhile. */
+export const TOUCH_RESIZE_MIN_WINDOW = 1000;
+
 export function defaultRailWidth(windowWidth: number): number {
   return Math.min(440, Math.max(320, Math.round(windowWidth * 0.42)));
 }

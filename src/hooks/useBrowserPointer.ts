@@ -1,12 +1,14 @@
 import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 
-const DESKTOP_POINTER_QUERY = '(hover: hover) and (pointer: fine)';
+export type BrowserPointer = 'mouse' | 'touch';
+
+const MOUSE_QUERY = '(hover: hover) and (pointer: fine)';
 
 function getQuery(): MediaQueryList | null {
   if (Platform.OS !== 'web') return null;
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return null;
-  return window.matchMedia(DESKTOP_POINTER_QUERY);
+  return window.matchMedia(MOUSE_QUERY);
 }
 
 function subscribe(onChange: () => void): () => void {
@@ -15,13 +17,15 @@ function subscribe(onChange: () => void): () => void {
   return () => query?.removeEventListener('change', onChange);
 }
 
-const getSnapshot = () => getQuery()?.matches ?? false;
-const getServerSnapshot = () => false;
+function getSnapshot(): BrowserPointer | null {
+  const query = getQuery();
+  if (!query) return null;
+  return query.matches ? 'mouse' : 'touch';
+}
 
-/**
- * True in a browser whose main input is a mouse or trackpad. Screen width can't
- * tell a landscape tablet from a laptop, so this asks about the pointer instead.
- */
-export function useDesktopPointer(): boolean {
+const getServerSnapshot = () => null;
+
+/** The browser's main input, where trackpads count as a mouse. Null in the native app. */
+export function useBrowserPointer(): BrowserPointer | null {
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }

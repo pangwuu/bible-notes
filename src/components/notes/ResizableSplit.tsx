@@ -1,27 +1,33 @@
 /**
  * ResizableSplit — Bookshelf rail beside the notes pane, with a draggable divider
- * on desktop. The in-progress width lives here rather than in the screen, so a drag
+ * in the browser. A mouse can grab the whole line; on touch only the area around the
+ * grip is live, so it doesn't block note taps or shelf swipes. The in-progress width lives here rather than in the screen, so a drag
  * re-renders only this wrapper and not every spine and note card.
  */
 
 import React, { useRef, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { colors } from '../../constants/theme';
+import type { BrowserPointer } from '../../hooks/useBrowserPointer';
 import {
   RAIL_MIN_WIDTH,
+  TOUCH_RESIZE_MIN_WINDOW,
   clampRailWidth,
   defaultRailWidth,
   maxRailWidth,
 } from '../../utils/railWidth';
 
 const KEYBOARD_STEP = 24;
-const HANDLE_WIDTH = 13;
+/** Movement below this is a click or tap, not a drag. */
+const DRAG_THRESHOLD = 4;
+const DOUBLE_TAP_MS = 350;
 
 export interface ResizableSplitProps {
   windowWidth: number;
   /** The user's chosen rail width, or null to follow the default. */
   savedWidth: number | null;
-  resizable: boolean;
+  /** The browser's main input, or null where the split can't be resized. */
+  pointer: BrowserPointer | null;
   onChangeWidth: (width: number | null) => void;
   rail: React.ReactNode;
   children: React.ReactNode;
@@ -30,16 +36,19 @@ export interface ResizableSplitProps {
 export const ResizableSplit: React.FC<ResizableSplitProps> = ({
   windowWidth,
   savedWidth,
-  resizable,
+  pointer,
   onChangeWidth,
   rail,
   children,
 }) => {
-  const drag = useRef<{ startX: number; startWidth: number } | null>(null);
+  const drag = useRef<{ pointerId: number; startX: number; startWidth: number } | null>(null);
+  const lastTapAt = useRef(0);
   const [dragWidth, setDragWidth] = useState<number | null>(null);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
 
+  const resizable =
+    pointer === 'mouse' || (pointer === 'touch' && windowWidth >= TOUCH_RESIZE_MIN_WINDOW);
   const settledWidth =
     resizable && savedWidth !== null
       ? clampRailWidth(savedWidth, windowWidth)
@@ -49,8 +58,17 @@ export const ResizableSplit: React.FC<ResizableSplitProps> = ({
 
   const endDrag = () => {
     drag.current = null;
-    if (dragWidth !== null) onChangeWidth(dragWidth);
-    setDragWidth(null);
+    if (dragWidth !== null) {
+      lastTapAt.current = 0;
+      onChangeWidth(dragWidth);
+      setDragWidth(null);
+      return;
+    }
+    // Timed by hand because browsers disagree on reporting double-taps.
+    const now = Date.now();
+    const isDoubleTap = now - lastTapAt.current < DOUBLE_TAP_MS;
+    lastTapAt.current = isDoubleTap ? 0 : now;
+    if (isDoubleTap) onChangeWidth(null);
   };
 
   const handleKeyDown = (e: any) => {
@@ -77,21 +95,18 @@ export const ResizableSplit: React.FC<ResizableSplitProps> = ({
     onPointerEnter: () => setHovered(true),
     onPointerLeave: () => setHovered(false),
     onPointerDown: (e: any) => {
-      if (e.button !== 0) return;
+      if (e.button !== 0 || drag.current) return;
       // Capture keeps the drag alive when the cursor outruns the narrow handle.
       e.currentTarget.setPointerCapture(e.pointerId);
-      drag.current = { startX: e.clientX, startWidth: railWidth };
+      drag.current = { pointerId: e.pointerId, startX: e.clientX, startWidth: railWidth };
     },
     onPointerMove: (e: any) => {
-      if (!drag.current) return;
+      if (!drag.current || drag.current.pointerId !== e.pointerId) return;
       const { startX, startWidth } = drag.current;
-      if (dragWidth === null && e.clientX === startX) return;
+      if (dragWidth === null && Math.abs(e.clientX - startX) < DRAG_THRESHOLD) return;
       setDragWidth(clampRailWidth(startWidth + e.clientX - startX, windowWidth));
     },
     onLostPointerCapture: endDrag,
-    onClick: (e: any) => {
-      if (e.detail === 2) onChangeWidth(null);
-    },
     onKeyDown: handleKeyDown,
     onFocus: (e: any) => setFocused(e.currentTarget.matches(':focus-visible')),
     onBlur: () => setFocused(false),
@@ -106,9 +121,24 @@ export const ResizableSplit: React.FC<ResizableSplitProps> = ({
         {rail}
       </View>
       {resizable ? (
-        <View testID="notes-rail-resizer" {...handleProps} style={[styles.handle, webHandleStyle]}>
-          <View style={[styles.line, highlighted && styles.highlighted]} />
-          <View style={[styles.grip, highlighted && styles.highlighted]} />
+        <View style={[styles.line, highlighted && styles.highlighted]}>
+          <View
+            testID="notes-rail-resizer"
+            {...handleProps}
+            style={[
+              styles.handle,
+              pointer === 'touch' ? styles.handleTouch : styles.handleMouse,
+              webHandleStyle,
+            ]}
+          >
+            <View
+              style={[
+                styles.grip,
+                pointer === 'touch' && styles.gripTouch,
+                highlighted && styles.highlighted,
+              ]}
+            />
+          </View>
         </View>
       ) : null}
       <View style={styles.main}>{children}</View>
@@ -138,19 +168,24 @@ const styles = StyleSheet.create({
     borderRightColor: colors.border.hairline,
   },
   handle: {
-    width: HANDLE_WIDTH,
-    // Overlaps both panes so the grab area is wide while the layout only gives up 1px.
-    marginHorizontal: -(HANDLE_WIDTH - 1) / 2,
-    zIndex: 1,
+    flexShrink: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  handleMouse: {
+    width: 13,
+    height: '100%',
+  },
+  handleTouch: {
+    width: 44,
+    height: 96,
+  },
+  // The handle overflows this line on both sides, so the layout only gives up 1px.
   line: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    left: (HANDLE_WIDTH - 1) / 2,
     width: 1,
+    zIndex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: colors.border.hairline,
   },
   grip: {
@@ -158,6 +193,12 @@ const styles = StyleSheet.create({
     height: 36,
     borderRadius: 3,
     backgroundColor: colors.text.disabled,
+  },
+  gripTouch: {
+    width: 7,
+    height: 52,
+    borderRadius: 4,
+    backgroundColor: colors.text.secondary,
   },
   highlighted: {
     backgroundColor: colors.accent.keyIdea,
