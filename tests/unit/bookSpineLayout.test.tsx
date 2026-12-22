@@ -129,11 +129,13 @@ describe('Small-device book name overflow protection (320px & 375px)', () => {
           chapters={[1, 2, 4]}
           selectedChapter={null}
           sortBy="canonical"
+          sortReversed={false}
           showBackButton
           showNewNoteButton
           onBack={jest.fn()}
           onSelectChapter={jest.fn()}
-          onToggleSort={jest.fn()}
+          onChangeSort={jest.fn()}
+          onChangeSortReversed={jest.fn()}
           onNewNote={jest.fn()}
           onOpenNote={jest.fn()}
         />

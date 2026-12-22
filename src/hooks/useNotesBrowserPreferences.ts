@@ -16,6 +16,7 @@ export const NOTES_PREF_KEYS = {
   booksDisplayMode: 'notes_books_display_mode',
   shelfArrangement: 'notes_shelf_arrangement',
   sortBy: 'notes_sort_by',
+  sortReversed: 'notes_sort_reversed',
   spineTextDirection: 'notes_spine_text_direction',
 } as const;
 
@@ -31,6 +32,7 @@ export function useNotesBrowserPreferences() {
   const [booksDisplayMode, setBooksDisplayModeState] = useState<BooksDisplayMode>('shelf');
   const [shelfArrangement, setShelfArrangementState] = useState<ShelfArrangement>('testament');
   const [sortBy, setSortByState] = useState<NotesSortMode>('recent');
+  const [sortReversed, setSortReversedState] = useState<boolean>(false);
   const [spineTextDirection, setSpineTextDirectionState] = useState<SpineTextDirection>('down');
 
   useEffect(() => {
@@ -39,9 +41,10 @@ export function useNotesBrowserPreferences() {
       safeStorage.getItem(NOTES_PREF_KEYS.booksDisplayMode),
       safeStorage.getItem(NOTES_PREF_KEYS.shelfArrangement),
       safeStorage.getItem(NOTES_PREF_KEYS.sortBy),
+      safeStorage.getItem(NOTES_PREF_KEYS.sortReversed),
       safeStorage.getItem(NOTES_PREF_KEYS.spineTextDirection),
     ])
-      .then(([display, arrangement, sort, direction]) => {
+      .then(([display, arrangement, sort, reversed, direction]) => {
         if (!mounted) return;
         if (display === 'shelf' || display === 'list') {
           setBooksDisplayModeState(display);
@@ -52,6 +55,7 @@ export function useNotesBrowserPreferences() {
         if (isNotesSortMode(sort)) {
           setSortByState(sort);
         }
+        setSortReversedState(reversed === 'true');
         if (direction === 'down' || direction === 'up') {
           setSpineTextDirectionState(direction);
         }
@@ -72,10 +76,21 @@ export function useNotesBrowserPreferences() {
     safeStorage.setItem(NOTES_PREF_KEYS.shelfArrangement, arrangement).catch(() => {});
   }, []);
 
-  const setSortBy = useCallback((sort: NotesSortMode) => {
-    setSortByState(sort);
-    safeStorage.setItem(NOTES_PREF_KEYS.sortBy, sort).catch(() => {});
+  const setSortReversed = useCallback((reversed: boolean) => {
+    setSortReversedState(reversed);
+    safeStorage.setItem(NOTES_PREF_KEYS.sortReversed, String(reversed)).catch(() => {});
   }, []);
+
+  /** Changing the order returns to its default direction. */
+  const setSortBy = useCallback(
+    (sort: NotesSortMode) => {
+      if (sort === sortBy) return;
+      setSortByState(sort);
+      safeStorage.setItem(NOTES_PREF_KEYS.sortBy, sort).catch(() => {});
+      setSortReversed(false);
+    },
+    [sortBy, setSortReversed]
+  );
 
   const setSpineTextDirection = useCallback((direction: SpineTextDirection) => {
     setSpineTextDirectionState(direction);
@@ -89,6 +104,8 @@ export function useNotesBrowserPreferences() {
     setShelfArrangement,
     sortBy,
     setSortBy,
+    sortReversed,
+    setSortReversed,
     spineTextDirection,
     setSpineTextDirection,
   };

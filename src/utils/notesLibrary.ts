@@ -58,6 +58,8 @@ export interface NotesFilterState {
   tag: string | null;
   visibility: VisibilityFilter;
   sortBy: NotesSortMode;
+  /** Flips the default direction (newest first, or first to last in the Bible). */
+  sortReversed?: boolean;
 }
 
 export interface BookLibraryEntry {
@@ -106,6 +108,11 @@ export function isNotesSortMode(value: unknown): value is NotesSortMode {
 
 export function getSortLabel(sort: NotesSortMode): string {
   return NOTES_SORT_OPTIONS.find((opt) => opt.id === sort)!.label;
+}
+
+export function getSortDirectionLabel(sort: NotesSortMode, reversed: boolean): string {
+  if (sort === 'canonical') return reversed ? 'Last to first' : 'First to last';
+  return reversed ? 'Oldest first' : 'Newest first';
 }
 
 /** Next mode for the one-tap sort buttons, wrapping at the end. */
@@ -351,19 +358,28 @@ export function filterAndSortNotes(
     return true;
   });
 
+  const direction = filters.sortReversed ? -1 : 1;
+
   return [...filtered].sort((a, b) => {
     if (filters.sortBy === 'canonical') {
       const locA = getCanonicalLocation(a, targetBookCanon);
       const locB = getCanonicalLocation(b, targetBookCanon);
-      if (locA.bookOrder !== locB.bookOrder) return locA.bookOrder - locB.bookOrder;
-      if (locA.chapter !== locB.chapter) return locA.chapter - locB.chapter;
-      if (locA.verse !== locB.verse) return locA.verse - locB.verse;
+      const unknownA = locA.bookOrder === 999;
+      const unknownB = locB.bookOrder === 999;
+      // Notes outside the canon stay last in both directions.
+      if (unknownA !== unknownB) return unknownA ? 1 : -1;
+      const byPlace =
+        locA.bookOrder - locB.bookOrder ||
+        locA.chapter - locB.chapter ||
+        locA.verse - locB.verse;
+      if (byPlace !== 0) return byPlace * direction;
+      return getNoteTimestampMs(b) - getNoteTimestampMs(a);
     }
+    const byEdited = getNoteTimestampMs(b) - getNoteTimestampMs(a);
     if (filters.sortBy === 'created') {
-      const byCreated = getNoteCreatedMs(b) - getNoteCreatedMs(a);
-      if (byCreated !== 0) return byCreated;
+      return (getNoteCreatedMs(b) - getNoteCreatedMs(a) || byEdited) * direction;
     }
-    return getNoteTimestampMs(b) - getNoteTimestampMs(a);
+    return byEdited * direction;
   });
 }
 

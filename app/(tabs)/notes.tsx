@@ -37,12 +37,11 @@ import {
   filterAndSortNotes,
   getNoteChapters,
   getTagCounts,
-  getNextSortMode,
-  getSortLabel,
 } from '../../src/utils/notesLibrary';
 import BookshelfView from '../../src/components/notes/BookshelfView';
 import BookIndexList from '../../src/components/notes/BookIndexList';
 import BookDrillDownPane from '../../src/components/notes/BookDrillDownPane';
+import NotesSortRow from '../../src/components/notes/NotesSortRow';
 import NotesFilterSheet from '../../src/components/notes/NotesFilterSheet';
 import ActiveFilterChips from '../../src/components/notes/ActiveFilterChips';
 
@@ -61,6 +60,8 @@ export default function NotesBrowserScreen() {
     setShelfArrangement,
     sortBy,
     setSortBy,
+    sortReversed,
+    setSortReversed,
     spineTextDirection,
     setSpineTextDirection,
   } = useNotesBrowserPreferences();
@@ -123,8 +124,9 @@ export default function NotesBrowserScreen() {
       tag: selectedTag,
       visibility: selectedVisibility,
       sortBy,
+      sortReversed,
     }),
-    [searchQuery, selectedTag, selectedVisibility, sortBy]
+    [searchQuery, selectedTag, selectedVisibility, sortBy, sortReversed]
   );
 
   const filteredNotes = useMemo(
@@ -298,6 +300,19 @@ export default function NotesBrowserScreen() {
       ))}
     </>
   );
+
+  const renderSortRow = () =>
+    filteredNotes.length > 0 ? (
+      <NotesSortRow
+        countLabel={`${filteredNotes.length} ${isSearching ? 'matching ' : ''}${
+          filteredNotes.length === 1 ? 'note' : 'notes'
+        }`}
+        sortBy={sortBy}
+        sortReversed={sortReversed}
+        onChangeSort={setSortBy}
+        onChangeSortReversed={setSortReversed}
+      />
+    ) : null;
 
   const renderSkeletons = () => (
     <View
@@ -547,11 +562,13 @@ export default function NotesBrowserScreen() {
               chapters={bookChapters}
               selectedChapter={selectedChapter}
               sortBy={sortBy}
+              sortReversed={sortReversed}
               showBackButton={false}
               showNewNoteButton
               headerBanner={renderStatusAndDrafts()}
               onSelectChapter={setSelectedChapter}
-              onToggleSort={() => setSortBy(getNextSortMode(sortBy))}
+              onChangeSort={setSortBy}
+              onChangeSortReversed={setSortReversed}
               onNewNote={handleNewNote}
               onOpenNote={handleOpenNote}
               onClearFilters={handleClearFilters}
@@ -565,35 +582,19 @@ export default function NotesBrowserScreen() {
                 <View style={styles.wideListHeader}>
                   {renderStatusAndDrafts()}
                   <View style={styles.wideAllHeaderRow}>
-                    <View>
-                      <Text style={styles.wideAllTitle}>
-                        {isSearching ? 'Search results' : 'All notes'}
-                      </Text>
-                      <Text style={styles.wideAllSubtitle}>
-                        {filteredNotes.length}{' '}
-                        {filteredNotes.length === 1 ? 'note' : 'notes'}
-                      </Text>
-                    </View>
-                    <View style={styles.wideAllActions}>
-                      <Pressable
-                        onPress={() => setSortBy(getNextSortMode(sortBy))}
-                        accessibilityRole="button"
-                        style={styles.wideSortBtn}
-                      >
-                        <Text style={styles.wideSortText}>
-                          Sort: {getSortLabel(sortBy)}
-                        </Text>
-                      </Pressable>
-                      <Pressable
-                        onPress={() => handleNewNote()}
-                        accessibilityRole="button"
-                        style={styles.wideNewBtn}
-                      >
-                        <Ionicons name="add" size={16} color={colors.bg.base} />
-                        <Text style={styles.wideNewBtnText}>New note</Text>
-                      </Pressable>
-                    </View>
+                    <Text style={styles.wideAllTitle}>
+                      {isSearching ? 'Search results' : 'All notes'}
+                    </Text>
+                    <Pressable
+                      onPress={() => handleNewNote()}
+                      accessibilityRole="button"
+                      style={styles.wideNewBtn}
+                    >
+                      <Ionicons name="add" size={16} color={colors.bg.base} />
+                      <Text style={styles.wideNewBtnText}>New note</Text>
+                    </Pressable>
                   </View>
+                  {renderSortRow()}
                 </View>
               }
               ListEmptyComponent={
@@ -642,10 +643,7 @@ export default function NotesBrowserScreen() {
             ListHeaderComponent={
               <>
                 {renderStatusAndDrafts()}
-                <Text style={styles.searchResultsCount}>
-                  {filteredNotes.length} matching{' '}
-                  {filteredNotes.length === 1 ? 'note' : 'notes'}
-                </Text>
+                <View style={styles.listSortRow}>{renderSortRow()}</View>
               </>
             }
             ListEmptyComponent={
@@ -680,6 +678,7 @@ export default function NotesBrowserScreen() {
             chapters={bookChapters}
             selectedChapter={selectedChapter}
             sortBy={sortBy}
+            sortReversed={sortReversed}
             showBackButton
             showNewNoteButton={false}
             headerBanner={renderStatusAndDrafts()}
@@ -688,7 +687,8 @@ export default function NotesBrowserScreen() {
               setSelectedChapter(null);
             }}
             onSelectChapter={setSelectedChapter}
-            onToggleSort={() => setSortBy(getNextSortMode(sortBy))}
+            onChangeSort={setSortBy}
+            onChangeSortReversed={setSortReversed}
             onNewNote={handleNewNote}
             onOpenNote={handleOpenNote}
             onClearFilters={handleClearFilters}
@@ -719,7 +719,12 @@ export default function NotesBrowserScreen() {
                 tintColor={colors.accent.keyIdea}
               />
             }
-            ListHeaderComponent={renderStatusAndDrafts()}
+            ListHeaderComponent={
+              <>
+                {renderStatusAndDrafts()}
+                <View style={styles.listSortRow}>{renderSortRow()}</View>
+              </>
+            }
             ListEmptyComponent={
               loading && notes.length === 0 ? renderSkeletons() : renderEmpty()
             }
@@ -877,6 +882,7 @@ export default function NotesBrowserScreen() {
         view={view}
         viewLabel={viewLabel}
         sortBy={sortBy}
+        sortReversed={sortReversed}
         shelfArrangement={shelfArrangement}
         spineDirection={spineTextDirection}
         visibility={selectedVisibility}
@@ -884,6 +890,7 @@ export default function NotesBrowserScreen() {
         tagCounts={sheetTagCounts}
         onClose={() => setFilterSheetVisible(false)}
         onChangeSort={setSortBy}
+        onChangeSortReversed={setSortReversed}
         onChangeArrangement={setShelfArrangement}
         onChangeSpineDirection={setSpineTextDirection}
         onChangeVisibility={setSelectedVisibility}
@@ -1005,9 +1012,7 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     paddingBottom: 96,
   },
-  searchResultsCount: {
-    ...typography.caption,
-    color: colors.text.secondary,
+  listSortRow: {
     marginBottom: spacing.sm,
   },
   draftCard: {
@@ -1246,31 +1251,6 @@ const styles = StyleSheet.create({
   },
   wideAllTitle: {
     ...typography.title,
-    color: colors.text.primary,
-  },
-  wideAllSubtitle: {
-    ...typography.caption,
-    color: colors.text.secondary,
-    marginTop: 2,
-  },
-  wideAllActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  wideSortBtn: {
-    minHeight: 40,
-    paddingHorizontal: spacing.sm + 4,
-    borderRadius: radii.controls,
-    borderWidth: 1,
-    borderColor: colors.border.hairline,
-    backgroundColor: colors.bg.surface,
-    justifyContent: 'center',
-  },
-  wideSortText: {
-    ...typography.caption,
-    fontSize: 13,
-    fontWeight: '500',
     color: colors.text.primary,
   },
   wideNewBtn: {

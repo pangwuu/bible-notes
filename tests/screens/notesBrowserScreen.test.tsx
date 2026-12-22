@@ -297,16 +297,39 @@ describe('NotesBrowserScreen (app/(tabs)/notes.tsx)', () => {
     test('sort button in a book cycles all three orders and persists the choice', async () => {
       const setItem = jest.spyOn(safeStorage, 'setItem');
       const { press, getByTestId } = await renderScreen();
-      const label = () => getByTestId('drilldown-sort-toggle').props.accessibilityLabel;
+      const label = () => getByTestId('notes-sort-toggle').props.accessibilityLabel;
       await press('book-spine-Romans');
       expect(label()).toBe('Sort notes, currently Last edited');
-      await press('drilldown-sort-toggle');
+      await press('notes-sort-toggle');
       expect(label()).toBe('Sort notes, currently Created');
       expect(setItem).toHaveBeenCalledWith('notes_sort_by', 'created');
-      await press('drilldown-sort-toggle');
+      await press('notes-sort-toggle');
       expect(label()).toBe('Sort notes, currently Bible order');
-      await press('drilldown-sort-toggle');
+      await press('notes-sort-toggle');
       expect(label()).toBe('Sort notes, currently Last edited');
+      setItem.mockRestore();
+    });
+
+    test('reversing persists, and changing the order restores its default direction', async () => {
+      const setItem = jest.spyOn(safeStorage, 'setItem');
+      const { press, getByTestId } = await renderScreen();
+      const label = () => getByTestId('notes-sort-direction').props.accessibilityLabel;
+      await press('notes-tab-all');
+      expect(label()).toBe('Reverse order, currently Newest first');
+      await press('notes-sort-direction');
+      expect(label()).toBe('Reverse order, currently Oldest first');
+      expect(setItem).toHaveBeenCalledWith('notes_sort_reversed', 'true');
+      await press('notes-filter-button');
+      await press('filter-sort-recent');
+      expect(label()).toBe('Reverse order, currently Oldest first');
+      await press('filter-sort-canonical');
+      expect(label()).toBe('Reverse order, currently First to last');
+      await press('filter-sort-direction-reversed');
+      expect(label()).toBe('Reverse order, currently Last to first');
+      await act(async () => {
+        await safeStorage.removeItem('notes_sort_by');
+        await safeStorage.removeItem('notes_sort_reversed');
+      });
       setItem.mockRestore();
     });
 
