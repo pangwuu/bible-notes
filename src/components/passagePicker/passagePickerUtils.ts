@@ -171,6 +171,38 @@ export function draftFromSelection(selection: {
   );
 }
 
+/**
+ * The passage an edit would save right now. Verses not chosen yet default to the
+ * whole of the chosen chapters, so a half-finished edit is never silently dropped.
+ */
+export function draftFromEdit(
+  selection: Parameters<typeof draftFromSelection>[0] & { chapterAnchor: number | null }
+): PassageSegment | null {
+  const { selectedBook, chapterAnchor } = selection;
+  if (!selectedBook) return null;
+  if (chapterAnchor !== null) {
+    return buildSegment(
+      selectedBook,
+      chapterAnchor,
+      1,
+      chapterAnchor,
+      getChapterVerseCount(selectedBook, chapterAnchor)
+    );
+  }
+
+  const complete = draftFromSelection(selection);
+  if (complete || selection.selectedChapter === null) return complete;
+
+  const endChapter = selection.selectedChapterEnd ?? selection.selectedChapter;
+  return buildSegment(
+    selectedBook,
+    selection.selectedChapter,
+    selection.selectedVerseStart ?? 1,
+    endChapter,
+    getChapterVerseCount(selectedBook, endChapter)
+  );
+}
+
 /** Target chapter and verse square. Wide layouts add columns instead of a few huge tiles. */
 export const SQUARE_TILE_MIN = 48;
 export const SQUARE_TILE_MAX = 64;

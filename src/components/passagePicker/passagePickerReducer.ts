@@ -6,6 +6,7 @@ import {
   appendUniqueSegments,
   assemblePassageSegments,
   draftFromSelection,
+  draftFromEdit,
 } from './passagePickerUtils';
 
 export const initialPickerState: PassagePickerState = {
@@ -349,6 +350,7 @@ export function passagePickerReducer(
         selectedChapterEnd: segment.endChapter,
         selectedVerseStart: segment.startVerse,
         selectedVerseEnd: segment.endVerse,
+        chapterAnchor: null,
         verseAnchor: null,
         expandedBook: segment.book,
         searchQuery: '',
@@ -359,7 +361,7 @@ export function passagePickerReducer(
     }
 
     case 'SAVE_EDIT': {
-      const draft = draftFromSelection(state);
+      const draft = draftFromEdit(state);
       if (state.editingIndex === null || !draft) return state;
       return clearedSelection(
         state,
