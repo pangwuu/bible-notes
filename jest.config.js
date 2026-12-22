@@ -12,10 +12,6 @@ module.exports = {
     '/node_modules/',
     '/.agents/',
   ],
-  testMatch: [
-    '<rootDir>/tests/unit/**/*.test.[jt]s?(x)',
-    '<rootDir>/tests/e2e/**/*.test.[jt]s?(x)',
-    '<rootDir>/tests/**/*.test.[jt]s?(x)',
-  ],
+  testMatch: ['<rootDir>/tests/**/*.test.[jt]s?(x)'],
   testEnvironment: 'node',
 };
