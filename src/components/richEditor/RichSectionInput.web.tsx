@@ -168,18 +168,27 @@ type FormatAction = {
   key: string;
   label: string;
   icon: React.ReactNode;
+  /** Shorter form of a worded icon, for when the button sits in the row. */
+  inlineIcon?: React.ReactNode;
   isActive?: (editor: Editor) => boolean;
   isEnabled?: (editor: Editor) => boolean;
   run: (editor: Editor) => void;
 };
 
-/** Text styles, in the panel behind the "Aa" button. */
+const headingIcon = (level: 1 | 2) => (
+  <span className="bn-format-heading-icon">
+    H<small>{level}</small>
+  </span>
+);
+
+/** Text styles: in the row where there's room, otherwise in the panel behind "Aa". */
 const TEXT_STYLE_ROWS: FormatAction[][] = [
   [
     {
       key: 'h1',
       label: 'Heading',
       icon: <span className="bn-format-heading">Heading</span>,
+      inlineIcon: headingIcon(1),
       isActive: (e) => e.isActive('heading', { level: 1 }),
       run: (e) => e.chain().focus().toggleHeading({ level: 1 }).run(),
     },
@@ -187,6 +196,7 @@ const TEXT_STYLE_ROWS: FormatAction[][] = [
       key: 'h2',
       label: 'Subheading',
       icon: <span className="bn-format-subheading">Subheading</span>,
+      inlineIcon: headingIcon(2),
       isActive: (e) => e.isActive('heading', { level: 2 }),
       run: (e) => e.chain().focus().toggleHeading({ level: 2 }).run(),
     },
@@ -268,7 +278,17 @@ function useSectionEditor(key: string): Editor | null {
   return editor;
 }
 
-function FormatButton({ action, editor, onRun }: { action: FormatAction; editor: Editor; onRun?: () => void }) {
+function FormatButton({
+  action,
+  editor,
+  inline = false,
+  onRun,
+}: {
+  action: FormatAction;
+  editor: Editor;
+  inline?: boolean;
+  onRun?: () => void;
+}) {
   const active = action.isActive?.(editor);
   const enabled = action.isEnabled?.(editor) ?? true;
   return (
@@ -288,15 +308,18 @@ function FormatButton({ action, editor, onRun }: { action: FormatAction; editor:
         onRun?.();
       }}
     >
-      {action.icon}
+      {(inline && action.inlineIcon) || action.icon}
     </button>
   );
 }
 
+/** Label row width that fits all nine buttons (about 415px) and still leaves room for the label. */
+const ALL_BUTTONS_MIN_ROW_WIDTH = 560;
+
 /**
  * Formatting buttons for the section being written in, right-aligned in its label row.
- * Every target is 44px, which leaves room for five beside the label on a phone, so text
- * styles sit in a panel behind "Aa". The label row is always 44px tall, so the text
+ * Every target is 44px. A wide row shows every button; a phone has room for five beside
+ * the label, so there the text styles sit in a panel behind "Aa". The label row is always 44px tall, so the text
  * below doesn't move when the bar appears.
  */
 export function SectionFormatBar({ formatKey, accentColor }: { formatKey: string; accentColor: string }) {
@@ -304,6 +327,24 @@ export function SectionFormatBar({ formatKey, accentColor }: { formatKey: string
   const [stylesOpen, setStylesOpen] = useState(false);
   const barRef = useRef<HTMLDivElement | null>(null);
   const panelId = useId();
+  const [showAll, setShowAll] = useState(false);
+
+  // Measured on the row rather than the window, so it stays right wherever the editor is
+  // placed. A layout effect, so the first paint already has the right set of buttons.
+  useLayoutEffect(() => {
+    const row = barRef.current?.parentElement;
+    if (!row) return;
+    const measure = () => {
+      const fits = row.clientWidth >= ALL_BUTTONS_MIN_ROW_WIDTH;
+      setShowAll(fits);
+      if (fits) setStylesOpen(false);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [editor]);
   const [, forceRender] = useState(0);
 
   useEffect(() => {
@@ -345,18 +386,28 @@ export function SectionFormatBar({ formatKey, accentColor }: { formatKey: string
       aria-label="Text formatting"
       style={{ ['--bn-accent' as any]: accentColor }}
     >
-      <button
-        type="button"
-        aria-label="Text style"
-        aria-expanded={stylesOpen}
-        aria-controls={stylesOpen ? panelId : undefined}
-        title="Text style"
-        className={hasTextStyle || stylesOpen ? 'bn-format-button is-active' : 'bn-format-button'}
-        {...keepEditorFocus}
-        onClick={() => setStylesOpen((open) => !open)}
-      >
-        <span className="bn-format-aa">Aa</span>
-      </button>
+      {showAll ? (
+        TEXT_STYLE_ROWS.map((row) => (
+          <div key={row[0].key} className="bn-format-group">
+            {row.map((action) => (
+              <FormatButton key={action.key} action={action} editor={editor} inline />
+            ))}
+          </div>
+        ))
+      ) : (
+        <button
+          type="button"
+          aria-label="Text style"
+          aria-expanded={stylesOpen}
+          aria-controls={stylesOpen ? panelId : undefined}
+          title="Text style"
+          className={hasTextStyle || stylesOpen ? 'bn-format-button is-active' : 'bn-format-button'}
+          {...keepEditorFocus}
+          onClick={() => setStylesOpen((open) => !open)}
+        >
+          <span className="bn-format-aa">Aa</span>
+        </button>
+      )}
       {LIST_ACTIONS.map((action) => (
         <FormatButton key={action.key} action={action} editor={editor} onRun={() => setStylesOpen(false)} />
       ))}
@@ -585,6 +636,18 @@ function ensureGlobalStyles() {
 .bn-format-button:focus-visible::before { box-shadow: 0 0 0 2px var(--bn-accent); }
 .bn-format-button[aria-disabled='true'] { color: ${colors.text.disabled}; cursor: default; }
 .bn-format-button[aria-disabled='true']::before { background: transparent; }
+.bn-format-group { position: relative; display: flex; margin-right: 9px; }
+.bn-format-group::after {
+  content: '';
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  right: -5px;
+  width: 1px;
+  background: ${colors.border.hairline};
+}
+.bn-format-heading-icon { font-size: 17px; font-weight: 700; letter-spacing: -0.2px; }
+.bn-format-heading-icon small { font-size: 11px; font-weight: 700; }
 .bn-format-aa { font-size: 18px; font-weight: 600; letter-spacing: -0.3px; }
 .bn-format-panel {
   position: absolute;
