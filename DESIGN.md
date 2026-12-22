@@ -81,6 +81,8 @@ FAB (new note button): filled `accent.keyIdea`, since starting a new note is fun
 ### Editor screen — model: Day One
 Large, unbordered text area. The three Swedish Method section headers (`💡 Key Idea`, `❓ Question`, `🏹 Application`) render as small `caption`-style labels in their respective accent color, sitting quietly above each section — metadata-weight, not heading-weight. No visible input borders; only a hairline divider between sections.
 
+Formatting buttons (web) appear in the label row of the section being written in. Every target is 44×44, so the row holds at most five: text style (`Aa`), bulleted list, numbered list, decrease indent, increase indent. Headings, bold, italic and quote sit in a panel behind `Aa`. The label row is always 44 tall, so tapping into a section never moves its text.
+
 ### Passage picker — model: YouVersion
 Drill-down flow, not nested dropdowns: Book grid → Chapter grid → verse range via drag-select on a single verse strip. Each step is its own full-screen sheet, not stacked pickers.
 

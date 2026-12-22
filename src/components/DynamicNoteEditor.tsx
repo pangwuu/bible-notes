@@ -215,7 +215,7 @@ export const DynamicNoteEditor: React.FC<DynamicNoteEditorProps> = ({
         return (
           <React.Fragment key={section.id || idx}>
             <View
-              style={styles.section}
+              style={isFocusedSection ? styles.sectionWriting : undefined}
               onLayout={(e) => {
                 if (sectionId) {
                   onSectionLayout?.(
@@ -229,7 +229,7 @@ export const DynamicNoteEditor: React.FC<DynamicNoteEditorProps> = ({
               <View style={styles.sectionHeaderRow}>
                 <View style={styles.sectionLabel}>
                   <TemplateIcon name={iconName} size={15} color={color} />
-                  <Text style={[styles.sectionCaption, { color }]}>
+                  <Text style={[styles.sectionCaption, { color }]} numberOfLines={2}>
                     {section.title}
                   </Text>
                 </View>
@@ -363,15 +363,21 @@ const styles = StyleSheet.create({
     backgroundColor: colors.border.hairline,
     marginVertical: spacing.sm,
   },
-  section: {},
+  // react-native-web gives every view its own stacking context, so the text style panel
+  // only covers the views after it if the section and its label row are both raised.
+  sectionWriting: {
+    zIndex: 1,
+  },
+  // As tall as the formatting buttons, whether or not they're showing, so tapping into a
+  // section doesn't move its text. The negative margin takes back the divider's spacing.
   sectionHeaderRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
-    columnGap: 6,
-    rowGap: 10,
-    marginBottom: spacing.xs,
+    columnGap: spacing.xs,
+    minHeight: 44,
+    marginTop: -spacing.sm,
+    zIndex: 1,
   },
   sectionLabel: {
     flexDirection: 'row',
@@ -382,6 +388,7 @@ const styles = StyleSheet.create({
   sectionCaption: {
     ...typography.caption,
     fontWeight: '600',
+    flexShrink: 1,
   },
   pillBar: {
     flexDirection: 'row',

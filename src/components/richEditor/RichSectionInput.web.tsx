@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/core';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { colors, noteProse, radii } from '../../constants/theme';
@@ -15,6 +15,7 @@ import {
 } from './activeEditor';
 import { RichSectionInputProps } from './types';
 import { computeEditingLayout } from './keyboardLayout';
+import { canIndent, canOutdent, indent, outdent } from './listIndent';
 
 const STYLE_ELEMENT_ID = 'bn-rich-editor-styles';
 /** Room kept above and below the cursor when scrolling it into view. */
@@ -167,29 +168,25 @@ type FormatAction = {
   key: string;
   label: string;
   icon: React.ReactNode;
-  isActive: (editor: Editor) => boolean;
+  isActive?: (editor: Editor) => boolean;
+  isEnabled?: (editor: Editor) => boolean;
   run: (editor: Editor) => void;
 };
 
-const headingIcon = (level: 1 | 2) => (
-  <span className="bn-format-heading-icon">
-    H<small>{level}</small>
-  </span>
-);
-
-const FORMAT_GROUPS: FormatAction[][] = [
+/** Text styles, in the panel behind the "Aa" button. */
+const TEXT_STYLE_ROWS: FormatAction[][] = [
   [
     {
       key: 'h1',
-      label: 'Heading 1',
-      icon: headingIcon(1),
+      label: 'Heading',
+      icon: <span className="bn-format-heading">Heading</span>,
       isActive: (e) => e.isActive('heading', { level: 1 }),
       run: (e) => e.chain().focus().toggleHeading({ level: 1 }).run(),
     },
     {
       key: 'h2',
-      label: 'Heading 2',
-      icon: headingIcon(2),
+      label: 'Subheading',
+      icon: <span className="bn-format-subheading">Subheading</span>,
       isActive: (e) => e.isActive('heading', { level: 2 }),
       run: (e) => e.chain().focus().toggleHeading({ level: 2 }).run(),
     },
@@ -209,22 +206,6 @@ const FORMAT_GROUPS: FormatAction[][] = [
       isActive: (e) => e.isActive('italic'),
       run: (e) => e.chain().focus().toggleItalic().run(),
     },
-  ],
-  [
-    {
-      key: 'bullet',
-      label: 'Bulleted list',
-      icon: <ListIcon numbered={false} />,
-      isActive: (e) => e.isActive('bulletList'),
-      run: (e) => e.chain().focus().toggleBulletList().run(),
-    },
-    {
-      key: 'ordered',
-      label: 'Numbered list',
-      icon: <ListIcon numbered />,
-      isActive: (e) => e.isActive('orderedList'),
-      run: (e) => e.chain().focus().toggleOrderedList().run(),
-    },
     {
       key: 'quote',
       label: 'Quote',
@@ -233,6 +214,37 @@ const FORMAT_GROUPS: FormatAction[][] = [
       run: (e) => e.chain().focus().toggleBlockquote().run(),
     },
   ],
+];
+
+const LIST_ACTIONS: FormatAction[] = [
+  {
+    key: 'bullet',
+    label: 'Bulleted list',
+    icon: <ListIcon numbered={false} />,
+    isActive: (e) => e.isActive('bulletList'),
+    run: (e) => e.chain().focus().toggleBulletList().run(),
+  },
+  {
+    key: 'ordered',
+    label: 'Numbered list',
+    icon: <ListIcon numbered />,
+    isActive: (e) => e.isActive('orderedList'),
+    run: (e) => e.chain().focus().toggleOrderedList().run(),
+  },
+  {
+    key: 'outdent',
+    label: 'Decrease indent',
+    icon: <IndentIcon direction="out" />,
+    isEnabled: canOutdent,
+    run: outdent,
+  },
+  {
+    key: 'indent',
+    label: 'Increase indent',
+    icon: <IndentIcon direction="in" />,
+    isEnabled: canIndent,
+    run: indent,
+  },
 ];
 
 /** Keeps focus (and the on-screen keyboard) in the editor while a button is tapped. */
@@ -256,13 +268,42 @@ function useSectionEditor(key: string): Editor | null {
   return editor;
 }
 
+function FormatButton({ action, editor, onRun }: { action: FormatAction; editor: Editor; onRun?: () => void }) {
+  const active = action.isActive?.(editor);
+  const enabled = action.isEnabled?.(editor) ?? true;
+  return (
+    <button
+      type="button"
+      aria-label={action.label}
+      aria-pressed={active}
+      // Not `disabled`: a disabled button swallows the pointer events that keepEditorFocus
+      // needs, so tapping one would blur the editor and close the keyboard.
+      aria-disabled={!enabled}
+      title={action.label}
+      className={active ? 'bn-format-button is-active' : 'bn-format-button'}
+      {...keepEditorFocus}
+      onClick={() => {
+        if (!enabled) return;
+        action.run(editor);
+        onRun?.();
+      }}
+    >
+      {action.icon}
+    </button>
+  );
+}
+
 /**
  * Formatting buttons for the section being written in, right-aligned in its label row.
- * The negative vertical margin keeps the row the same height with or without the bar,
- * so the text below doesn't move when it appears.
+ * Every target is 44px, which leaves room for five beside the label on a phone, so text
+ * styles sit in a panel behind "Aa". The label row is always 44px tall, so the text
+ * below doesn't move when the bar appears.
  */
 export function SectionFormatBar({ formatKey, accentColor }: { formatKey: string; accentColor: string }) {
   const editor = useSectionEditor(formatKey);
+  const [stylesOpen, setStylesOpen] = useState(false);
+  const barRef = useRef<HTMLDivElement | null>(null);
+  const panelId = useId();
   const [, forceRender] = useState(0);
 
   useEffect(() => {
@@ -278,36 +319,58 @@ export function SectionFormatBar({ formatKey, accentColor }: { formatKey: string
     ensureGlobalStyles();
   }, []);
 
+  useEffect(() => {
+    if (!stylesOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (!barRef.current?.contains(e.target as Node)) setStylesOpen(false);
+    };
+    const onKeyDown = () => setStylesOpen(false);
+    document.addEventListener('pointerdown', onPointerDown, true);
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [stylesOpen]);
+
   if (!editor) return null;
+
+  const hasTextStyle = TEXT_STYLE_ROWS.flat().some((action) => action.isActive?.(editor));
 
   return (
     <div
-      className="bn-format-controls bn-format-bar"
+      ref={barRef}
+      className="bn-format-controls"
       role="toolbar"
       aria-label="Text formatting"
       style={{ ['--bn-accent' as any]: accentColor }}
     >
-      {FORMAT_GROUPS.map((group, gi) => (
-        <div key={gi} className="bn-format-group">
-          {group.map((action) => {
-            const active = action.isActive(editor);
-            return (
-              <button
-                key={action.key}
-                type="button"
-                aria-label={action.label}
-                aria-pressed={active}
-                title={action.label}
-                className={active ? 'bn-format-button is-active' : 'bn-format-button'}
-                {...keepEditorFocus}
-                onClick={() => action.run(editor)}
-              >
-                {action.icon}
-              </button>
-            );
-          })}
-        </div>
+      <button
+        type="button"
+        aria-label="Text style"
+        aria-expanded={stylesOpen}
+        aria-controls={stylesOpen ? panelId : undefined}
+        title="Text style"
+        className={hasTextStyle || stylesOpen ? 'bn-format-button is-active' : 'bn-format-button'}
+        {...keepEditorFocus}
+        onClick={() => setStylesOpen((open) => !open)}
+      >
+        <span className="bn-format-aa">Aa</span>
+      </button>
+      {LIST_ACTIONS.map((action) => (
+        <FormatButton key={action.key} action={action} editor={editor} onRun={() => setStylesOpen(false)} />
       ))}
+      {stylesOpen ? (
+        <div id={panelId} className="bn-format-panel" role="group" aria-label="Text style" {...keepEditorFocus}>
+          {TEXT_STYLE_ROWS.map((row) => (
+            <div key={row[0].key} className="bn-format-panel-row">
+              {row.map((action) => (
+                <FormatButton key={action.key} action={action} editor={editor} onRun={() => setStylesOpen(false)} />
+              ))}
+            </div>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -386,18 +449,36 @@ export function KeyboardFit() {
 function ListIcon({ numbered }: { numbered: boolean }) {
   return (
     <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-      {[5, 10, 15].map((y, i) =>
+      {[4, 10, 16].map((y, i) =>
         numbered ? (
-          <text key={y} x="1" y={y + 3} fontSize="6.5" fill="currentColor" fontFamily="system-ui">
+          <text key={y} x="0.5" y={y + 2.7} fontSize="7.5" fontWeight="700" fill="currentColor" fontFamily="system-ui">
             {i + 1}
           </text>
         ) : (
           <circle key={y} cx="3" cy={y} r="1.6" fill="currentColor" />
         )
       )}
-      {[5, 10, 15].map((y) => (
+      {[4, 10, 16].map((y) => (
         <rect key={`l${y}`} x="7" y={y - 0.9} width="12" height="1.8" rx="0.9" fill="currentColor" />
       ))}
+    </svg>
+  );
+}
+
+function IndentIcon({ direction }: { direction: 'in' | 'out' }) {
+  return (
+    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+      <rect x="1" y="3.1" width="18" height="1.8" rx="0.9" fill="currentColor" />
+      <rect x="9" y="9.1" width="10" height="1.8" rx="0.9" fill="currentColor" />
+      <rect x="1" y="15.1" width="18" height="1.8" rx="0.9" fill="currentColor" />
+      <path
+        d={direction === 'in' ? 'M2 7.4 L4.8 10 L2 12.6' : 'M4.8 7.4 L2 10 L4.8 12.6'}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
@@ -463,31 +544,62 @@ function ensureGlobalStyles() {
   pointer-events: none;
 }
 .bn-format-controls {
+  position: relative;
   display: flex;
-  align-items: center;
-  gap: 2px;
+  flex-shrink: 0;
+  margin-right: -10px;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
-.bn-format-bar { margin: -7px -4px -7px auto; }
-.bn-format-group { display: flex; gap: 2px; }
-.bn-format-group + .bn-format-group { margin-left: 3px; padding-left: 3px; border-left: 1px solid ${colors.border.hairline}; }
-.bn-format-heading-icon { font-weight: 700; font-size: 15px; letter-spacing: -0.2px; }
-.bn-format-heading-icon small { font-size: 10px; font-weight: 700; }
 .bn-format-button {
-  height: 30px;
+  position: relative;
+  z-index: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border: none;
-  border-radius: ${radii.controls}px;
   background: transparent;
   color: ${colors.text.secondary};
+  font-family: inherit;
+  font-size: 18px;
   cursor: pointer;
+  touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
-.bn-format-button { width: 28px; font-size: 16px; }
-.bn-format-button svg { width: 17px; height: 17px; }
-.bn-format-button.is-active { background: ${colors.bg.surfaceRaised}; color: ${colors.text.primary}; }
+/* The visible highlight is smaller than the 44px touch target, so neighbours don't look crammed. */
+.bn-format-button::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 4px;
+  border-radius: ${radii.controls}px;
+}
+.bn-format-button.is-active { color: ${colors.text.primary}; }
+.bn-format-button.is-active::before, .bn-format-button:active::before { background: ${colors.bg.surfaceRaised}; }
+@media (hover: hover) {
+  .bn-format-button:hover { color: ${colors.text.primary}; }
+}
+.bn-format-button:focus-visible { outline: none; }
+.bn-format-button:focus-visible::before { box-shadow: 0 0 0 2px var(--bn-accent); }
+.bn-format-button[aria-disabled='true'] { color: ${colors.text.disabled}; cursor: default; }
+.bn-format-button[aria-disabled='true']::before { background: transparent; }
+.bn-format-aa { font-size: 18px; font-weight: 600; letter-spacing: -0.3px; }
+.bn-format-panel {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  padding: 4px;
+  border: 1px solid ${colors.border.hairline};
+  border-radius: ${radii.controls}px;
+  background: ${colors.bg.surface};
+}
+.bn-format-panel-row { display: flex; }
+.bn-format-panel .bn-format-button { flex: 1; }
+.bn-format-heading { font-size: 17px; font-weight: 700; }
+.bn-format-subheading { font-size: 15px; font-weight: 600; }
 `;
   document.head.appendChild(style);
 }
