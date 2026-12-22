@@ -491,6 +491,23 @@ describe('PassagePicker Selection Logic & State Machine', () => {
       expect(state.selectedVerseEnd).toBe(11);
     });
 
+    test('switching to another passage drops a half-finished chapter tap', () => {
+      let state: typeof initialPickerState = {
+        ...initialPickerState,
+        segments: [
+          { book: 'Romans', startChapter: 8, startVerse: 1, endChapter: 8, endVerse: 11 },
+          { book: 'John', startChapter: 3, startVerse: 16, endChapter: 3, endVerse: 16 },
+        ],
+      };
+      state = passagePickerReducer(state, { type: 'START_EDIT', payload: { index: 0 } });
+      state = passagePickerReducer(state, { type: 'SELECT_SPAN_CHAPTER', payload: { chapter: 5 } });
+      state = passagePickerReducer(state, { type: 'START_EDIT', payload: { index: 1 } });
+      state = passagePickerReducer(state, { type: 'SAVE_EDIT' });
+      expect(state.segments[1]).toEqual(
+        { book: 'John', startChapter: 3, startVerse: 16, endChapter: 3, endVerse: 16 }
+      );
+    });
+
     test('STEP_BACK traverses up the selection hierarchy properly', () => {
       const romans = findCanonicalBook('Romans')!;
       let state = passagePickerReducer(initialPickerState, {
