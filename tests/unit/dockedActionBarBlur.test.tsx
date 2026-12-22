@@ -4,7 +4,7 @@ import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import { PaperProvider } from 'react-native-paper';
 import { Tabs, router } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
-import BibleReader from '../../src/components/BibleReader';
+import BibleReader from '../../src/components/bibleReader/BibleReader';
 import { PassageReference } from '../../src/types/note';
 
 jest.mock('../../src/services/bibleService', () => ({

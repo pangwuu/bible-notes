@@ -10,14 +10,7 @@
 
 import fs from 'fs';
 import path from 'path';
-import {
-  validateEmail,
-  validatePassword,
-  validateUsername,
-  validateDisplayName,
-  validateConfirmPassword,
-  normalizeUsername,
-} from '../../src/utils/validation';
+import { validateUsername, normalizeUsername } from '../../src/utils/validation';
 
 const ROOT_DIR = path.resolve(__dirname, '../..');
 const APP_DIR = path.join(ROOT_DIR, 'app');

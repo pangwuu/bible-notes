@@ -15,11 +15,8 @@ import {
   deleteField,
   query,
   where,
-  limit,
-  startAfter,
   serverTimestamp,
   writeBatch,
-  DocumentSnapshot,
 } from 'firebase/firestore';
 import safeStorage from '../utils/safeStorage';
 import { db, auth } from './firebase';
@@ -544,26 +541,6 @@ export async function getUserNotes(userId: string): Promise<Note[]> {
 }
 
 /**
- * Retrieve notes for a user filtered by book.
- */
-export async function getNotesByBook(userId: string, book: string): Promise<Note[]> {
-  const target = book.trim().toLowerCase();
-  const allNotes = await getUserNotes(userId);
-  return allNotes.filter((n) =>
-    (n.passage.books || []).some((b) => b.toLowerCase() === target)
-  );
-}
-
-/**
- * Retrieve notes for a user filtered by tag.
- */
-export async function getNotesByTag(userId: string, tag: string): Promise<Note[]> {
-  const cleanTag = tag.trim().toLowerCase();
-  const allNotes = await getUserNotes(userId);
-  return allNotes.filter((n) => n.tags.includes(cleanTag));
-}
-
-/**
  * Aggregate all unique tags from a user's notes for suggestion chips.
  */
 export async function getUserTags(userId: string): Promise<string[]> {
@@ -579,38 +556,4 @@ export async function getUserTags(userId: string): Promise<string[]> {
     }
   }
   return Array.from(tagSet).sort();
-}
-
-/**
- * Paginated query for user notes with cursor support.
- */
-export async function getUserNotesPaginated(
-  userId: string,
-  pageSize: number = 20,
-  lastDoc?: DocumentSnapshot
-): Promise<{ notes: Note[]; lastDoc: DocumentSnapshot | null }> {
-  if (!userId) return { notes: [], lastDoc: null };
-
-  try {
-    const notesRef = collection(db, 'notes');
-    let q = query(notesRef, where('user_id', '==', userId));
-
-    if (lastDoc) {
-      q = query(q, startAfter(lastDoc), limit(pageSize));
-    } else {
-      q = query(q, limit(pageSize));
-    }
-
-    const snap = await getDocs(q);
-    const notes: Note[] = [];
-    snap.forEach((docSnap) => {
-      notes.push(noteDocumentToNote(docSnap.data(), docSnap.id));
-    });
-
-    const newLastDoc = snap.docs.length > 0 ? snap.docs[snap.docs.length - 1] : null;
-    return { notes, lastDoc: newLastDoc };
-  } catch (err) {
-    const fallbackNotes = await getUserNotes(userId);
-    return { notes: fallbackNotes.slice(0, pageSize), lastDoc: null };
-  }
 }

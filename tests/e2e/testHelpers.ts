@@ -1,6 +1,6 @@
 /**
  * Test Helpers, Canonical Oracles & Fixtures for E2E Test Suites
- * Authoritative source: ORIGINAL_REQUEST.md, DESIGN.md, specs.md, firestore.rules
+ * Authoritative source: DESIGN.md, specs.md, firestore.rules
  */
 
 import fs from 'fs';

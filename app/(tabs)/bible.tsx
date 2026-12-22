@@ -17,11 +17,10 @@ import { Text, Button } from 'react-native-paper';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing } from '../../src/constants/theme';
-import { CANONICAL_BOOKS, CanonicalBook } from '../../src/constants/bibleData';
-import { getChapterVerseCount } from '../../src/utils/bibleOrdinals';
+import { CANONICAL_BOOKS, CanonicalBook, getChapterVerseCount } from '../../src/constants/bibleData';
 import { adjacentChapter } from '../../src/utils/bibleNavigation';
 import { createPassageReference, parsePassageReferenceString } from '../../src/utils/passageParser';
-import BibleReader from '../../src/components/BibleReader';
+import BibleReader from '../../src/components/bibleReader/BibleReader';
 import { BookAccordionView } from '../../src/components/passagePicker/BookAccordionView';
 import {
   bookMatchesQuery,

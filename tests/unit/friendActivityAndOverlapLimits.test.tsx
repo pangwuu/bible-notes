@@ -7,7 +7,7 @@
 
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
-import { Text, Pressable } from 'react-native';
+import { Text } from 'react-native';
 import DashboardScreen from '../../app/(tabs)/index';
 import NoteDetailScreen from '../../app/note/[id]';
 import { Note } from '../../src/types/note';
@@ -96,7 +96,7 @@ jest.mock('../../src/services/bibleService', () => ({
 }));
 
 // Mock sub-components in NoteDetailScreen to keep render tree lightweight
-jest.mock('../../src/components/BibleReader', () => 'BibleReader');
+jest.mock('../../src/components/bibleReader/BibleReader', () => 'BibleReader');
 jest.mock('../../src/components/FontSizeControls', () => 'FontSizeControls');
 jest.mock('../../src/components/VersePreviewModal', () => 'VersePreviewModal');
 jest.mock('react-native-markdown-display', () => 'Markdown');

@@ -20,7 +20,6 @@ export interface ParsedReference {
   type: ReferenceType;
   raw: string;
   segments: VerseSegmentRef[];
-  error?: string;
 }
 
 const ASCII_DIGITS_ONLY = /^[0-9]+$/;

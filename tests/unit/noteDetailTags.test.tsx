@@ -5,7 +5,6 @@ import NoteViewScreen from '../../app/note/[id]';
 import * as notesService from '../../src/services/notesService';
 import { useAuth } from '../../src/context/AuthContext';
 import { colors } from '../../src/constants/theme';
-import Markdown from 'react-native-markdown-display';
 
 jest.mock('../../src/services/notesService');
 jest.mock('../../src/context/AuthContext');

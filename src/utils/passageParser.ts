@@ -9,8 +9,7 @@
  * - Multi-book compound references: "Ephesians 2:10–13, Romans 8:28", "John 3:16; Genesis 1:1"
  */
 
-import { findCanonicalBook } from '../constants/bibleData';
-import { referenceToOrdinals, getChapterVerseCount } from './bibleOrdinals';
+import { findCanonicalBook, getChapterVerseCount } from '../constants/bibleData';
 import { PassageSegment, PassageReference } from '../types/note';
 
 /**

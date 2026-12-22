@@ -2,13 +2,10 @@
  * Tier 4 — Real-World Application Scenarios Test Suite
  * End-to-end user workflows simulating actual human Bible study routines,
  * mutual-friend social interactions, offline journaling, and API resilience.
- * Authoritative sources: ORIGINAL_REQUEST.md, DESIGN.md, specs.md, firestore.rules.
+ * Authoritative sources: DESIGN.md, specs.md, firestore.rules.
  */
 
-import fs from 'fs';
-import path from 'path';
 import {
-  ROOT_DIR,
   referenceToOrdinalsOracle,
   checkRangeOverlapOracle,
   validateUsernameOracle,
@@ -77,7 +74,6 @@ describe('Tier 4: Real-World Application Scenarios', () => {
     expect(cachedPassage.source).toBe('esv');
 
     // 6. Write Swedish Method note in Day One unbordered editor
-    const swedishModule = resolveModule('src/constants/swedishMethod');
     const noteContent = `### 💡 Key Idea(s)
 There is therefore now no condemnation for those who are in Christ Jesus.
 
@@ -288,46 +284,4 @@ Walk today in the Spirit, refusing to dwell in guilt or fear.`;
     const canAuthorRead = privateNote.user_id === userA;
     expect(canAuthorRead).toBe(true);
   });
-
-  // --------------------------------------------------------------------------
-  // Scenario 5: External API Failure & Resilient Failover Workflow
-  // --------------------------------------------------------------------------
-  test('Scenario 5: External API Failure & Resilient Failover Workflow', async () => {
-    // 1. User requests Genesis 1:1–31
-    const passageQuery = 'Genesis 1:1–31';
-
-    // 2. Simulated fetch pipeline: ESV throws HTTP 503 Service Unavailable
-    const fetchScripture = async () => {
-      try {
-        // Attempt ESV
-        throw new Error('HTTP 503: Service Unavailable');
-      } catch {
-        // Fallback to WEB
-        return {
-          text: 'In the beginning God created the heavens and the earth...',
-          source: 'web' as const,
-        };
-      }
-    };
-
-    const response = await fetchScripture();
-    expect(response.source).toBe('web');
-    expect(response.text).toContain('In the beginning');
-
-    // 3. Cache WEB response locally
-    const webCacheKey = buildBibleCacheKeyOracle('web', passageQuery);
-    await storage.setItem(webCacheKey, JSON.stringify(response));
-
-    const retrieved = await storage.getItem(webCacheKey);
-    expect(retrieved).not.toBeNull();
-    expect(JSON.parse(retrieved!).source).toBe('web');
-
-    // 4. Note creation completes without blocking user
-    const note = {
-      book: 'Genesis',
-      content: '### 💡 Key Idea\nGod speaks all of creation into existence out of nothing.',
-    };
-    expect(note.content).toContain('Key Idea');
-  });
-
 });

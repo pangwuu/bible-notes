@@ -23,7 +23,7 @@ jest.mock('../../src/context/AuthContext', () => ({
   }),
 }));
 
-jest.mock('../../src/components/BibleReader', () => {
+jest.mock('../../src/components/bibleReader/BibleReader', () => {
   const React = require('react');
   const { Text } = require('react-native');
   return {

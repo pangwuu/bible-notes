@@ -79,7 +79,7 @@ jest.mock('../../src/context/AuthContext', () => ({
   useAuth: jest.fn(),
 }));
 
-jest.mock('../../src/components/BibleReader', () => () => null);
+jest.mock('../../src/components/bibleReader/BibleReader', () => () => null);
 jest.mock('../../src/components/FriendActivityLoadingIndicator', () => () => null);
 jest.mock('../../src/components/NoteCard', () => () => null);
 jest.mock('../../src/components/note/TOCSegmentBar', () => ({

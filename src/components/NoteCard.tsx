@@ -245,9 +245,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: colors.textSecondary,
   },
-  indicatorSymbol: {
-    fontSize: 14,
-  },
   snippet: {
     fontSize: 14,
     color: colors.textSecondary,

@@ -69,12 +69,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                   settings: {
                     ...(data.settings || {}),
                     default_visibility: defaultVis,
-                    custom_esv_api_key: data.settings?.custom_esv_api_key || data.custom_esv_api_key || '',
                     preferred_translation: preferredTrans,
                     default_template_id: defaultTemplateId,
                     enable_friends: enableFriends,
                   },
-                  custom_esv_api_key: data.custom_esv_api_key || data.settings?.custom_esv_api_key || '',
                   custom_templates: Array.isArray(data.custom_templates) ? data.custom_templates : [],
                   created_at: data.created_at,
                   updated_at: data.updated_at,
@@ -168,12 +166,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           settings: {
             ...(data.settings || {}),
             default_visibility: defaultVis,
-            custom_esv_api_key: data.settings?.custom_esv_api_key || data.custom_esv_api_key || '',
             preferred_translation: preferredTrans,
             default_template_id: defaultTemplateId,
             enable_friends: enableFriends,
           },
-          custom_esv_api_key: data.custom_esv_api_key || data.settings?.custom_esv_api_key || '',
           created_at: data.created_at,
           updated_at: data.updated_at,
         });

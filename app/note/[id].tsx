@@ -23,11 +23,11 @@ import { noteListItemRule } from '../../src/components/noteMarkdownRules';
 import { colors, spacing, radii, typography, getNoteMarkdownStyles, layout } from '../../src/constants/theme';
 import { getSectionColor } from '../../src/constants/templates';
 import * as notesService from '../../src/services/notesService';
-import { Note, formatPassageDisplay, PassageReference, PassageSegment, TargetVerseHighlight } from '../../src/types/note';
-import { formatSegmentDisplay, createPassageReference } from '../../src/utils/passageParser';
+import { Note, formatPassageDisplay, TargetVerseHighlight } from '../../src/types/note';
+import { createPassageReference } from '../../src/utils/passageParser';
 import { findCanonicalBook } from '../../src/constants/bibleData';
 import { useAuth } from '../../src/context/AuthContext';
-import BibleReader from '../../src/components/BibleReader';
+import BibleReader from '../../src/components/bibleReader/BibleReader';
 import { findFriendNoteOverlaps, FriendOverlapItem, segmentsOverlap } from '../../src/services/noteOverlapService';
 import VersePill from '../../src/components/VersePill';
 import FriendActivityLoadingIndicator from '../../src/components/FriendActivityLoadingIndicator';
@@ -150,7 +150,6 @@ export default function NoteDetailScreen() {
   } = useVersePreview({
     passage: note?.passage,
     translation: profile?.settings?.preferred_translation || 'ESV',
-    esvApiKey: profile?.settings?.custom_esv_api_key || profile?.custom_esv_api_key,
     onViewInContext: (data) =>
       handleScrollToVerse(data.startVerse, {
         book: data.book,
@@ -1055,20 +1054,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     flexShrink: 1,
   },
-  scriptureCard: {
-    backgroundColor: colors.bg.surface,
-    borderRadius: radii.content,
-    borderWidth: 1,
-    borderColor: colors.border.hairline,
-    padding: spacing.md,
-    marginBottom: spacing.lg,
-  },
-  scriptureText: {
-    fontFamily: typography.body.fontFamily,
-    fontSize: typography.body.fontSize,
-    lineHeight: typography.body.lineHeight,
-    color: colors.text.primary,
-  },
   section: {
     marginBottom: spacing.lg,
   },
@@ -1086,12 +1071,6 @@ const styles = StyleSheet.create({
   sectionLabel: {
     fontSize: typography.caption.fontSize,
     fontWeight: '600',
-  },
-  bodyText: {
-    fontFamily: typography.body.fontFamily,
-    fontSize: typography.body.fontSize,
-    lineHeight: typography.body.lineHeight,
-    color: colors.text.primary,
   },
   tagsRow: {
     flexDirection: 'row',

@@ -6,7 +6,6 @@
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
-  signOut,
   sendPasswordResetEmail,
   updateProfile,
   deleteUser,
@@ -206,9 +205,7 @@ export async function registerUser(
       settings: {
         default_visibility: 'friends',
         enable_friends: true,
-        custom_esv_api_key: '',
       },
-      custom_esv_api_key: '',
       search_tokens: searchTokens,
       created_at: now,
       updated_at: now,
@@ -251,17 +248,6 @@ export async function loginUser(email: string, password: string): Promise<LoginR
       user: userCredential.user,
       profile,
     };
-  } catch (error: any) {
-    throw new Error(formatAuthError(error));
-  }
-}
-
-/**
- * Signs out current user.
- */
-export async function logoutUser(): Promise<void> {
-  try {
-    await signOut(auth);
   } catch (error: any) {
     throw new Error(formatAuthError(error));
   }

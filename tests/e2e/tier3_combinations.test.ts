@@ -1,13 +1,10 @@
 /**
  * Tier 3 — Cross-Feature Combinations & Pairwise Interactions
  * Verifies complex multi-feature workflows and state transitions across the 36 features.
- * Authoritative sources: ORIGINAL_REQUEST.md, DESIGN.md, specs.md, firestore.rules.
+ * Authoritative sources: DESIGN.md, specs.md, firestore.rules.
  */
 
-import fs from 'fs';
-import path from 'path';
 import {
-  ROOT_DIR,
   referenceToOrdinalsOracle,
   checkRangeOverlapOracle,
   validateUsernameOracle,
@@ -82,16 +79,19 @@ describe('Tier 3: Cross-Feature Combinations', () => {
       expect(startOrd).toBeLessThan(endOrd);
 
       // 3. Pre-fill editor with Swedish Method headers and accent color mapping
-      const swedishModule = resolveModule('src/constants/swedishMethod');
+      const { BUILT_IN_TEMPLATES } = resolveModule('src/constants/templates');
+      const { assembleSwedishMarkdown } = resolveModule('src/types/note');
+      const swedishSections = BUILT_IN_TEMPLATES.find((t: any) => t.id === 'swedish').sections;
+      const swedishMarkdown: string = assembleSwedishMarkdown('', '', '');
       const themeModule = resolveModule('src/constants/theme');
 
-      const initialEditorContent = swedishModule.SWEDISH_TEMPLATE_MARKDOWN;
+      const initialEditorContent = swedishMarkdown;
       expect(initialEditorContent).toContain('### 💡 Key Idea(s)');
       expect(initialEditorContent).toContain('### ❓ Question(s)');
       expect(initialEditorContent).toContain('### 🏹 Application(s)');
 
       // Verify accent tokens correspond to DESIGN.md
-      const keyIdeaSection = swedishModule.SWEDISH_SECTIONS.find((s: any) => s.key === 'keyIdea');
+      const keyIdeaSection = swedishSections.find((s: any) => s.id === 'light');
       expect(keyIdeaSection.color).toBe(themeModule.colors.accent.keyIdea);
       expect(keyIdeaSection.color).toBe('#E3A53D');
 
@@ -264,41 +264,6 @@ describe('Tier 3: Cross-Feature Combinations', () => {
   });
 
   // --------------------------------------------------------------------------
-  // Combination 6: ESV Rate Limit -> WEB Fallback -> Inline Overlap Badge
-  // --------------------------------------------------------------------------
-  describe('Combination 6: ESV Rate Limit -> WEB Fallback -> Inline Overlap Badge', () => {
-    test('HTTP 429 triggers WEB fallback and displays alongside Letterboxd-style overlap badge', async () => {
-      const fetchPassageWithFallback = async (status: number) => {
-        if (status === 429) {
-          // Fallback to WEB
-          return {
-            text: 'For God so loved the world...',
-            source: 'web' as const,
-          };
-        }
-        return { text: 'ESV text', source: 'esv' as const };
-      };
-
-      const result = await fetchPassageWithFallback(429);
-      expect(result.source).toBe('web');
-
-      // Save to WEB cache key
-      const webCacheKey = buildBibleCacheKeyOracle('web', 'John 3:16');
-      await storage.setItem(webCacheKey, JSON.stringify(result));
-      expect(await storage.getItem(webCacheKey)).not.toBeNull();
-
-      // Overlap badge pill styling verification
-      const themeModule = resolveModule('src/constants/theme');
-      const badgeStyle = {
-        borderColor: themeModule.colors.accent.social, // #B4789E
-        borderRadius: themeModule.radii.controls, // 8px
-      };
-      expect(badgeStyle.borderColor).toBe('#B4789E');
-      expect(badgeStyle.borderRadius).toBe(8);
-    });
-  });
-
-  // --------------------------------------------------------------------------
   // Combination 7: User Search -> Friend Request -> Accept -> Shared Note Feed
   // --------------------------------------------------------------------------
   describe('Combination 7: User Search -> Friend Request -> Accept -> Shared Note Feed', () => {
@@ -412,30 +377,6 @@ describe('Tier 3: Cross-Feature Combinations', () => {
       expect(result.success).toBe(true);
       expect(isDirty).toBe(false);
       expect(result.savedNote.tags.length).toBe(3);
-    });
-  });
-
-  // --------------------------------------------------------------------------
-  // Combination 10: Custom ESV Key in Settings -> Bible API Sync -> Fallback Revert
-  // --------------------------------------------------------------------------
-  describe('Combination 10: Custom ESV Key in Settings -> Bible API Sync -> Fallback Revert', () => {
-    test('Settings custom ESV key is prioritized by Bible reader and cleanly reverts to default token when cleared', () => {
-      const defaultToken = '6182e9590f01e9ab567fcaad00c18a7ca0cfd4ba';
-      let userSettings = {
-        custom_esv_api_key: 'user_private_key_xyz',
-      };
-
-      // 1. Reader uses custom key
-      const getActiveToken = (settings: typeof userSettings) =>
-        settings.custom_esv_api_key && settings.custom_esv_api_key.trim()
-          ? settings.custom_esv_api_key.trim()
-          : defaultToken;
-
-      expect(getActiveToken(userSettings)).toBe('user_private_key_xyz');
-
-      // 2. User clears custom key in settings
-      userSettings.custom_esv_api_key = '';
-      expect(getActiveToken(userSettings)).toBe(defaultToken);
     });
   });
 

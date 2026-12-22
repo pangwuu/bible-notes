@@ -8,10 +8,7 @@ import {
   deleteNote,
   getNote,
   getUserNotes,
-  getNotesByBook,
-  getNotesByTag,
   getUserTags,
-  getUserNotesPaginated,
   parseNoteId,
   restoreNote,
   getDeletedNotes,
@@ -330,64 +327,6 @@ describe('NotesService Unit Tests', () => {
     expect(cached).not.toBeNull();
   });
 
-  test('getNotesByBook filters user notes by book', async () => {
-    mockGetDocs.mockResolvedValueOnce([
-      {
-        id: 'note_1',
-        data: () => ({
-          user_id: 'user_123',
-          passage: { display: 'Genesis 1:1', books: ['Genesis'], segments: [{ book: 'Genesis', start_chapter: 1, start_verse: 1, end_chapter: 1, end_verse: 1 }] },
-          tags: [],
-          updated_at: 1000,
-        }),
-      },
-      {
-        id: 'note_2',
-        data: () => ({
-          user_id: 'user_123',
-          passage: { display: 'John 3:16', books: ['John'], segments: [{ book: 'John', start_chapter: 3, start_verse: 16, end_chapter: 3, end_verse: 16 }] },
-          tags: [],
-          updated_at: 2000,
-        }),
-      },
-    ]);
-
-    const genesisNotes = await getNotesByBook('user_123', 'Genesis');
-    expect(genesisNotes.length).toBe(1);
-    expect(genesisNotes[0].passage.books).toContain('Genesis');
-  });
-
-  test('getNotesByTag filters user notes by tag', async () => {
-    mockGetDocs.mockResolvedValueOnce([
-      {
-        id: 'n1',
-        data: () => ({ user_id: 'user_123', book: 'John', tags: ['grace', 'faith'], updated_at: 1000 }),
-      },
-      {
-        id: 'n2',
-        data: () => ({ user_id: 'user_123', book: 'Romans', tags: ['faith'], updated_at: 2000 }),
-      },
-    ]);
-
-    const graceNotes = await getNotesByTag('user_123', 'grace');
-    expect(graceNotes.length).toBe(1);
-    expect(graceNotes[0].id).toBe('n1');
-
-    mockGetDocs.mockResolvedValueOnce([
-      {
-        id: 'n1',
-        data: () => ({ user_id: 'user_123', book: 'John', tags: ['grace', 'faith'], updated_at: 1000 }),
-      },
-      {
-        id: 'n2',
-        data: () => ({ user_id: 'user_123', book: 'Romans', tags: ['faith'], updated_at: 2000 }),
-      },
-    ]);
-
-    const faithNotes = await getNotesByTag('user_123', 'faith');
-    expect(faithNotes.length).toBe(2);
-  });
-
   test('getUserTags collects unique sorted tags across notes', async () => {
     mockGetDocs.mockResolvedValueOnce([
       {
@@ -402,23 +341,6 @@ describe('NotesService Unit Tests', () => {
 
     const tags = await getUserTags('user_123');
     expect(tags).toEqual(['faith', 'grace', 'hope', 'prayer']);
-  });
-
-  test('getUserNotesPaginated fetches page and returns cursor', async () => {
-    const mockSnapDocs = [
-      {
-        id: 'p1',
-        data: () => ({ user_id: 'user_123', book: 'Acts', tags: [], updated_at: 100 }),
-      },
-    ];
-    mockGetDocs.mockResolvedValueOnce({
-      forEach: (cb: any) => mockSnapDocs.forEach(cb),
-      docs: mockSnapDocs,
-    });
-
-    const result = await getUserNotesPaginated('user_123', 10);
-    expect(result.notes.length).toBe(1);
-    expect(result.lastDoc).toEqual(mockSnapDocs[0]);
   });
 
   test('createNote writes valid Firestore schema and initializes user_notes cache', async () => {
@@ -535,4 +457,3 @@ describe('NotesService Unit Tests', () => {
     expect(Object.prototype.hasOwnProperty.call(writtenRef, 'chapter')).toBe(false);
   });
 });
-

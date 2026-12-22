@@ -75,13 +75,6 @@ function tupleToTarget(tuple: CrossRefTuple): CrossReferenceTarget {
 }
 
 /**
- * Returns whether bundled cross-reference data exists for a verse.
- */
-export function hasCrossReferences(query: CrossReferenceQuery): boolean {
-  return getCrossReferences(query).length > 0;
-}
-
-/**
  * Returns ranked cross-reference targets for a single verse.
  * Empty when the verse has no entries in the bundled dataset.
  */

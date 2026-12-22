@@ -6,7 +6,6 @@ import {
   formatCrossRefPassageQuery,
   getCrossReferences,
   getCrossReferencesForVerses,
-  hasCrossReferences,
 } from '../../src/services/crossReferenceService';
 
 describe('crossReferenceService', () => {
@@ -19,11 +18,6 @@ describe('crossReferenceService', () => {
     expect(refs.some((r) => r.book === 'Romans' && r.startChapter === 5 && r.startVerse === 8)).toBe(
       true
     );
-  });
-
-  it('hasCrossReferences is true only when data exists', () => {
-    expect(hasCrossReferences({ book: 'John', chapter: 3, verse: 16 })).toBe(true);
-    expect(hasCrossReferences({ book: 'John', chapter: 3, verse: 999 })).toBe(false);
   });
 
   it('resolves common book aliases', () => {

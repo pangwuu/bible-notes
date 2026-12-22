@@ -45,10 +45,6 @@ export function newDraftKey(uid: string): string {
   return `${PREFIX}:${uid}:new:${suffix}`;
 }
 
-export function isNewDraftKey(key: string): boolean {
-  return key.includes(':new:');
-}
-
 export function toMillis(value: unknown): number | undefined {
   if (typeof value === 'number') return value;
   if (value && typeof (value as any).toMillis === 'function') return (value as any).toMillis();

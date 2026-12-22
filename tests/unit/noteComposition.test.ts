@@ -1,6 +1,5 @@
 import { colors } from '../../src/constants/theme';
-import { SWEDISH_TEMPLATE_MARKDOWN } from '../../src/constants/swedishMethod';
-import { Note } from '../../src/types/note';
+import { assembleSwedishMarkdown, Note } from '../../src/types/note';
 import {
   cleanNoteSnippet,
   computeNoteComposition,
@@ -47,7 +46,7 @@ describe('noteComposition', () => {
       expect(
         computeNoteComposition({
           ...baseNote,
-          content: SWEDISH_TEMPLATE_MARKDOWN,
+          content: assembleSwedishMarkdown('', '', ''),
         })
       ).toEqual([]);
       expect(
