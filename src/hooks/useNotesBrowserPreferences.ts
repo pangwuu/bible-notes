@@ -18,6 +18,7 @@ export const NOTES_PREF_KEYS = {
   sortBy: 'notes_sort_by',
   sortReversed: 'notes_sort_reversed',
   spineTextDirection: 'notes_spine_text_direction',
+  railWidth: 'notes_rail_width',
 } as const;
 
 const VALID_ARRANGEMENTS: ReadonlySet<string> = new Set([
@@ -34,6 +35,7 @@ export function useNotesBrowserPreferences() {
   const [sortBy, setSortByState] = useState<NotesSortMode>('recent');
   const [sortReversed, setSortReversedState] = useState<boolean>(false);
   const [spineTextDirection, setSpineTextDirectionState] = useState<SpineTextDirection>('down');
+  const [railWidth, setRailWidthState] = useState<number | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -43,8 +45,9 @@ export function useNotesBrowserPreferences() {
       safeStorage.getItem(NOTES_PREF_KEYS.sortBy),
       safeStorage.getItem(NOTES_PREF_KEYS.sortReversed),
       safeStorage.getItem(NOTES_PREF_KEYS.spineTextDirection),
+      safeStorage.getItem(NOTES_PREF_KEYS.railWidth),
     ])
-      .then(([display, arrangement, sort, reversed, direction]) => {
+      .then(([display, arrangement, sort, reversed, direction, rail]) => {
         if (!mounted) return;
         if (display === 'shelf' || display === 'list') {
           setBooksDisplayModeState(display);
@@ -58,6 +61,10 @@ export function useNotesBrowserPreferences() {
         setSortReversedState(reversed === 'true');
         if (direction === 'down' || direction === 'up') {
           setSpineTextDirectionState(direction);
+        }
+        const savedRail = Number(rail);
+        if (Number.isFinite(savedRail) && savedRail > 0) {
+          setRailWidthState(savedRail);
         }
       })
       .catch(() => {});
@@ -97,6 +104,15 @@ export function useNotesBrowserPreferences() {
     safeStorage.setItem(NOTES_PREF_KEYS.spineTextDirection, direction).catch(() => {});
   }, []);
 
+  const setRailWidth = useCallback((width: number | null) => {
+    setRailWidthState(width);
+    const saved =
+      width === null
+        ? safeStorage.removeItem(NOTES_PREF_KEYS.railWidth)
+        : safeStorage.setItem(NOTES_PREF_KEYS.railWidth, String(width));
+    saved.catch(() => {});
+  }, []);
+
   return {
     booksDisplayMode,
     setBooksDisplayMode,
@@ -108,5 +124,7 @@ export function useNotesBrowserPreferences() {
     setSortReversed,
     spineTextDirection,
     setSpineTextDirection,
+    railWidth,
+    setRailWidth,
   };
 }

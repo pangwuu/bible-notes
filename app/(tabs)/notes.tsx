@@ -28,6 +28,7 @@ import EmptyState from '../../src/components/EmptyState';
 import AddNoteFAB from '../../src/components/AddNoteFAB';
 import { NoteDraft, listNewNoteDrafts, clearDraft } from '../../src/services/noteDraftStore';
 import { onNotesChanged } from '../../src/state/noteTrash';
+import { useBrowserPointer } from '../../src/hooks/useBrowserPointer';
 import { useNotesBrowserPreferences } from '../../src/hooks/useNotesBrowserPreferences';
 import {
   NotesView,
@@ -39,6 +40,7 @@ import {
   getTagCounts,
 } from '../../src/utils/notesLibrary';
 import BookshelfView from '../../src/components/notes/BookshelfView';
+import ResizableSplit from '../../src/components/notes/ResizableSplit';
 import BookIndexList from '../../src/components/notes/BookIndexList';
 import BookDrillDownPane from '../../src/components/notes/BookDrillDownPane';
 import NotesSortRow from '../../src/components/notes/NotesSortRow';
@@ -52,6 +54,7 @@ export default function NotesBrowserScreen() {
   const { user } = useAuth();
   const { width } = useWindowDimensions();
   const isWide = width >= 768;
+  const browserPointer = useBrowserPointer();
 
   const {
     booksDisplayMode,
@@ -64,6 +67,8 @@ export default function NotesBrowserScreen() {
     setSortReversed,
     spineTextDirection,
     setSpineTextDirection,
+    railWidth,
+    setRailWidth,
   } = useNotesBrowserPreferences();
 
   const [notes, setNotes] = useState<Note[]>([]);
@@ -439,11 +444,13 @@ export default function NotesBrowserScreen() {
 
   // Desktop / Tablet Master-Detail split layout
   const renderWideLayout = () => {
-    const railWidth = Math.min(440, Math.max(320, Math.round(width * 0.42)));
-
     return (
-      <View testID="notes-wide-split" style={styles.wideSplit}>
-        <View style={[styles.wideRail, { width: railWidth }]}>
+      <ResizableSplit
+        windowWidth={width}
+        savedWidth={railWidth}
+        pointer={browserPointer}
+        onChangeWidth={setRailWidth}
+        rail={
           <ScrollView
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.wideRailContent}
@@ -544,75 +551,73 @@ export default function NotesBrowserScreen() {
               </View>
             ) : null}
           </ScrollView>
-        </View>
+        }
+      >
+        <ActiveFilterChips
+          selectedTag={selectedTag}
+          visibility={selectedVisibility}
+          onClearTag={() => setSelectedTag(null)}
+          onClearVisibility={() => setSelectedVisibility('all')}
+          onClearAll={handleClearFilters}
+        />
 
-        <View style={styles.wideMainPane}>
-          <ActiveFilterChips
-            selectedTag={selectedTag}
-            visibility={selectedVisibility}
-            onClearTag={() => setSelectedTag(null)}
-            onClearVisibility={() => setSelectedVisibility('all')}
-            onClearAll={handleClearFilters}
+        {selectedBook && !isSearching ? (
+          <BookDrillDownPane
+            book={selectedBook}
+            notes={bookDrillDownNotes}
+            chapters={bookChapters}
+            selectedChapter={selectedChapter}
+            sortBy={sortBy}
+            sortReversed={sortReversed}
+            showBackButton={false}
+            showNewNoteButton
+            headerBanner={renderStatusAndDrafts()}
+            onSelectChapter={setSelectedChapter}
+            onChangeSort={setSortBy}
+            onChangeSortReversed={setSortReversed}
+            onNewNote={handleNewNote}
+            onOpenNote={handleOpenNote}
+            onClearFilters={handleClearFilters}
           />
-
-          {selectedBook && !isSearching ? (
-            <BookDrillDownPane
-              book={selectedBook}
-              notes={bookDrillDownNotes}
-              chapters={bookChapters}
-              selectedChapter={selectedChapter}
-              sortBy={sortBy}
-              sortReversed={sortReversed}
-              showBackButton={false}
-              showNewNoteButton
-              headerBanner={renderStatusAndDrafts()}
-              onSelectChapter={setSelectedChapter}
-              onChangeSort={setSortBy}
-              onChangeSortReversed={setSortReversed}
-              onNewNote={handleNewNote}
-              onOpenNote={handleOpenNote}
-              onClearFilters={handleClearFilters}
-            />
-          ) : (
-            <FlatList
-              data={loading && notes.length === 0 ? [] : filteredNotes}
-              keyExtractor={(item) => item.id}
-              contentContainerStyle={styles.flatListContent}
-              ListHeaderComponent={
-                <View style={styles.wideListHeader}>
-                  {renderStatusAndDrafts()}
-                  <View style={styles.wideAllHeaderRow}>
-                    <Text style={styles.wideAllTitle}>
-                      {isSearching ? 'Search results' : 'All notes'}
-                    </Text>
-                    <Pressable
-                      onPress={() => handleNewNote()}
-                      accessibilityRole="button"
-                      style={styles.wideNewBtn}
-                    >
-                      <Ionicons name="add" size={16} color={colors.bg.base} />
-                      <Text style={styles.wideNewBtnText}>New note</Text>
-                    </Pressable>
-                  </View>
-                  {renderSortRow()}
+        ) : (
+          <FlatList
+            data={loading && notes.length === 0 ? [] : filteredNotes}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={styles.flatListContent}
+            ListHeaderComponent={
+              <View style={styles.wideListHeader}>
+                {renderStatusAndDrafts()}
+                <View style={styles.wideAllHeaderRow}>
+                  <Text style={styles.wideAllTitle}>
+                    {isSearching ? 'Search results' : 'All notes'}
+                  </Text>
+                  <Pressable
+                    onPress={() => handleNewNote()}
+                    accessibilityRole="button"
+                    style={styles.wideNewBtn}
+                  >
+                    <Ionicons name="add" size={16} color={colors.bg.base} />
+                    <Text style={styles.wideNewBtnText}>New note</Text>
+                  </Pressable>
                 </View>
-              }
-              ListEmptyComponent={
-                loading && notes.length === 0 ? renderSkeletons() : renderEmpty()
-              }
-              renderItem={({ item }) => (
-                <View style={styles.wideCardWrapper}>
-                  <NoteCard
-                    note={item}
-                    showCreatedDate={sortBy === 'created'}
-                    onPress={() => handleOpenNote(item.id)}
-                  />
-                </View>
-              )}
-            />
-          )}
-        </View>
-      </View>
+                {renderSortRow()}
+              </View>
+            }
+            ListEmptyComponent={
+              loading && notes.length === 0 ? renderSkeletons() : renderEmpty()
+            }
+            renderItem={({ item }) => (
+              <View style={styles.wideCardWrapper}>
+                <NoteCard
+                  note={item}
+                  showCreatedDate={sortBy === 'created'}
+                  onPress={() => handleOpenNote(item.id)}
+                />
+              </View>
+            )}
+          />
+        )}
+      </ResizableSplit>
     );
   };
 
@@ -1141,16 +1146,6 @@ const styles = StyleSheet.create({
     color: colors.text.secondary,
   },
   // Wide Master-Detail Styles
-  wideSplit: {
-    flex: 1,
-    flexDirection: 'row',
-    minHeight: 0,
-  },
-  wideRail: {
-    borderRightWidth: 1,
-    borderRightColor: colors.border.hairline,
-    backgroundColor: colors.bg.base,
-  },
   wideRailContent: {
     paddingBottom: spacing.xl,
   },
@@ -1230,11 +1225,6 @@ const styles = StyleSheet.create({
   wideTagTextActive: {
     color: colors.bg.base,
     fontWeight: '600',
-  },
-  wideMainPane: {
-    flex: 1,
-    minWidth: 0,
-    backgroundColor: colors.bg.base,
   },
   wideListHeader: {
     width: '100%',
