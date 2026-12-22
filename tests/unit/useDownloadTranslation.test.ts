@@ -6,6 +6,7 @@ import { OFFLINE_FIRESTORE_TRANSLATIONS } from '../../src/constants/bibleVersion
 import { CANONICAL_BOOKS } from '../../src/constants/bibleData';
 import { createPassageReference } from '../../src/utils/passageParser';
 import safeStorage from '../../src/utils/safeStorage';
+import bibleStorage from '../../src/utils/bibleStorage';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock')
@@ -35,7 +36,7 @@ const segment = (book: string, startChapter: number, startVerse: number, endChap
   endVerse,
 });
 
-async function download(code: 'BSB') {
+async function download(code: 'BSB' | 'KJV') {
   const { result } = await renderHook(() => useDownloadTranslation());
   await act(async () => {
     await result.current.downloadTranslation(code);
@@ -55,6 +56,23 @@ describe('useDownloadTranslation', () => {
   afterEach(() => {
     jest.restoreAllMocks();
     global.fetch = originalFetch;
+  });
+
+  test('reads KJV from Firestore, not YouVersion, and caches the whole chapter', async () => {
+    const first = await fetchPassageText('Jude 1:3-4', { translation: 'KJV' });
+    expect(first).toMatchObject({ source: 'firestore', cached: false, attribution: 'King James Version' });
+    expect(first.verses.map((v) => v.text)).toEqual(['Jude 1:3', 'Jude 1:4']);
+    expect(global.fetch).not.toHaveBeenCalled();
+
+    const second = await fetchPassageText('Jude 1:10', { translation: 'KJV' });
+    expect(second).toMatchObject({ cached: true, text: 'Jude 1:10' });
+    expect(mockFetchChapter).toHaveBeenCalledTimes(1);
+  });
+
+  test('reports an error when a KJV chapter is not in Firestore', async () => {
+    mockFetchChapter.mockRejectedValue(new Error('Chapter not found'));
+    const res = await fetchPassageText('John 3:16', { translation: 'KJV' });
+    expect(res).toMatchObject({ verses: [], source: 'firestore', error: 'Chapter not found' });
   });
 
   describe.each(OFFLINE_FIRESTORE_TRANSLATIONS.map((t) => t.code))('downloaded %s read offline', (code) => {
@@ -106,8 +124,8 @@ describe('useDownloadTranslation', () => {
     });
 
     test('still serves the download when a forced refresh fails', async () => {
+      mockFetchChapter.mockRejectedValue(new Error('offline'));
       const res = await fetchPassageText('John 3:16', { translation: code, forceRefresh: true });
-      expect(global.fetch).toHaveBeenCalled();
       expect(res.error).toBeUndefined();
       expect(res.text).toBe('John 3:16');
     });
@@ -138,7 +156,7 @@ describe('useDownloadTranslation', () => {
 
   test('stops with an error when device storage is full', async () => {
     let writes = 0;
-    jest.spyOn(safeStorage, 'setItem').mockImplementation(async () => ++writes <= 10);
+    jest.spyOn(bibleStorage, 'setItem').mockImplementation(async () => ++writes <= 10);
 
     const progress = await download('BSB');
     expect(progress.status).toBe('error');

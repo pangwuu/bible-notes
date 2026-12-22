@@ -54,6 +54,11 @@ export function formatSegmentToUsfm(segment: PassageSegment): string {
   return `${bookCode}.${segment.startChapter}.${segment.startVerse}-${bookCode}.${segment.endChapter}.${segment.endVerse}`;
 }
 
+/** Resolves a 3-character USFM code to its canonical book name ("JHN" to "John"). */
+export function getBookNameFromUsfm(bookCode: string): string | null {
+  return CANONICAL_BOOKS[FIRESTORE_BOOK_ABBREVIATIONS.indexOf(bookCode)]?.name ?? null;
+}
+
 export interface UsfmRange {
   bookCode: string;
   startChapter: number;

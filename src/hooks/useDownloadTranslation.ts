@@ -2,9 +2,8 @@ import { useState, useCallback } from 'react';
 import { BibleTranslation } from '../types/user';
 import { CANONICAL_BOOKS } from '../constants/bibleData';
 import { fetchChapterFromFirestore } from '../services/firestoreBibleService';
-import { buildBibleCacheKey } from '../services/bibleService';
-import { getUsfmBookCode } from '../utils/usfmUtils';
-import safeStorage from '../utils/safeStorage';
+import { cacheFirestoreChapter } from '../services/bibleService';
+import { resolveVersionId } from '../constants/bibleVersions';
 
 export interface DownloadProgress {
   currentBook: string;
@@ -21,7 +20,7 @@ const TOTAL_BIBLE_CHAPTERS = 1189;
 class StorageWriteError extends Error {}
 
 /**
- * Hook to trigger and monitor full offline downloading of a Bible translation from Firestore into local safeStorage.
+ * Hook to trigger and monitor full offline downloading of a Bible translation from Firestore onto the device.
  */
 export function useDownloadTranslation() {
   const [progress, setProgress] = useState<Record<string, DownloadProgress>>({});
@@ -32,6 +31,7 @@ export function useDownloadTranslation() {
       if (activeDownload) return; // Prevent concurrent downloads
 
       setActiveDownload(translation);
+      const versionId = resolveVersionId(translation);
       let completed = 0;
       let saved = 0;
 
@@ -53,14 +53,7 @@ export function useDownloadTranslation() {
             try {
               const verses = await fetchChapterFromFirestore(translation, book.name, ch);
               if (verses.length === 0) throw new Error('Chapter has no verses');
-              const cacheKey = buildBibleCacheKey(translation, `${getUsfmBookCode(book.name)}.${ch}`);
-
-              // Verses only: also storing the joined text would double the size
-              // and overflow the ~5M character localStorage quota on web.
-              const persisted = await safeStorage.setItem(
-                cacheKey,
-                JSON.stringify({ verses, source: 'firestore' })
-              );
+              const persisted = await cacheFirestoreChapter(versionId, book.name, ch, verses);
               if (!persisted) {
                 throw new StorageWriteError(
                   `Device storage is full or unavailable: ${saved} of ${TOTAL_BIBLE_CHAPTERS} chapters saved. Clear the passage cache and try again.`

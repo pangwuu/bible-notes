@@ -6,7 +6,7 @@ import {
 
 describe('offline Firestore Bible download allowlist', () => {
   test('only includes known public-domain seeded codes', () => {
-    expect(OFFLINE_FIRESTORE_TRANSLATIONS.map((t) => t.code)).toEqual(['BSB']);
+    expect(OFFLINE_FIRESTORE_TRANSLATIONS.map((t) => t.code)).toEqual(['BSB', 'KJV']);
   });
 
   test('every offered download can be selected in the translation pickers', () => {
@@ -16,10 +16,10 @@ describe('offline Firestore Bible download allowlist', () => {
     }
   });
 
-  test('isOfflineFirestoreTranslation accepts BSB only', () => {
+  test('isOfflineFirestoreTranslation accepts BSB and KJV only', () => {
     expect(isOfflineFirestoreTranslation('BSB')).toBe(true);
     expect(isOfflineFirestoreTranslation('bsb')).toBe(true);
-    expect(isOfflineFirestoreTranslation('KJV')).toBe(false);
+    expect(isOfflineFirestoreTranslation('kjv')).toBe(true);
     expect(isOfflineFirestoreTranslation('NIV')).toBe(false);
     expect(isOfflineFirestoreTranslation('NASB')).toBe(false);
     expect(isOfflineFirestoreTranslation(111)).toBe(false);

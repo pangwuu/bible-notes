@@ -214,10 +214,10 @@ Privacy is enforced in [`firestore.rules`](./firestore.rules): private notes are
 
 The reader resolves passages through a cascade (cache first, then network):
 
-1. **Local cache** — AsyncStorage keys per translation + reference  
+1. **Local cache** — per translation + reference; IndexedDB on web, AsyncStorage on native  
 2. **ESV** — Crossway API (default version; optional user key in Settings)  
 3. **YouVersion** — Additional licensed / public editions when `EXPO_PUBLIC_YOUVERSION_APP_KEY` is set  
-4. **Public-domain fallbacks** — e.g. WEB via public APIs / seeded Firestore data  
+4. **Public-domain fallbacks** — e.g. WEB via public APIs / seeded Firestore data (KJV)  
 
 Supported edition metadata lives in `src/constants/bibleVersions.ts` (ESV, NIV, NASB, NIrV, AMP, BSB, WEB, ASV, and other public-domain options).
 
