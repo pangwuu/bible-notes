@@ -10,7 +10,7 @@
 ```bash
 npm test                 # everything except the rules, which skip without an emulator
 npm run test:coverage    # the same, with coverage thresholds
-npm run test:rules       # the rules; needs Java
+npm run test:rules       # the rules; needs Java, downloads the Firebase CLI on first run
 ```
 
 ## Writing tests

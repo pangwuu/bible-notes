@@ -11,7 +11,7 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
-    "test:rules": "firebase emulators:exec --only firestore 'jest tests/rules'",
+    "test:rules": "npx --yes firebase-tools@14.27.0 emulators:exec --only firestore 'jest tests/rules'",
     "typecheck": "tsc --noEmit",
     "build:crossrefs": "node scripts/buildCrossReferences.js",
     "build:startup-images": "node scripts/generateStartupImages.js"
@@ -57,7 +57,6 @@
     "@types/react": "~19.2.0",
     "@types/react-dom": "~19.2.0",
     "babel-preset-expo": "~57.0.12",
-    "firebase-tools": "^14.27.0",
     "jest": "^29.7.0",
     "jest-environment-jsdom": "^29.7.0",
     "jest-expo": "~57.0.5",

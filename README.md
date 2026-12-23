@@ -246,7 +246,7 @@ npm run test
 Suites cover ordinals & overlap math, Bible fetch/cache fallbacks, auth validation, passage picker, note services, friends, notifications, theme anti-patterns, screen flows, and (with emulators) Firestore rules:
 
 ```bash
-npm run test:rules   # requires Firebase emulator tooling
+npm run test:rules   # needs Java; downloads the Firebase CLI on first run
 ```
 
 See [`TEST_INFRA.md`](./TEST_INFRA.md) for how the suites are organised and what they leave out.
