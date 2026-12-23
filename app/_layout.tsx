@@ -18,6 +18,8 @@ import { AppLoadingScreen } from '../src/components/AppLoadingScreen';
 import { getAuthRedirect } from '../src/utils/authRouting';
 import { applyWebThemeChrome, resolveWebThemeChromeColor } from '../src/utils/webThemeChrome';
 import { useIosPwaHeaderOptions } from '../src/hooks/useIosPwaHeaderOptions';
+import { recoverPendingSaves } from '../src/services/pendingSaveRecovery';
+import { announceNotesChanged } from '../src/state/noteTrash';
 import DeletedNoteSnackbar from '../src/components/DeletedNoteSnackbar';
 import DeletedTemplateSnackbar from '../src/components/DeletedTemplateSnackbar';
 import WebAlertDialogHost from '../src/components/WebAlertDialogHost';
@@ -56,6 +58,13 @@ function RootNavigationLayout() {
     }
     applyWebThemeChrome(resolveWebThemeChromeColor(isLoggedIntoApp));
   }, [loading, isLoggedIntoApp]);
+
+  useEffect(() => {
+    if (!user?.uid) return;
+    recoverPendingSaves(user.uid).then((recovered) => {
+      if (recovered) announceNotesChanged();
+    });
+  }, [user?.uid]);
 
   if (loading) {
     return <AppLoadingScreen stage={user ? 'loadingProfile' : 'signingIn'} />;

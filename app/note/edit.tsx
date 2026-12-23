@@ -74,6 +74,7 @@ import {
   saveDraft,
   toMillis,
 } from '../../src/services/noteDraftStore';
+import { recoverPendingSaves } from '../../src/services/pendingSaveRecovery';
 
 const LOCAL_IDLE_MS = 800;
 const REMOTE_IDLE_MS = 3000;
@@ -671,6 +672,7 @@ export default function NoteEditScreen() {
           if (user?.uid) {
             const key = draftKeyForNote(user.uid, id);
             draftKeyRef.current = key;
+            await recoverPendingSaves(user.uid);
             const draft = await loadDraft(key);
             if (draft && isMounted) {
               const editedElsewhere =
@@ -1159,8 +1161,8 @@ export default function NoteEditScreen() {
         setSaveStatus('error');
         if (hasLeftRef.current) return;
         Alert.alert(
-          "Couldn't reach the server",
-          'Your note is saved on this device and will finish syncing when you are back online.',
+          "Couldn't save your note",
+          'Your writing is kept on this device as a draft. Try again now, or open it later to finish saving.',
           [
             { text: 'Stay here', style: 'cancel' },
             { text: 'Leave anyway', onPress: finish },
