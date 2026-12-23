@@ -63,6 +63,7 @@ function sanitizeVerseReferences(refs?: any[]): any[] {
 /**
  * Create a new note document in Cloud Firestore.
  * Always writes `user_id` matching request.auth.uid.
+ * Throws if Firestore rejects the write; the editor's local draft keeps the writing.
  */
 export async function createNote(input: CreateNoteInput): Promise<Note> {
   const currentUid = auth.currentUser?.uid || input.userId;
@@ -164,8 +165,6 @@ export async function createNote(input: CreateNoteInput): Promise<Note> {
     noteId
   );
 
-  // Let a rejected write reach the caller: the editor keeps its device draft
-  // until this resolves, so swallowing the error would lose the writing.
   await setDoc(newDocRef, notePayload);
 
   // Cache note locally in safeStorage
@@ -188,6 +187,7 @@ export async function createNote(input: CreateNoteInput): Promise<Note> {
 
 /**
  * Update an existing note in Cloud Firestore.
+ * Throws if Firestore rejects the write, leaving the local caches unchanged.
  */
 export async function updateNote(noteId: string, updates: UpdateNoteInput): Promise<Note> {
   const validId = parseNoteId(noteId);
@@ -348,6 +348,8 @@ function toMillis(value: any): number {
 
 async function removeFromLocalCaches(noteId: string, userId?: string) {
   await safeStorage.removeItem(`note_${noteId}`);
+  // Written by earlier versions; left behind, pendingSaveRecovery would bring the note back.
+  await safeStorage.removeItem(`pending_offline_save_${noteId}`);
   if (!userId) return;
   try {
     const cachedUserNotes = await safeStorage.getItem(`user_notes_${userId}`);

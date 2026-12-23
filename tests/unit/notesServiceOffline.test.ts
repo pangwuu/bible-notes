@@ -1,8 +1,8 @@
 /**
  * Unit Tests for NotesService Offline Fallback, Network Drops, and Storage Resilience
  * Covers Area 2 of the Failure Modes Test Plan:
- * - createNote network failure -> writes pending offline queue and caches note locally
- * - updateNote network failure -> stores delta payload in pending offline queue
+ * - createNote / updateNote rejected write -> throws, local caches unchanged
+ *   (the editor's local draft keeps the writing: see noteEditRejectedSave.test.tsx)
  * - deleteNote network failure -> resilient local cache cleanup
  * - corrupt local storage JSON handling -> returns null / empty array safely without crash
  * - getUserNotes network failure -> falls back cleanly to local user cache
@@ -37,7 +37,7 @@ import {
   getUserNotes,
   getUserNotesPaginated,
 } from '../../src/services/notesService';
-import { CreateNoteInput, PassageReference } from '../../src/types/note';
+import { CreateNoteInput, UpdateNoteInput, PassageReference } from '../../src/types/note';
 
 const mockSetDoc = jest.fn();
 const mockGetDoc = jest.fn();
@@ -111,20 +111,18 @@ describe('Area 2: Notes Service Offline Fallback & Network Failures', () => {
     await AsyncStorage.clear();
   });
 
-  // Resolving here would tell the editor the note is safe, and it would delete its draft.
-  describe('createNote rejected writes', () => {
-    test('rejects and leaves the local caches untouched', async () => {
-      await AsyncStorage.setItem('user_notes_offline_user_999', JSON.stringify([{ id: 'older' }]));
-      mockSetDoc.mockRejectedValueOnce(new Error('permission-denied'));
+  describe('createNote network failures', () => {
+    test('throws and leaves the caches alone, so an unsaved note never looks saved', async () => {
+      mockSetDoc.mockRejectedValueOnce(new Error('Network connection lost'));
+      const existing = JSON.stringify([{ id: 'pre_existing_note_1', passage: samplePassage }]);
+      await AsyncStorage.setItem('user_notes_offline_user_999', existing);
 
-      await expect(createNote(sampleInput)).rejects.toThrow('permission-denied');
+      await expect(createNote(sampleInput)).rejects.toThrow('Network connection lost');
 
-      expect(await AsyncStorage.getItem('note_offline_generated_id')).toBeNull();
-      const list = JSON.parse((await AsyncStorage.getItem('user_notes_offline_user_999'))!);
-      expect(list).toEqual([{ id: 'older' }]);
+      expect(Object.fromEntries(mockStorageMap)).toEqual({ user_notes_offline_user_999: existing });
     });
 
-    test('prepends the new note to the cached list once the write succeeds', async () => {
+    test('adds the note to the cached list once the write succeeds', async () => {
       await AsyncStorage.setItem('user_notes_offline_user_999', JSON.stringify([{ id: 'older' }]));
       mockSetDoc.mockResolvedValueOnce(undefined);
 
@@ -135,15 +133,23 @@ describe('Area 2: Notes Service Offline Fallback & Network Failures', () => {
     });
   });
 
-  describe('updateNote rejected writes', () => {
-    test('rejects and keeps the last saved copy in the cache', async () => {
-      const cached = { id: 'n1', userId: 'offline_user_999', passage: samplePassage, title: 'Saved', tags: [] };
-      await AsyncStorage.setItem('note_n1', JSON.stringify(cached));
-      mockUpdateDoc.mockRejectedValueOnce(new Error('permission-denied'));
+  describe('updateNote network failures', () => {
+    test('throws and leaves the cached note as it was when updateDoc rejects', async () => {
+      const cached = JSON.stringify({
+        id: 'note_update_123',
+        userId: 'offline_user_999',
+        passage: samplePassage,
+        title: 'Original Title',
+        tags: ['original'],
+        visibility: 'private',
+      });
+      await AsyncStorage.setItem('note_note_update_123', cached);
+      mockUpdateDoc.mockRejectedValueOnce(new Error('Network timeout'));
+      const updates: UpdateNoteInput = { title: 'Updated Offline Title', tags: ['updated'] };
 
-      await expect(updateNote('n1', { title: 'Unsaved' })).rejects.toThrow('permission-denied');
+      await expect(updateNote('note_update_123', updates)).rejects.toThrow('Network timeout');
 
-      expect(JSON.parse((await AsyncStorage.getItem('note_n1'))!).title).toBe('Saved');
+      expect(Object.fromEntries(mockStorageMap)).toEqual({ note_note_update_123: cached });
     });
 
     test('throws descriptive error if updating note that exists neither on Firestore nor in local cache', async () => {
