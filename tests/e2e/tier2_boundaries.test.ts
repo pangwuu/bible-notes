@@ -809,11 +809,11 @@ describe('Tier 2: Boundary & Corner Cases (Features 1 to 36)', () => {
       expect(writeCount).toBe(0);
     });
 
-    test('20.2: Network drop during auto-save queues write locally in AsyncStorage', async () => {
+    test('20.2: Network drop during auto-save leaves the local draft in AsyncStorage', async () => {
       const storage = new MockAsyncStorage();
-      await storage.setItem('pending_offline_save_note_1', JSON.stringify({ content: 'Offline content' }));
-      const queued = await storage.getItem('pending_offline_save_note_1');
-      expect(queued).not.toBeNull();
+      await storage.setItem('note_draft:user_1:note:note_1', JSON.stringify({ content: 'Offline content' }));
+      const draft = await storage.getItem('note_draft:user_1:note:note_1');
+      expect(draft).not.toBeNull();
     });
 
     test('20.3: Unmodified clean note skips auto-save write', () => {

@@ -45,6 +45,11 @@ export function newDraftKey(uid: string): string {
   return `${PREFIX}:${uid}:new:${suffix}`;
 }
 
+/** Stable per note, so recovering the same note twice can't list it twice. */
+export function recoveredDraftKey(uid: string, noteId: string): string {
+  return `${PREFIX}:${uid}:new:recovered_${noteId}`;
+}
+
 export function toMillis(value: unknown): number | undefined {
   if (typeof value === 'number') return value;
   if (value && typeof (value as any).toMillis === 'function') return (value as any).toMillis();

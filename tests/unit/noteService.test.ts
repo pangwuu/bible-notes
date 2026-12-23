@@ -130,14 +130,12 @@ describe('NotesService Unit Tests', () => {
     expect(JSON.parse(cached!).passage.display).toBe('John 3:16–17');
   });
 
-  test('createNote queues write in AsyncStorage when offline', async () => {
+  test('createNote throws and stores nothing locally when Firestore rejects the write', async () => {
+    mockStorageMap.clear();
     mockSetDoc.mockRejectedValueOnce(new Error('Network offline'));
 
-    const note = await createNote(sampleInput);
-    expect(note.id).toBe('generated_doc_id');
-
-    const offlineQueue = await AsyncStorage.getItem('pending_offline_save_generated_doc_id');
-    expect(offlineQueue).not.toBeNull();
+    await expect(createNote(sampleInput)).rejects.toThrow('Network offline');
+    expect(mockStorageMap.size).toBe(0);
   });
 
   test('updateNote updates Firestore document and updates local cache', async () => {
