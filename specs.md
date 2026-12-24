@@ -37,7 +37,7 @@ A native cross-platform mobile application (iOS & Android) built with **Expo**, 
 - As a user, I want to write a note on a passage using Markdown pre-filled with Swedish Method headers (💡 Key Idea, ❓ Question, 🏹 Application).
 - As a user, I want to tag a note with a single or cross-chapter Bible reference and custom topic tags.
 - As a user, I want to browse my notes by book/chapter, by tag, or view shared notes on a friend's profile.
-- As a user, I want to add friends via email/username search (mutual accept).
+- As a user, I want to add friends via name/username search (mutual accept).
 - As a user, I want my notes visible to friends by default (configurable in Settings), with per-note private toggles.
 - As a user, I want to see a live badge when viewing a passage if a friend has noted an overlapping verse range, and receive notifications when new notes are added.
 - As a user, I want to read ESV passage text alongside my note editor, falling back to WEB if needed.
@@ -59,7 +59,7 @@ Each note contains:
 
 ### 5.2 Passage Reference & Bible Text
 - **Passage Picker**: Native modal/picker sheet for selecting Book → Chapter/Verse start → Chapter/Verse end.
-- **ESV Bible API**: Passage text fetched via Crossway ESV API (`https://api.esv.org/v3/passage/text/`) using Bearer Token.
+- **ESV Bible API**: Passage text fetched via Crossway ESV API (`https://api.esv.org/v3/passage/text/`) through the `api/esv.js` Vercel function, which holds the token.
 - **Fallback API**: Free public domain World English Bible (`https://bible-api.com/{book}+{chapter}:{verse}`).
 - **Local Caching**: Fetched passages are cached in `AsyncStorage` to conserve API quota and ensure fast offline access.
 
@@ -70,7 +70,7 @@ Each note contains:
 - **Global Search**: Filter notes by passage keywords, tag, or book.
 
 ### 5.4 Friends System
-- Search users by exact email or username.
+- Search users by name or username.
 - Mutual friend request system (`'pending'` | `'accepted'`).
 - Dedicated Friends screen with tabs for:
   - Active Friends list.
@@ -96,7 +96,6 @@ Each note contains:
 - User Settings screen:
   - Account info, username, display name.
   - Global default note visibility (`'friends'` vs. `'private'`).
-  - Custom ESV API key override.
   - Sign out / delete account actions.
 
 ## 6. Cloud Firestore Data Model
@@ -108,7 +107,6 @@ interface UserDocument {
   id: string; // matches Firebase Auth uid
   username: string; // unique lowercase username
   full_name: string;
-  email: string;
   default_visibility: 'friends' | 'private';
   created_at: FirebaseFirestore.Timestamp;
   updated_at: FirebaseFirestore.Timestamp;
@@ -185,7 +183,7 @@ Enforced server-side via `firestore.rules`:
   - `create`: Allowed for authenticated users sending valid notifications to mutual friends.
 
 ## 8. Bible Text Integration & Caching
-- **Primary Source**: ESV API (`https://api.esv.org/v3/passage/text/`) using Bearer Token.
+- **Primary Source**: ESV API, through the `api/esv.js` Vercel function.
 - **Fallback Source**: `https://bible-api.com/{book}+{chapter}:{verse}` serving public domain World English Bible.
 - **Client Cache**: Passage text cached locally in `AsyncStorage` with keys `bible_cache_${translation}_${passageRef}` to avoid duplicate network requests and support offline reading.
 
@@ -203,7 +201,7 @@ app/
 │   ├── index.tsx          # Dashboard: Recent notes, passage jump, notifications summary
 │   ├── notes.tsx          # Note Browser: Book/Chapter directory & Tag filters
 │   ├── friends.tsx        # Friends list, requests, search & add
-│   └── settings.tsx       # User preferences, visibility defaults, ESV API key, logout
+│   └── settings.tsx       # User preferences, visibility defaults, logout
 ├── note/
 │   ├── [id].tsx           # View note detail + passage reader + friend overlap badge
 │   └── edit.tsx           # Swedish Method editor, verse picker modal, tags input

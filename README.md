@@ -43,7 +43,7 @@ The app also ships other built-in templates (SOAP, Inductive, Head/Heart/Hands, 
 - Interactive TOC for multi-passage and compound notes
 
 ### Friends & overlaps
-- Exact-match search by username or email
+- Search by name or username
 - Mutual friend requests (pending → accepted) and unfriend
 - Friend profile feeds of shared (`friends`-visibility) notes
 - Letterboxd-style overlap badges when a friend noted intersecting verse ranges
@@ -82,7 +82,6 @@ Optional:
 
 - Firebase CLI — deploy rules/indexes, run emulators
 - A [YouVersion](https://www.youversion.com/) app key for additional translations (`EXPO_PUBLIC_YOUVERSION_APP_KEY`)
-- A personal [Crossway ESV API](https://api.esv.org/) key (overridable in Settings)
 
 ---
 
@@ -112,6 +111,7 @@ Firebase client config lives in `src/services/firebase.ts` and points at project
 | Variable | Purpose |
 |---|---|
 | `EXPO_PUBLIC_YOUVERSION_APP_KEY` | Enables YouVersion-backed translations beyond ESV / public-domain fallbacks |
+| `EXPO_PUBLIC_ESV_PROXY_URL` | Overrides the ESV proxy URL (default: the deployed site's `/api/esv`) |
 
 Create a `.env` at the repo root if needed (gitignored):
 
@@ -202,11 +202,11 @@ Unauthenticated users are redirected to the auth group; authenticated users land
 | `users/{uid}` | Profile, username, defaults, settings, custom templates |
 | `notes/{noteId}` | Passage segments, template sections, tags, visibility, verse ordinals |
 | `friendships/{uidA_uidB}` | Mutual friendship (`pending` \| `accepted`); ID is sorted UIDs |
-| `notifications/{id}` | Friend requests, accepts, and passage-overlap alerts |
+| `notifications/{id}` | Passage-overlap alerts |
 
 Notes store canonical **verse ordinals** (Genesis 1:1 → `1` … Revelation 22:21 → `31102`) so overlapping friend notes can be detected efficiently. Cloud Function `onNoteCreated` creates overlap notifications when a new `friends`-visible note intersects a mutual friend’s note.
 
-Privacy is enforced in [`firestore.rules`](./firestore.rules): private notes are owner-only; friends-visible notes require an accepted friendship.
+Privacy is enforced in [`firestore.rules`](./firestore.rules): private notes are owner-only; friends-visible notes require an accepted friendship. Every signed-in user can read `users/{uid}`, so never store private data there.
 
 ---
 
@@ -215,7 +215,7 @@ Privacy is enforced in [`firestore.rules`](./firestore.rules): private notes are
 The reader resolves passages through a cascade (cache first, then network):
 
 1. **Local cache** — AsyncStorage keys per translation + reference  
-2. **ESV** — Crossway API (default version; optional user key in Settings)  
+2. **ESV** — Crossway API through the `api/esv.js` Vercel function (default version)  
 3. **YouVersion** — Additional licensed / public editions when `EXPO_PUBLIC_YOUVERSION_APP_KEY` is set  
 4. **Public-domain fallbacks** — e.g. WEB via public APIs / seeded Firestore data  
 
@@ -259,6 +259,7 @@ See [`TEST_READY.md`](./TEST_READY.md) and [`TEST_INFRA.md`](./TEST_INFRA.md) fo
 |---|---|
 | **Mobile** | Expo / EAS builds from this repo (`app.json` scheme `biblenotes`) |
 | **Web** | `npm run build:web`; `vercel.json` rewrites SPA routes to `index.html` |
+| **ESV proxy** | Deploys with the site from `api/esv.js`. Set `ESV_API_TOKEN` in the Vercel project's environment variables. Don't prefix it with `EXPO_PUBLIC_`: Expo copies those into the app bundle |
 | **Firestore** | `firebase deploy --only firestore:rules,firestore:indexes` |
 
 Project alias: `.firebaserc` → `bible-notes-sweedish`.
