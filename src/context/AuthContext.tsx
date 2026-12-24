@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState, useMemo } from '
 import { User, onAuthStateChanged, signOut as firebaseSignOut } from 'firebase/auth';
 import { doc, onSnapshot, getDoc, type Unsubscribe } from 'firebase/firestore';
 import { auth, db } from '../services/firebase';
+import { hasPrivateProfileFields, removePrivateProfileFields } from '../services/authService';
 import type { UserProfile, NoteVisibility } from '../types/user';
 
 export interface AuthContextType {
@@ -35,6 +36,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         try {
           const userDocRef = doc(db, 'users', firebaseUser.uid);
+          let cleanupStarted = false;
 
           // Attach real-time snapshot listener to users/{uid}
           unsubscribeSnapshot = onSnapshot(
@@ -42,6 +44,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             (docSnap) => {
               if (docSnap.exists()) {
                 const data = docSnap.data();
+
+                if (!cleanupStarted && hasPrivateProfileFields(data)) {
+                  cleanupStarted = true;
+                  removePrivateProfileFields(firebaseUser.uid).catch((error) => {
+                    console.warn('[AuthContext] Could not remove private profile fields:', error);
+                  });
+                }
+
                 const defaultVis: NoteVisibility =
                   data.default_visibility || data.settings?.default_visibility || 'friends';
                 const preferredTrans: any =
@@ -59,7 +69,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 const normalizedProfile: UserProfile = {
                   id: firebaseUser.uid,
                   uid: firebaseUser.uid,
-                  email: firebaseUser.email || data.email || '',
+                  email: firebaseUser.email || '',
                   username: data.username || '',
                   display_name: data.display_name || data.full_name || firebaseUser.displayName || '',
                   full_name: data.full_name || data.display_name || firebaseUser.displayName || '',
@@ -69,12 +79,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                   settings: {
                     ...(data.settings || {}),
                     default_visibility: defaultVis,
-                    custom_esv_api_key: data.settings?.custom_esv_api_key || data.custom_esv_api_key || '',
                     preferred_translation: preferredTrans,
                     default_template_id: defaultTemplateId,
                     enable_friends: enableFriends,
                   },
-                  custom_esv_api_key: data.custom_esv_api_key || data.settings?.custom_esv_api_key || '',
                   custom_templates: Array.isArray(data.custom_templates) ? data.custom_templates : [],
                   created_at: data.created_at,
                   updated_at: data.updated_at,
@@ -158,7 +166,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setProfile({
           id: auth.currentUser.uid,
           uid: auth.currentUser.uid,
-          email: auth.currentUser.email || data.email || '',
+          email: auth.currentUser.email || '',
           username: data.username || '',
           display_name: data.display_name || data.full_name || auth.currentUser.displayName || '',
           full_name: data.full_name || data.display_name || auth.currentUser.displayName || '',
@@ -168,12 +176,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           settings: {
             ...(data.settings || {}),
             default_visibility: defaultVis,
-            custom_esv_api_key: data.settings?.custom_esv_api_key || data.custom_esv_api_key || '',
             preferred_translation: preferredTrans,
             default_template_id: defaultTemplateId,
             enable_friends: enableFriends,
           },
-          custom_esv_api_key: data.custom_esv_api_key || data.settings?.custom_esv_api_key || '',
           created_at: data.created_at,
           updated_at: data.updated_at,
         });

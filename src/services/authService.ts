@@ -18,6 +18,8 @@ import {
   getDoc,
   setDoc,
   updateDoc,
+  deleteField,
+  runTransaction,
   collection,
   query,
   where,
@@ -33,6 +35,7 @@ import {
   validateDisplayName,
   normalizeUsername,
 } from '../utils/validation';
+import { generateSearchTokens } from '../utils/searchTokens';
 import { UserProfile, UserDocument } from '../types/user';
 
 export interface RegisterResponse {
@@ -43,39 +46,6 @@ export interface RegisterResponse {
 export interface LoginResponse {
   user: User;
   profile: UserProfile | null;
-}
-
-/**
- * Generates N-gram substrings of length >= 3 across username, displayName, and email prefix
- * to enable partial substring search without external full-text search infrastructure.
- */
-export function generateSearchTokens(username?: string, displayName?: string, email?: string): string[] {
-  const tokenSet = new Set<string>();
-
-  const processWord = (text?: string) => {
-    if (!text) return;
-    const clean = text.toLowerCase().replace(/[^a-z0-9_]/g, '');
-    const len = clean.length;
-    // Generate all sliding substrings of length >= 3
-    for (let start = 0; start < len; start++) {
-      for (let end = start + 3; end <= Math.min(start + 15, len); end++) {
-        tokenSet.add(clean.substring(start, end));
-      }
-    }
-    // Also include exact clean word
-    if (clean.length > 0) {
-      tokenSet.add(clean);
-    }
-  };
-
-  processWord(username);
-  processWord(displayName);
-  if (email) {
-    const emailPrefix = email.split('@')[0];
-    processWord(emailPrefix);
-  }
-
-  return Array.from(tokenSet);
 }
 
 /**
@@ -192,12 +162,11 @@ export async function registerUser(
 
     // 6. Create Firestore profile document
     const now = serverTimestamp();
-    const searchTokens = generateSearchTokens(normalizedUsername, trimmedDisplayName, normalizedEmail);
+    const searchTokens = generateSearchTokens(normalizedUsername, trimmedDisplayName);
 
     const profileDoc: UserDocument = {
       id: user.uid,
       uid: user.uid,
-      email: normalizedEmail,
       username: normalizedUsername,
       display_name: trimmedDisplayName,
       full_name: trimmedDisplayName,
@@ -206,9 +175,7 @@ export async function registerUser(
       settings: {
         default_visibility: 'friends',
         enable_friends: true,
-        custom_esv_api_key: '',
       },
-      custom_esv_api_key: '',
       search_tokens: searchTokens,
       created_at: now,
       updated_at: now,
@@ -305,15 +272,14 @@ export async function updateUserProfile(
         await updateProfile(auth.currentUser, { displayName: updates.display_name });
       }
 
-      // Fetch current profile to regenerate search_tokens with username & email
+      // Fetch current profile to regenerate search_tokens with the username
       try {
         const snap = await getDoc(userDocRef);
         if (snap.exists()) {
           const currentData = snap.data() as UserProfile;
           payload.search_tokens = generateSearchTokens(
             currentData.username || '',
-            updates.display_name,
-            currentData.email || ''
+            updates.display_name
           );
         }
       } catch (err) {
@@ -325,6 +291,39 @@ export async function updateUserProfile(
   } catch (error: any) {
     throw new Error(formatAuthError(error));
   }
+}
+
+/**
+ * True when a profile still holds fields that only its owner should see. Every
+ * signed-in user can read profiles, and rules cannot hide single fields.
+ */
+export function hasPrivateProfileFields(data: Record<string, any>): boolean {
+  return (
+    'email' in data ||
+    'custom_esv_api_key' in data ||
+    'custom_esv_api_key' in (data.settings || {})
+  );
+}
+
+/**
+ * Removes private fields that earlier versions stored in users/{uid}, and rebuilds
+ * the search tokens, which used to include parts of the email address.
+ * A transaction reads the server's copy, so a stale cache can't bring back an old name.
+ */
+export async function removePrivateProfileFields(uid: string): Promise<void> {
+  const userDocRef = doc(db, 'users', uid);
+  await runTransaction(db, async (transaction) => {
+    const snap = await transaction.get(userDocRef);
+    const data = snap.data();
+    if (!data || !hasPrivateProfileFields(data)) return;
+
+    transaction.update(userDocRef, {
+      email: deleteField(),
+      custom_esv_api_key: deleteField(),
+      ...(data.settings ? { 'settings.custom_esv_api_key': deleteField() } : {}),
+      search_tokens: generateSearchTokens(data.username, data.display_name || data.full_name),
+    });
+  });
 }
 
 /**

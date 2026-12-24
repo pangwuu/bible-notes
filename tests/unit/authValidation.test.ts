@@ -356,7 +356,6 @@ describe('AuthService Integration Tests (Mocked Firebase)', () => {
         expect.objectContaining({
           uid: 'uid_123',
           id: 'uid_123',
-          email: 'test@example.com',
           username: 'valid_user',
           display_name: 'John Doe',
           full_name: 'John Doe',

@@ -29,7 +29,6 @@ export type BibleTranslation =
 
 export interface UserSettings {
   default_visibility?: NoteVisibility;
-  custom_esv_api_key?: string;
   preferred_translation?: BibleTranslation;
   preferred_version_id?: number;
   default_font_size?: number;
@@ -46,7 +45,8 @@ export interface UserSettings {
 export interface UserDocument {
   id: string; // matches Firebase Auth uid (specs.md compatibility)
   uid: string; // matches Firebase Auth uid (DISPATCH.md compatibility)
-  email: string;
+  /** Filled in from Firebase Auth for the signed-in user. Never stored: profiles are public. */
+  email?: string;
   username: string; // unique lowercase username (^[a-z0-9_]{3,20}$)
   display_name: string;
   full_name: string; // alias for display_name
@@ -56,7 +56,6 @@ export interface UserDocument {
   preferred_translation?: BibleTranslation;
   preferred_version_id?: number;
   settings?: UserSettings;
-  custom_esv_api_key?: string;
   custom_templates?: NoteTemplate[];
   search_tokens?: string[];
   created_at: any; // FieldValue.serverTimestamp() or Timestamp

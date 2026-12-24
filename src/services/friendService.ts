@@ -32,7 +32,7 @@ export function buildFriendshipDocId(uidA: string, uidB: string): string {
 }
 
 /**
- * Searches users using N-gram search_tokens, exact username match, and exact email match.
+ * Searches users using N-gram search_tokens and exact username match.
  * Excludes the current authenticated user from results.
  */
 export async function searchUsers(
@@ -71,21 +71,6 @@ export async function searchUsers(
       );
       const usernameSnap = await getDocs(usernameQuery);
       usernameSnap?.forEach?.((d) => {
-        if (d.id !== currentUid) {
-          resultsMap.set(d.id, { ...(d.data() as UserProfile), uid: d.id });
-        }
-      });
-    }
-
-    // 3. Exact email match fallback
-    if (resultsMap.size < maxResults && clean.includes('@')) {
-      const emailQuery = query(
-        usersRef,
-        where('email', '==', clean),
-        limit(5)
-      );
-      const emailSnap = await getDocs(emailQuery);
-      emailSnap?.forEach?.((d) => {
         if (d.id !== currentUid) {
           resultsMap.set(d.id, { ...(d.data() as UserProfile), uid: d.id });
         }
