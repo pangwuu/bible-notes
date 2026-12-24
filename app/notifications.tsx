@@ -192,7 +192,7 @@ export default function NotificationsModal() {
             <EmptyState
               icon="notifications-outline"
               title="No notifications yet"
-              subtitle="When your friends study the same passages or send friend requests, you'll see them here."
+              subtitle="When your friends share notes on the passages you've studied, you'll see them here."
             />
           }
         />
