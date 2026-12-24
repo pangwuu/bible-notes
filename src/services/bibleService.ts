@@ -9,6 +9,7 @@
  * and offline AsyncStorage caching.
  */
 
+import { Platform } from 'react-native';
 import safeStorage from '../utils/safeStorage';
 import { PassageReference, PassageSegment } from '../types/note';
 import { BibleTranslation } from '../types/user';
@@ -24,8 +25,18 @@ import { queryToUsfm, formatSegmentToUsfm } from '../utils/usfmUtils';
 import { formatSegmentDisplay, splitSegmentByChapters } from '../utils/passageParser';
 
 export const YOUVERSION_API_BASE_URL = 'https://api.youversion.com/v1';
-export const DEFAULT_ESV_API_TOKEN = '6182e9590f01e9ab567fcaad00c18a7ca0cfd4ba';
-export const ESV_API_BASE_URL = 'https://api.esv.org/v3/passage/text/';
+
+const DEPLOYED_ESV_PROXY_URL = 'https://bible-notes-khaki.vercel.app/api/esv';
+
+/**
+ * ESV requests go through api/esv.js, which holds the token. The deployed site calls
+ * its own copy; native apps and the local dev server have none, so they call production.
+ */
+function getEsvProxyUrl(): string {
+  if (process.env.EXPO_PUBLIC_ESV_PROXY_URL) return process.env.EXPO_PUBLIC_ESV_PROXY_URL;
+  return Platform.OS === 'web' && !__DEV__ ? '/api/esv' : DEPLOYED_ESV_PROXY_URL;
+}
+
 export const ESV_COPYRIGHT_ATTRIBUTION =
   'Scripture quotations are from the ESV® Bible (The Holy Bible, English Standard Version®), copyright © 2001 by Crossway, a publishing ministry of Good News Publishers. Used by permission. All rights reserved.';
 
@@ -76,7 +87,6 @@ export interface PassageFetchResult {
 export interface FetchPassageOptions {
   translation?: BibleTranslation;
   versionId?: number;
-  esvApiKey?: string;
   forceRefresh?: boolean;
 }
 
@@ -495,24 +505,17 @@ export function parseBracketVerses(rawText: string, fallbackStartVerse = 1): Ver
 }
 
 /**
- * Fetches passage text from the official Crossway ESV API.
+ * Fetches passage text from the Crossway ESV API, through our proxy.
  */
 export async function fetchFromCrosswayEsv(
-  passageQuery: string,
-  customApiKey?: string
+  passageQuery: string
 ): Promise<{ verses: VerseSegment[]; text: string }> {
-  const token = customApiKey && customApiKey.trim() ? customApiKey.trim() : DEFAULT_ESV_API_TOKEN;
-  const url = `${ESV_API_BASE_URL}?q=${encodeURIComponent(passageQuery)}&include-footnotes=false&include-headings=true&include-passage-references=false&include-verse-numbers=true`;
+  const url = `${getEsvProxyUrl()}?q=${encodeURIComponent(passageQuery)}`;
 
-  console.log(`[BibleService] Fetching from Crossway ESV API: ${url} (Token: ${token.slice(0, 6)}...)`);
+  console.log(`[BibleService] Fetching from Crossway ESV API: ${url}`);
   let response: Response;
   try {
-    response = await fetch(url, {
-      method: 'GET',
-      headers: {
-        Authorization: `Token ${token}`,
-      },
-    });
+    response = await fetch(url);
   } catch (netErr: any) {
     console.warn(`[BibleService] Crossway ESV network request failed:`, netErr?.message || netErr);
     throw new Error(`Crossway ESV network error: ${netErr?.message || 'Network unreachable'}`);
@@ -740,7 +743,7 @@ export async function fetchPassageText(
     let source: PassageFetchResult['source'] = 'youversion';
 
     if (versionId === 59) {
-      const esvResult = await fetchFromCrosswayEsv(query, options.esvApiKey);
+      const esvResult = await fetchFromCrosswayEsv(query);
       verses = esvResult.verses;
       text = esvResult.text;
       attribution = ESV_COPYRIGHT_ATTRIBUTION;

@@ -177,12 +177,7 @@ describe('BibleService & YouVersion API Unit Tests', () => {
     expect(result.attribution).toContain('Crossway');
 
     expect(mockFetch).toHaveBeenCalledWith(
-      expect.stringContaining('api.esv.org'),
-      expect.objectContaining({
-        headers: expect.objectContaining({
-          Authorization: expect.stringContaining('Token'),
-        }),
-      })
+      expect.stringMatching(/\/api\/esv\?q=John%203%3A16$/)
     );
   });
 

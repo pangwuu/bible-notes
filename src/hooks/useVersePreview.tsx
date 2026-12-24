@@ -41,7 +41,6 @@ export interface UseVersePreviewOptions {
   passage?: PassageReference | null;
   translation?: BibleTranslation;
   versionId?: number;
-  esvApiKey?: string;
   onViewInContext?: (data: PreviewVerseData) => void;
 }
 
@@ -49,7 +48,6 @@ export function useVersePreview({
   passage,
   translation = 'NIV',
   versionId: propVersionId,
-  esvApiKey,
   onViewInContext,
 }: UseVersePreviewOptions = {}) {
   const effectiveVersionId = propVersionId ?? resolveVersionId(translation);

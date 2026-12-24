@@ -150,7 +150,6 @@ export default function NoteDetailScreen() {
   } = useVersePreview({
     passage: note?.passage,
     translation: profile?.settings?.preferred_translation || 'ESV',
-    esvApiKey: profile?.settings?.custom_esv_api_key || profile?.custom_esv_api_key,
     onViewInContext: (data) =>
       handleScrollToVerse(data.startVerse, {
         book: data.book,
