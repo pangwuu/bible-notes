@@ -1,6 +1,6 @@
 /**
  * User and Profile Types for Swedish Method Bible Notes.
- * Reconciles specs.md, firestore.rules, and Milestone 2 requirements.
+ * Profile writes must satisfy firestore.rules.
  */
 
 import { NoteTemplate } from './template';
@@ -43,8 +43,8 @@ export interface UserSettings {
 }
 
 export interface UserDocument {
-  id: string; // matches Firebase Auth uid (specs.md compatibility)
-  uid: string; // matches Firebase Auth uid (DISPATCH.md compatibility)
+  id: string; // matches Firebase Auth uid
+  uid: string; // same value as id
   /** Filled in from Firebase Auth for the signed-in user. Never stored: profiles are public. */
   email?: string;
   username: string; // unique lowercase username (^[a-z0-9_]{3,20}$)
@@ -63,15 +63,3 @@ export interface UserDocument {
 }
 
 export type UserProfile = UserDocument;
-
-export interface RegisterUserParams {
-  email: string;
-  password: string;
-  username: string;
-  displayName: string;
-}
-
-export interface AuthResponse {
-  user: any; // Firebase User
-  profile: UserProfile | null;
-}

@@ -1,6 +1,5 @@
 /**
  * Canonical Protestant Bible Data & Metadata (66 Books, 1,189 Chapters, 31,102 Verses)
- * Authoritative source: ORIGINAL_REQUEST.md (R3), specs.md (§5.1), PROJECT.md
  */
 
 export interface CanonicalBook {
@@ -10,9 +9,6 @@ export interface CanonicalBook {
   readonly verseCount: number;
   readonly versesPerChapter: readonly number[];
   readonly abbreviations: readonly string[];
-  readonly startOrdinal: number;
-  readonly endOrdinal: number;
-  readonly chapterOffsets: readonly number[];
 }
 
 // Raw chapter verse distribution for the 66 Protestant books
@@ -558,45 +554,14 @@ const RAW_BOOKS_DATA: Array<{
   },
 ];
 
-// Precompute cumulative structures
-let runningOrdinal = 1;
 export const CANONICAL_BOOKS: readonly CanonicalBook[] = Object.freeze(
-  RAW_BOOKS_DATA.map((book) => {
-    const chapterOffsets: number[] = [0];
-    for (let c = 0; c < book.versesPerChapter.length; c++) {
-      chapterOffsets.push(chapterOffsets[c] + book.versesPerChapter[c]);
-    }
-    const startOrdinal = runningOrdinal;
-    const endOrdinal = runningOrdinal + book.verseCount - 1;
-    runningOrdinal += book.verseCount;
-
-    return Object.freeze({
-      name: book.name,
-      testament: book.testament,
-      chapters: book.chapters,
-      verseCount: book.verseCount,
+  RAW_BOOKS_DATA.map((book) =>
+    Object.freeze({
+      ...book,
       versesPerChapter: Object.freeze([...book.versesPerChapter]),
       abbreviations: Object.freeze([...book.abbreviations]),
-      startOrdinal,
-      endOrdinal,
-      chapterOffsets: Object.freeze(chapterOffsets),
-    });
-  })
-);
-
-export const TOTAL_CANONICAL_BOOKS = 66;
-export const TOTAL_CANONICAL_CHAPTERS = 1189;
-/** One more than the KJV's 31,102: 3 John's last verse is counted as two, as the ESV numbers it. */
-export const TOTAL_CANONICAL_VERSES = runningOrdinal - 1;
-export const OT_BOOKS_COUNT = 39;
-export const NT_BOOKS_COUNT = 27;
-
-// Starting ordinal mapping by canonical book name
-export const BOOK_STARTING_ORDINALS: Record<string, number> = Object.freeze(
-  CANONICAL_BOOKS.reduce<Record<string, number>>((acc, b) => {
-    acc[b.name] = b.startOrdinal;
-    return acc;
-  }, {})
+    })
+  )
 );
 
 // Map for fast normalized book lookup
@@ -627,4 +592,18 @@ export function findCanonicalBook(input: string): CanonicalBook | undefined {
   if (BOOK_MAP.has(key)) return BOOK_MAP.get(key);
   const stripped = key.replace(/[^a-z0-9]/g, '');
   return BOOK_MAP.get(stripped);
+}
+
+/**
+ * Returns total verses in a given book's chapter.
+ */
+export function getChapterVerseCount(book: string, chapter: number): number {
+  const bookMeta = findCanonicalBook(book);
+  if (!bookMeta) {
+    throw new Error(`Unknown book: ${book}`);
+  }
+  if (chapter < 1 || chapter > bookMeta.chapters) {
+    throw new Error(`Invalid chapter ${chapter} for ${bookMeta.name}`);
+  }
+  return bookMeta.versesPerChapter[chapter - 1];
 }

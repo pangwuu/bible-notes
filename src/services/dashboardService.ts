@@ -1,4 +1,4 @@
-import { Note, PassageSegment } from '../types/note';
+import { Note } from '../types/note';
 import { UserProfile } from '../types/user';
 import { getFriends } from './friendService';
 import { getFriendNotes } from './friendService';

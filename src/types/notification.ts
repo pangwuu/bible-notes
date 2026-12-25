@@ -14,7 +14,3 @@ export interface NotificationDocument {
   read: boolean;
   created_at: any;
 }
-
-export interface NotificationItem extends NotificationDocument {
-  timeAgo?: string;
-}

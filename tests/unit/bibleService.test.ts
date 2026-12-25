@@ -13,12 +13,8 @@ import {
   fetchPassageText,
   buildBibleCacheKey,
   formatPassageQuery,
-  getBookNumber,
   clearPassageCache,
-  SUPPORTED_TRANSLATIONS,
   parseYouVersionHtml,
-  fetchVersionMetadata,
-  buildScriptureHtml,
   YOUVERSION_API_BASE_URL,
 } from '../../src/services/bibleService';
 import {
@@ -130,13 +126,6 @@ describe('BibleService & YouVersion API Unit Tests', () => {
         endVerse: 8,
       })
     ).toBe('ROM.8.1-8');
-  });
-
-  test('getBookNumber returns accurate 1-66 canonical index', () => {
-    expect(getBookNumber('Genesis')).toBe(1);
-    expect(getBookNumber('John')).toBe(43);
-    expect(getBookNumber('Revelation')).toBe(66);
-    expect(getBookNumber('Unknown')).toBe(1);
   });
 
   test('SUPPORTED_TRANSLATIONS includes all active supported translations', () => {
@@ -349,25 +338,5 @@ describe('BibleService & YouVersion API Unit Tests', () => {
       expect(parsed[0].text).not.toContain('Or humanity');
     });
 
-    test('buildScriptureHtml renders distinct hierarchy: reference title, subheadings, and verse numbers', () => {
-      const verses = [
-        {
-          verseNumber: 1,
-          heading: 'Introduction',
-          text: 'Many have undertaken to compile a narrative...',
-        },
-        {
-          verseNumber: 2,
-          text: 'just as those who from the beginning were eyewitnesses...',
-        },
-      ];
-
-      const html = buildScriptureHtml(verses, true, '#EDE7DD', '#E3A53D', 16, 24, 'Luke 1:1–2');
-
-      expect(html).toContain('<div class="passage-header-title">Luke 1:1–2</div>');
-      expect(html).toContain('<div class="scripture-subheading">Introduction</div>');
-      expect(html).toContain('<sup style="font-size:11px;font-weight:700;color:#E3A53D;vertical-align:super;line-height:0;">1&nbsp;</sup>');
-      expect(html).toContain('<span>Many have undertaken to compile a narrative...&nbsp;</span>');
-    });
   });
 });

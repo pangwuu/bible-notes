@@ -3,13 +3,11 @@
  */
 
 import {
-  createNotification,
   createOverlapNotification,
   overlapNotificationId,
   getNotifications,
   markNotificationAsRead,
   markAllNotificationsAsRead,
-  deleteNotification,
   subscribeToNotifications,
   subscribeToUnreadCount,
 } from '../../src/services/notificationService';
@@ -62,29 +60,6 @@ const snapshotOf = (docs: Array<{ id: string; [key: string]: unknown }>) => ({
 describe('NotificationService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-  });
-
-  describe('createNotification', () => {
-    test('creates notification document with read: false', async () => {
-      const id = await createNotification({
-        user_id: 'recipient_uid',
-        type: 'friend_note_exists',
-        related_user_id: 'sender_uid',
-        related_user_name: 'Sender Name',
-        passage_summary: 'Romans 8:28',
-        read: false,
-      });
-
-      expect(mockSetDoc).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining({
-          user_id: 'recipient_uid',
-          type: 'friend_note_exists',
-          read: false,
-        })
-      );
-      expect(typeof id).toBe('string');
-    });
   });
 
   describe('createOverlapNotification', () => {
@@ -179,10 +154,6 @@ describe('NotificationService', () => {
       );
     });
 
-    test('deleteNotification deletes doc from notifications collection', async () => {
-      await deleteNotification('notif_123');
-      expect(mockDeleteDoc).toHaveBeenCalled();
-    });
   });
 
   describe('getNotifications while the index is building', () => {

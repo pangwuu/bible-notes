@@ -1,9 +1,4 @@
-import {
-  checkNoteIntersection,
-  getDashboardFriendActivity,
-  selectRandomReflectionNote,
-  FriendActivityItem,
-} from '../../src/services/dashboardService';
+import { checkNoteIntersection, getDashboardFriendActivity, selectRandomReflectionNote } from '../../src/services/dashboardService';
 import { Note } from '../../src/types/note';
 import * as friendService from '../../src/services/friendService';
 import safeStorage from '../../src/utils/safeStorage';

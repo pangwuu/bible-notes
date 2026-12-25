@@ -51,7 +51,6 @@ const mockUserProfile = {
     preferred_translation: 'ESV' as const,
     default_template_id: 'swedish',
     enable_friends: true,
-    custom_esv_api_key: '',
   },
 };
 

@@ -2,7 +2,6 @@ import { findCanonicalBook, CANONICAL_BOOKS } from '../../constants/bibleData';
 import { parsePassageReferenceString, splitSegmentByChapters } from '../../utils/passageParser';
 import { PassagePickerState, PassagePickerAction } from './passagePickerTypes';
 import {
-  getChapterVerseCount,
   appendUniqueSegments,
   assemblePassageSegments,
   draftFromSelection,

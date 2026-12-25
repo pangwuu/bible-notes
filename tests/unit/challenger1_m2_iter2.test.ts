@@ -24,12 +24,6 @@ import {
   validateDisplayName,
   validateConfirmPassword,
   normalizeUsername,
-  USERNAME_REGEX,
-  EMAIL_REGEX,
-  MIN_PASSWORD_LENGTH,
-  MIN_USERNAME_LENGTH,
-  MAX_USERNAME_LENGTH,
-  MAX_DISPLAY_NAME_LENGTH,
 } from '../../src/utils/validation';
 import { formatAuthError } from '../../src/services/authService';
 
@@ -79,13 +73,7 @@ jest.mock('../../src/services/firebase', () => ({
   db: {},
 }));
 
-import {
-  checkUsernameAvailable,
-  registerUser,
-  loginUser,
-  logoutUser,
-  sendPasswordReset,
-} from '../../src/services/authService';
+import { checkUsernameAvailable, registerUser } from '../../src/services/authService';
 
 describe('Challenger 1 — Empirical Verification & Adversarial Stress Tests', () => {
   // =========================================================================

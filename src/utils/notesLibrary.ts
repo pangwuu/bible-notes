@@ -67,11 +67,9 @@ export interface BookLibraryEntry {
   testament: 'OT' | 'NT' | 'Other';
   canonicalOrder: number;
   genre: BookGenre;
-  notes: Note[];
   noteCount: number;
   chapters: number[];
   sectionsPresent: Array<'light' | 'question' | 'arrow'>;
-  primarySection: 'light' | 'question' | 'arrow';
   latestUpdatedMs: number;
   spineColor: string;
   spineHeight: number;
@@ -390,7 +388,7 @@ export function buildBookShelves(
   notes: Note[],
   arrangement: ShelfArrangement
 ): BookShelfGroup[] {
-  const byBook = new Map<string, { notes: Note[]; chapters: Set<number>; sections: Set<'light' | 'question' | 'arrow'>; latestMs: number; primarySection: 'light' | 'question' | 'arrow' }>();
+  const byBook = new Map<string, { notes: Note[]; chapters: Set<number>; sections: Set<'light' | 'question' | 'arrow'>; latestMs: number }>();
 
   for (const note of notes) {
     const noteBooks = getNoteBooks(note);
@@ -408,7 +406,6 @@ export function buildBookShelves(
           chapters: new Set<number>(),
           sections: new Set<'light' | 'question' | 'arrow'>(),
           latestMs: 0,
-          primarySection: noteSections[0] || 'light',
         };
         byBook.set(bookKey, bucket);
       }
@@ -422,9 +419,6 @@ export function buildBookShelves(
       }
       if (noteMs >= bucket.latestMs) {
         bucket.latestMs = noteMs;
-        if (noteSections[0]) {
-          bucket.primarySection = noteSections[0];
-        }
       }
     }
   }
@@ -445,11 +439,9 @@ export function buildBookShelves(
       testament,
       canonicalOrder,
       genre,
-      notes: data.notes,
       noteCount,
       chapters: Array.from(data.chapters).sort((a, b) => a - b),
       sectionsPresent: (['light', 'question', 'arrow'] as const).filter((s) => data.sections.has(s)),
-      primarySection: data.primarySection,
       latestUpdatedMs: data.latestMs,
       spineColor,
       spineHeight,

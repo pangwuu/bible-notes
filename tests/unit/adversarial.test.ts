@@ -11,7 +11,6 @@
 import fs from 'fs';
 import path from 'path';
 import React from 'react';
-import { colors, radii, spacing, paperTheme, navigationTheme } from '../../src/constants/theme';
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({

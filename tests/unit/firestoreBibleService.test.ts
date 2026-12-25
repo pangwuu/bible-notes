@@ -2,7 +2,6 @@ import {
   FIRESTORE_BOOK_ABBREVIATIONS,
   buildFirestoreChapterDocId,
   fetchChapterFromFirestore,
-  fetchPassageFromFirestore,
   getFirestoreBookAbbr,
 } from '../../src/services/firestoreBibleService';
 import { CANONICAL_BOOKS } from '../../src/constants/bibleData';
@@ -18,15 +17,9 @@ jest.mock('firebase/firestore', () => ({
   }),
 }));
 
-const verses = (count: number) =>
-  Array.from({ length: count }, (_, i) => ({ verseNumber: i + 1, text: `v${i + 1}` }));
-
 describe('firestoreBibleService', () => {
   beforeEach(() => {
     for (const key of Object.keys(mockChapters)) delete mockChapters[key];
-    mockChapters['bibles/BSB/chapters/RUT_1'] = { verses: verses(4) };
-    mockChapters['bibles/BSB/chapters/RUT_2'] = { verses: verses(3) };
-    mockChapters['bibles/BSB/chapters/RUT_3'] = { verses: verses(5) };
   });
 
   test('gives every book its own document key', () => {
@@ -57,20 +50,5 @@ describe('firestoreBibleService', () => {
 
   test('a missing chapter is an error, not an empty chapter', async () => {
     await expect(fetchChapterFromFirestore('BSB', 'John', 3)).rejects.toThrow('JHN_3');
-  });
-
-  const texts = async (range: [number, number, number, number]) =>
-    (await fetchPassageFromFirestore('BSB', 'Ruth', ...range)).map((v) => v.text);
-
-  test('keeps only the requested verses within one chapter', async () => {
-    expect(await texts([1, 2, 1, 3])).toEqual(['v2', 'v3']);
-  });
-
-  test('spans chapters: tail of the first, all of the middle, head of the last', async () => {
-    expect(await texts([1, 4, 3, 2])).toEqual(['v4', 'v1', 'v2', 'v3', 'v1', 'v2']);
-  });
-
-  test('a range with no verses is an error', async () => {
-    await expect(texts([1, 20, 1, 21])).rejects.toThrow('No matching verses');
   });
 });

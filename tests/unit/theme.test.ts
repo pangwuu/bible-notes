@@ -1,6 +1,6 @@
 /**
  * Automated Unit Test Suite for Theme Tokens & Anti-Pattern Compliance
- * Verifies strict alignment with DESIGN.md and PROJECT.md.
+ * Verifies strict alignment with DESIGN.md.
  */
 
 import {
@@ -12,7 +12,6 @@ import {
   navigationTheme,
   layout,
 } from '../../src/constants/theme';
-import { SWEDISH_SECTIONS, SWEDISH_TEMPLATE_MARKDOWN } from '../../src/constants/swedishMethod';
 
 describe('Design Tokens & Palette Compliance', () => {
   test('Exact hex codes match DESIGN.md specification', () => {
@@ -131,21 +130,4 @@ describe('Design Tokens & Palette Compliance', () => {
     expect(navigationTheme.colors.notification).toBe('#B4789E');
   });
 
-  test('Swedish Method section symbols, colors, and templates', () => {
-    expect(SWEDISH_SECTIONS).toHaveLength(3);
-    const [keyIdea, question, application] = SWEDISH_SECTIONS;
-
-    expect(keyIdea.symbol).toBe('💡');
-    expect(keyIdea.color).toBe('#E3A53D');
-
-    expect(question.symbol).toBe('❓');
-    expect(question.color).toBe('#5B93C4');
-
-    expect(application.symbol).toBe('🏹');
-    expect(application.color).toBe('#7BA05B');
-
-    expect(SWEDISH_TEMPLATE_MARKDOWN).toContain('💡');
-    expect(SWEDISH_TEMPLATE_MARKDOWN).toContain('❓');
-    expect(SWEDISH_TEMPLATE_MARKDOWN).toContain('🏹');
-  });
 });

@@ -8,8 +8,7 @@
 
 import React from 'react';
 import NoteCard from '../../src/components/NoteCard';
-import { Note } from '../../src/types/note';
-import { SWEDISH_TEMPLATE_MARKDOWN } from '../../src/constants/swedishMethod';
+import { assembleSwedishMarkdown, Note } from '../../src/types/note';
 
 jest.mock('@expo/vector-icons', () => ({
   Ionicons: () => null,
@@ -59,7 +58,7 @@ describe('NoteCard Snippet Cleaning & Bug Fix', () => {
   it('renders "No reflection written yet" when note.content contains the blank Swedish template markdown', () => {
     const blankTemplateNote: Note = {
       ...baseNote,
-      content: SWEDISH_TEMPLATE_MARKDOWN,
+      content: assembleSwedishMarkdown('', '', ''),
     };
 
     const tree = NoteCard({ note: blankTemplateNote, onPress: jest.fn() });

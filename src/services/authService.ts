@@ -6,7 +6,6 @@
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
-  signOut,
   sendPasswordResetEmail,
   updateProfile,
   deleteUser,
@@ -218,17 +217,6 @@ export async function loginUser(email: string, password: string): Promise<LoginR
       user: userCredential.user,
       profile,
     };
-  } catch (error: any) {
-    throw new Error(formatAuthError(error));
-  }
-}
-
-/**
- * Signs out current user.
- */
-export async function logoutUser(): Promise<void> {
-  try {
-    await signOut(auth);
   } catch (error: any) {
     throw new Error(formatAuthError(error));
   }

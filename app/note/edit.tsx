@@ -28,8 +28,9 @@ import { colors, spacing, radii, typography, layout } from '../../src/constants/
 import DynamicNoteEditor from '../../src/components/DynamicNoteEditor';
 import TemplateQuickSelector from '../../src/components/TemplateQuickSelector';
 import TemplateManagerModal from '../../src/components/TemplateManagerModal';
-import PassagePicker, { PassageSelection } from '../../src/components/PassagePicker';
-import BibleReader from '../../src/components/BibleReader';
+import PassagePicker from '../../src/components/passagePicker/PassagePicker';
+import { PassageSelection } from '../../src/components/passagePicker/passagePickerTypes';
+import BibleReader from '../../src/components/bibleReader/BibleReader';
 import { PassageReference, PassageSegment, NoteVisibility, NoteSectionValue, TargetVerseHighlight, formatPassageDisplay } from '../../src/types/note';
 import { segmentContains } from '../../src/services/crossReferenceService';
 import { NoteTemplate } from '../../src/types/template';
@@ -38,7 +39,6 @@ import {
   DEFAULT_TEMPLATE,
   getTemplateById,
   initializeSectionValues,
-  getSectionColor,
 } from '../../src/constants/templates';
 import * as notesService from '../../src/services/notesService';
 import { notifyFriendsOfNoteOverlap, shouldNotifyOnEdit, NotifyBaseline } from '../../src/services/noteOverlapService';
@@ -47,7 +47,6 @@ import { announceNotesChanged } from '../../src/state/noteTrash';
 import {
   buildLinkedVerseMap,
   formatVerseReferenceTag,
-  extractVerseReferences,
   syncSectionVerseReferencesFromContent,
   insertVerseTag,
   removeVerseTag,
@@ -55,7 +54,7 @@ import {
 import { useEditorPreferences } from '../../src/hooks/useEditorPreferences';
 import { carrySectionsToTemplate } from '../../src/utils/templateSwitch';
 import { findCanonicalBook } from '../../src/constants/bibleData';
-import { createPassageReference, formatSegmentDisplay } from '../../src/utils/passageParser';
+import { createPassageReference } from '../../src/utils/passageParser';
 import { useReaderFontSize } from '../../src/hooks/useReaderFontSize';
 import HeaderOverflowMenu from '../../src/components/HeaderOverflowMenu';
 import { useVersePreview } from '../../src/hooks/useVersePreview';

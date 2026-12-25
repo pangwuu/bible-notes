@@ -1,9 +1,7 @@
 /**
  * Bible Service & Scripture Caching Layer
- * Powered by the YouVersion Platform REST API.
- * 
- * Provides unified Scripture text fetching across supported translations:
- * NIV, ESV, BSB, NKJV, NASB, NLT, CSB, KJV, WEB, NIrV
+ * ESV text comes from the Crossway API; every other translation in
+ * SUPPORTED_BIBLE_VERSIONS comes from the YouVersion Platform REST API.
  * 
  * Complies with YouVersion Platform licensing, attribution requirements,
  * and offline AsyncStorage caching.
@@ -14,14 +12,8 @@ import safeStorage from '../utils/safeStorage';
 import bibleStorage from '../utils/bibleStorage';
 import { PassageReference, PassageSegment } from '../types/note';
 import { BibleTranslation } from '../types/user';
-import { findCanonicalBook, CANONICAL_BOOKS } from '../constants/bibleData';
-import {
-  BibleVersionMetadata,
-  SUPPORTED_BIBLE_VERSIONS,
-  DEFAULT_BIBLE_VERSION_ID,
-  resolveVersionId,
-  getVersionMetadata,
-} from '../constants/bibleVersions';
+import { findCanonicalBook } from '../constants/bibleData';
+import { SUPPORTED_BIBLE_VERSIONS, resolveVersionId, getVersionMetadata } from '../constants/bibleVersions';
 import {
   queryToUsfm,
   formatSegmentToUsfm,
@@ -49,8 +41,6 @@ function getEsvProxyUrl(): string {
 export const ESV_COPYRIGHT_ATTRIBUTION =
   'Scripture quotations are from the ESV® Bible (The Holy Bible, English Standard Version®), copyright © 2001 by Crossway, a publishing ministry of Good News Publishers. Used by permission. All rights reserved.';
 
-// Backward compatibility alias for UI components
-export type TranslationMetadata = BibleVersionMetadata;
 export const SUPPORTED_TRANSLATIONS = SUPPORTED_BIBLE_VERSIONS;
 
 /**
@@ -85,7 +75,6 @@ export interface PassageFetchResult {
   cached: boolean;
   attribution?: string;
   error?: string;
-  debugInfo?: string;
   /**
    * True when the verses were parsed with paragraph/line breaks. Results cached
    * before that existed lack it and are refreshed when the network allows.
@@ -99,7 +88,6 @@ export interface FetchPassageOptions {
   forceRefresh?: boolean;
 }
 
-/**
 /**
  * Builds standard canonical cache key: bible_cache_${versionId}_${sanitizedUsfm}
  * Canonicalizes query strings or PassageReference objects into USFM so that
@@ -130,16 +118,6 @@ export function buildBibleCacheKey(
   const keySource = usfm || query;
   const sanitized = keySource.toLowerCase().replace(/[^a-z0-9]/g, '_').replace(/_+/g, '_');
   return `bible_cache_${versionId}_${sanitized}`;
-}
-
-/**
- * Computes canonical 1-based book number (1 for Genesis, 66 for Revelation).
- */
-export function getBookNumber(bookName: string): number {
-  const book = findCanonicalBook(bookName);
-  if (!book) return 1;
-  const index = CANONICAL_BOOKS.findIndex((b) => b.name === book.name);
-  return index >= 0 ? index + 1 : 1;
 }
 
 /**
@@ -521,7 +499,6 @@ export async function fetchFromCrosswayEsv(
 ): Promise<{ verses: VerseSegment[]; text: string }> {
   const url = `${getEsvProxyUrl()}?q=${encodeURIComponent(passageQuery)}`;
 
-  console.log(`[BibleService] Fetching from Crossway ESV API: ${url}`);
   let response: Response;
   try {
     response = await fetch(url);
@@ -559,7 +536,6 @@ export async function fetchFromYouVersion(
   fallbackStartVerse = 1
 ): Promise<{ verses: VerseSegment[]; text: string }> {
   const url = `${YOUVERSION_API_BASE_URL}/bibles/${versionId}/passages/${encodeURIComponent(usfmRef)}?format=html&include_headings=true`;
-  console.log(`[BibleService] Fetching from YouVersion API: ${url}`);
 
   let response: Response;
   try {
@@ -931,88 +907,4 @@ export async function clearPassageCache(): Promise<void> {
   } catch (err) {
     console.warn('[BibleService] Error clearing passage cache:', err);
   }
-}
-
-/**
- * Builds HTML document for Scripture rendering inside RenderHtml.
- */
-export function buildScriptureHtml(
-  sectionsOrVerses: MultiPassageSection[] | VerseSegment[],
-  showVerseNumbers: boolean,
-  textColor: string,
-  verseNumColor: string,
-  fontSize: number,
-  lineHeight: number,
-  defaultTitle?: string
-): string {
-  const isSections = sectionsOrVerses.length > 0 && 'verses' in sectionsOrVerses[0];
-
-  const sections: MultiPassageSection[] = isSections
-    ? (sectionsOrVerses as MultiPassageSection[])
-    : [
-        {
-          title: defaultTitle || '',
-          verses: sectionsOrVerses as VerseSegment[],
-          text: '',
-        },
-      ];
-
-  const sectionsHtml = sections
-    .map((sec, idx) => {
-      const titleHtml = sec.title
-        ? `<div class="passage-header-title">${sec.title}</div>`
-        : '';
-
-      const dividerHtml =
-        idx > 0
-          ? `<div class="passage-divider"></div>`
-          : '';
-
-      const innerVerses = sec.verses
-        .map((v: VerseSegment) => {
-          const headingHtml = v.heading
-            ? `<div class="scripture-subheading">${v.heading}</div>`
-            : '';
-          const numSpan = showVerseNumbers
-            ? `<sup style="font-size:11px;font-weight:700;color:${verseNumColor};vertical-align:super;line-height:0;">${v.verseNumber}&nbsp;</sup>`
-            : '';
-          return `${headingHtml}${numSpan}<span>${v.text}&nbsp;</span>`;
-        })
-        .join('');
-
-      return `${dividerHtml}${titleHtml}<div class="passage-body">${innerVerses}</div>`;
-    })
-    .join('');
-
-  return `<div style="color:${textColor};font-size:${fontSize}px;line-height:${lineHeight}px;margin:0;padding:0;">
-    <style>
-      .passage-header-title {
-        font-family: 'SourceSerifPro';
-        font-size: ${fontSize + 6}px;
-        font-weight: 700;
-        color: #EDE7DD;
-        margin-top: 6px;
-        margin-bottom: 12px;
-        border-bottom: 1px solid rgba(227, 165, 61, 0.25);
-        padding-bottom: 6px;
-      }
-      .passage-divider {
-        height: 1px;
-        background-color: #332E27;
-        margin-top: 18px;
-        margin-bottom: 18px;
-      }
-      .scripture-subheading, .scripture-heading, h3, h4, b.heading {
-        font-family: 'SourceSerifPro';
-        font-weight: 700;
-        color: #EDE7DD;
-        display: block;
-        margin-top: 14px;
-        margin-bottom: 4px;
-        font-size: ${fontSize + 1}px;
-        line-height: ${Math.round((fontSize + 1) * 1.4)}px;
-      }
-    </style>
-    ${sectionsHtml}
-  </div>`;
 }

@@ -50,10 +50,6 @@ export function recoveredDraftKey(uid: string, noteId: string): string {
   return `${PREFIX}:${uid}:new:recovered_${noteId}`;
 }
 
-export function isNewDraftKey(key: string): boolean {
-  return key.includes(':new:');
-}
-
 export function toMillis(value: unknown): number | undefined {
   if (typeof value === 'number') return value;
   if (value && typeof (value as any).toMillis === 'function') return (value as any).toMillis();
