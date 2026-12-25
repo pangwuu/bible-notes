@@ -11,6 +11,7 @@
 
 import { Platform } from 'react-native';
 import safeStorage from '../utils/safeStorage';
+import bibleStorage from '../utils/bibleStorage';
 import { PassageReference, PassageSegment } from '../types/note';
 import { BibleTranslation } from '../types/user';
 import { findCanonicalBook, CANONICAL_BOOKS } from '../constants/bibleData';
@@ -21,7 +22,15 @@ import {
   resolveVersionId,
   getVersionMetadata,
 } from '../constants/bibleVersions';
-import { queryToUsfm, formatSegmentToUsfm } from '../utils/usfmUtils';
+import {
+  queryToUsfm,
+  formatSegmentToUsfm,
+  getBookNameFromUsfm,
+  getUsfmBookCode,
+  parseUsfmRange,
+  UsfmRange,
+} from '../utils/usfmUtils';
+import { fetchChapterFromFirestore } from './firestoreBibleService';
 import { formatSegmentDisplay, splitSegmentByChapters } from '../utils/passageParser';
 
 export const YOUVERSION_API_BASE_URL = 'https://api.youversion.com/v1';
@@ -577,10 +586,128 @@ export async function fetchFromYouVersion(
   return { verses, text };
 }
 
+interface CachedPassage {
+  result: PassageFetchResult;
+  /**
+   * False for API results from before paragraph support. Those are refetched, and
+   * only serve as the fallback if that fails. Offline downloads ('firestore')
+   * never carry paragraph data, so they are always fresh.
+   */
+  fresh: boolean;
+}
+
+async function readCachedPassage(cacheKey: string, versionId: number): Promise<CachedPassage | null> {
+  try {
+    const cachedData = await bibleStorage.getItem(cacheKey);
+    if (!cachedData) return null;
+    const parsed = JSON.parse(cachedData);
+    const verses: VerseSegment[] = Array.isArray(parsed.verses) ? parsed.verses : [];
+    const text: string = parsed.text || verses.map((v) => v.text).join(' ');
+    if (verses.length === 0 && !text) return null;
+
+    const versionMeta = getVersionMetadata(versionId);
+    return {
+      result: {
+        verses,
+        text,
+        sections: parsed.sections,
+        translation: versionMeta.shortName as BibleTranslation,
+        versionId,
+        source: 'cache',
+        cached: true,
+        attribution: parsed.attribution || versionMeta.fullName,
+        paragraphAware: !!parsed.paragraphAware,
+      },
+      fresh: !!parsed.paragraphAware || parsed.source === 'firestore',
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Collects a verse range from whole chapters. Returns null unless every chapter
+ * contributes verses, so a partial passage is never passed off as the full one.
+ */
+async function collectFromChapters(
+  range: UsfmRange,
+  loadChapter: (chapter: number) => Promise<VerseSegment[] | null>
+): Promise<VerseSegment[] | null> {
+  const verses: VerseSegment[] = [];
+  for (let ch = range.startChapter; ch <= range.endChapter; ch++) {
+    const from = ch === range.startChapter ? range.startVerse : 1;
+    const to = ch === range.endChapter ? range.endVerse : Infinity;
+    const slice = (await loadChapter(ch))?.filter((v) => v.verseNumber >= from && v.verseNumber <= to);
+    if (!slice?.length) return null;
+    verses.push(...slice);
+  }
+  return verses;
+}
+
+async function readFromCachedChapters(versionId: number, usfmRef: string): Promise<CachedPassage | null> {
+  const range = parseUsfmRange(usfmRef);
+  if (!range) return null;
+
+  const chapters: CachedPassage[] = [];
+  const verses = await collectFromChapters(range, async (ch) => {
+    const chapter = await readCachedPassage(
+      buildBibleCacheKey(versionId, `${range.bookCode}.${ch}`),
+      versionId
+    );
+    if (chapter) chapters.push(chapter);
+    return chapter?.result.verses ?? null;
+  });
+  if (!verses) return null;
+
+  return {
+    result: {
+      ...chapters[0].result,
+      verses,
+      text: verses.map((v) => v.text).join(' '),
+      sections: undefined,
+    },
+    fresh: chapters.every((c) => c.fresh),
+  };
+}
+
+/**
+ * Saves a whole Firestore chapter to the device. Verses only: the joined text can
+ * be rebuilt and would double the size. Resolves to false if it was not persisted.
+ */
+export function cacheFirestoreChapter(
+  versionId: number,
+  bookName: string,
+  chapter: number,
+  verses: VerseSegment[]
+): Promise<boolean> {
+  return bibleStorage.setItem(
+    buildBibleCacheKey(versionId, `${getUsfmBookCode(bookName)}.${chapter}`),
+    JSON.stringify({ verses, source: 'firestore' })
+  );
+}
+
+async function fetchFromFirestore(
+  versionId: number,
+  usfmRef: string
+): Promise<{ verses: VerseSegment[]; text: string }> {
+  const { shortName } = getVersionMetadata(versionId);
+  const range = parseUsfmRange(usfmRef);
+  const bookName = range && getBookNameFromUsfm(range.bookCode);
+  if (!range || !bookName) throw new Error(`Unrecognised passage: ${usfmRef}`);
+
+  const verses = await collectFromChapters(range, async (ch) => {
+    const chapter = await fetchChapterFromFirestore(shortName as BibleTranslation, bookName, ch);
+    if (chapter.length > 0) await cacheFirestoreChapter(versionId, bookName, ch, chapter);
+    return chapter;
+  });
+  if (!verses) throw new Error(`${usfmRef} is not available in ${shortName}`);
+  return { verses, text: verses.map((v) => v.text).join(' ') };
+}
+
 /**
  * Primary Unified Passage Fetcher.
- * 1. Checks AsyncStorage cache first.
- * 2. Fetches via YouVersion REST API.
+ * 1. Checks AsyncStorage cache first, including downloaded whole chapters.
+ * 2. Fetches from Crossway (ESV), Firestore (KJV) or the YouVersion REST API.
  * 3. Appends required copyright attribution.
  * 4. Persists result to local storage.
  */
@@ -607,7 +734,7 @@ export async function fetchPassageText(
 
     if (!options.forceRefresh) {
       try {
-        const cached = await safeStorage.getItem(compoundCacheKey);
+        const cached = await bibleStorage.getItem(compoundCacheKey);
         if (cached) {
           const parsed = JSON.parse(cached) as PassageFetchResult;
           if (parsed && Array.isArray(parsed.verses) && parsed.verses.length > 0 && parsed.paragraphAware) {
@@ -659,6 +786,8 @@ export async function fetchPassageText(
       if (versionId === 59) {
         attribution = ESV_COPYRIGHT_ATTRIBUTION;
         source = 'esv';
+      } else if (versionMeta.source === 'firestore') {
+        source = 'firestore';
       } else {
         try {
           const versionInfo = await fetchVersionMetadata(versionId);
@@ -678,8 +807,9 @@ export async function fetchPassageText(
         attribution,
       };
 
-      if (allVerses.length > 0) {
-        safeStorage
+      // Without paragraph data the entry would never be read back.
+      if (allVerses.length > 0 && combinedResult.paragraphAware) {
+        bibleStorage
           .setItem(compoundCacheKey, JSON.stringify(combinedResult))
           .catch(() => {});
       }
@@ -694,49 +824,38 @@ export async function fetchPassageText(
   const query = typeof normalizedInput === 'string' ? normalizedInput : formatPassageQuery(normalizedInput);
   const cacheKey = buildBibleCacheKey(versionId, normalizedInput);
 
-  // 1. Check local AsyncStorage cache. Offline downloads ('firestore') have no
-  //    paragraph data to gain, so only API results from before paragraph support
-  //    are refetched; they still serve as the fallback if that fetch fails.
-  let staleCached: PassageFetchResult | null = null;
-  if (!options.forceRefresh) {
-    try {
-      const cachedData = await safeStorage.getItem(cacheKey);
-      if (cachedData) {
-        const parsed = JSON.parse(cachedData);
-        const verses: VerseSegment[] = Array.isArray(parsed.verses) ? parsed.verses : [];
-        const text: string = parsed.text || verses.map((v) => v.text).join(' ');
-        if (verses.length > 0 || text) {
-          const cachedResult: PassageFetchResult = {
-            verses,
-            text,
-            sections: parsed.sections,
-            translation: versionMeta.shortName as BibleTranslation,
-            versionId,
-            source: 'cache',
-            cached: true,
-            attribution: parsed.attribution || versionMeta.fullName,
-            paragraphAware: !!parsed.paragraphAware,
-          };
-          if (parsed.paragraphAware || parsed.source === 'firestore') {
-            return cachedResult;
-          }
-          staleCached = cachedResult;
-        }
-      }
-    } catch {}
-  }
-
-  // 2. Resolve USFM Reference
+  // 1. Resolve USFM Reference
   const usfmRef = typeof normalizedInput === 'string'
     ? queryToUsfm(normalizedInput)
     : normalizedInput.segments && normalizedInput.segments.length > 0
     ? formatSegmentToUsfm(normalizedInput.segments[0])
     : queryToUsfm(query);
 
+  // 2. Check local AsyncStorage cache: this exact reference first, then the whole
+  //    chapters containing it, which is how offline downloads are stored.
+  const exactCached = await readCachedPassage(cacheKey, versionId);
+  const cached = exactCached?.fresh
+    ? exactCached
+    : (await readFromCachedChapters(versionId, usfmRef)) ?? exactCached;
+  if (cached?.fresh && !options.forceRefresh) {
+    return cached.result;
+  }
+
   const parsedQuery = parsePassageQuery(query);
 
-  // 3. Fetch from API (Crossway ESV or YouVersion REST)
+  // 3. Fetch from Firestore, Crossway ESV or YouVersion REST
   try {
+    if (versionMeta.source === 'firestore') {
+      return {
+        ...(await fetchFromFirestore(versionId, usfmRef)),
+        translation: versionMeta.shortName as BibleTranslation,
+        versionId,
+        source: 'firestore',
+        cached: false,
+        attribution: versionMeta.fullName,
+      };
+    }
+
     let verses: VerseSegment[] = [];
     let text = '';
     let attribution = versionMeta.fullName;
@@ -772,7 +891,7 @@ export async function fetchPassageText(
 
     // 4. Cache successful result
     if (verses.length > 0 || text) {
-      safeStorage
+      bibleStorage
         .setItem(cacheKey, JSON.stringify(result))
         .catch((cacheErr) => {
           console.warn(`[BibleService] Non-fatal cache write error for "${query}":`, cacheErr);
@@ -783,14 +902,14 @@ export async function fetchPassageText(
   } catch (err: any) {
     const errorMsg = err?.message || 'Failed to fetch passage';
     console.error(`[BibleService] Fetch failed for "${query}" (${versionMeta.shortName}):`, errorMsg);
-    if (staleCached) return staleCached;
+    if (cached) return cached.result;
 
     return {
       verses: [],
       text: '',
       translation: versionMeta.shortName as BibleTranslation,
       versionId,
-      source: versionId === 59 ? 'esv' : 'youversion',
+      source: versionMeta.source ?? (versionId === 59 ? 'esv' : 'youversion'),
       cached: false,
       error: errorMsg,
       attribution: versionId === 59 ? ESV_COPYRIGHT_ATTRIBUTION : versionMeta.fullName,
@@ -799,13 +918,15 @@ export async function fetchPassageText(
 }
 
 /**
- * Clears cached passage data and version metadata from AsyncStorage.
+ * Clears cached and downloaded Bible text, and version metadata.
  */
 export async function clearPassageCache(): Promise<void> {
   try {
+    await bibleStorage.clear();
     const keys = await safeStorage.getAllKeys();
-    const bibleKeys = keys.filter((k) => k.startsWith('bible_cache_') || k.startsWith('yv_meta_'));
-    await Promise.all(bibleKeys.map((k) => safeStorage.removeItem(k)));
+    await Promise.all(
+      keys.filter((k) => k.startsWith('yv_meta_')).map((k) => safeStorage.removeItem(k))
+    );
     metadataMemoryCache.clear();
   } catch (err) {
     console.warn('[BibleService] Error clearing passage cache:', err);

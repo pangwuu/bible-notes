@@ -70,17 +70,21 @@ export const safeStorage = {
   /**
    * Persists an item to memoryStore immediately and asynchronously synchronizes
    * to AsyncStorage. Does NOT throw if AsyncStorage fails.
+   * Resolves to false when the value is only held in memory (e.g. the storage
+   * quota is full) and so will not survive a restart.
    */
-  async setItem(key: string, value: string): Promise<void> {
+  async setItem(key: string, value: string): Promise<boolean> {
     memoryStore.set(key, value);
     const storage = getNativeStorage();
     if (storage && typeof storage.setItem === 'function') {
       try {
         await storage.setItem(key, value);
+        return true;
       } catch (err) {
         logStorageWarning('setItem', key, err);
       }
     }
+    return false;
   },
 
   /**

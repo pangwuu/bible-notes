@@ -20,15 +20,16 @@ const https = require('https');
 const { execSync } = require('child_process');
 
 // Dynamic resolution of firebase-admin (works whether installed at repo root or in functions)
-let admin;
-try {
-  const adminPath = require.resolve('firebase-admin', {
-    paths: [process.cwd(), path.join(process.cwd(), 'functions')],
-  });
-  admin = require(adminPath);
-} catch (err) {
-  console.error('Failed to locate firebase-admin package:', err);
-  process.exit(1);
+function loadAdmin() {
+  try {
+    const adminPath = require.resolve('firebase-admin', {
+      paths: [process.cwd(), path.join(process.cwd(), 'functions')],
+    });
+    return require(adminPath);
+  } catch (err) {
+    console.error('Failed to locate firebase-admin package:', err);
+    process.exit(1);
+  }
 }
 
 // Service Account Credentials path
@@ -65,6 +66,7 @@ const KJV_JSON_URL =
   'https://raw.githubusercontent.com/thiagobodruk/bible/master/json/en_kjv.json';
 
 function initFirestore() {
+  const admin = loadAdmin();
   if (admin.apps.length) {
     return admin.firestore();
   }
@@ -83,18 +85,37 @@ function initFirestore() {
 }
 
 /**
+ * Marks where a footnote or cross-reference was left out. The source often has no
+ * space around a note, so tidyText() decides whether the words need one.
+ */
+const NOTE_GAP = '\u0000';
+
+function tidyText(text) {
+  return text
+    .replace(/\u0000+(?=[\p{L}\p{N}“‘(])/gu, ' ')
+    .replace(/\u0000/g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/ (?=[,.;:?!”)])/g, '')
+    // A few source verses are missing the space after a quote or comma.
+    .replace(/([,;”])(?=\p{L})/gu, '$1 ')
+    .trim();
+}
+
+/**
  * Extracts plain text recursively from USJ node, omitting footnotes and cross references.
  */
 function extractUsjText(node) {
   if (typeof node === 'string') return node;
   if (!node || typeof node !== 'object') return '';
-  // Skip footnotes and cross-references (f, fe, x)
-  if (['f', 'fe', 'x'].includes(node.marker)) return '';
+  if (['f', 'fe', 'x'].includes(node.marker)) return NOTE_GAP;
   if (Array.isArray(node.content)) {
     return node.content.map(extractUsjText).join('');
   }
   return '';
 }
+
+/** Parallel references, Psalm book titles and acrostic letters sit between verses but belong to none. */
+const NON_VERSE_MARKERS = ['r', 'ms', 'qa'];
 
 /**
  * Parses a single book's USJ JSON into an array of chapters with verses and headings.
@@ -112,7 +133,7 @@ function parseUsjBook(usjData) {
     if (currentVerseNumber !== null) {
       currentVerses.push({
         verseNumber: currentVerseNumber,
-        text: currentVerseText.trim(),
+        text: tidyText(currentVerseText),
         ...(currentVerseHeading ? { heading: currentVerseHeading } : {}),
       });
     }
@@ -145,7 +166,7 @@ function parseUsjBook(usjData) {
 
     // Pericope section heading markers (s1, s2, s)
     if (item.type === 'para' && (item.marker === 's1' || item.marker === 's2' || item.marker === 's')) {
-      const headingText = (item.content || []).map(extractUsjText).join('').trim();
+      const headingText = tidyText((item.content || []).map(extractUsjText).join(''));
       if (headingText) {
         pendingHeading = headingText;
       }
@@ -153,7 +174,9 @@ function parseUsjBook(usjData) {
     }
 
     // Paragraph containing verses
-    if (item.type === 'para' && Array.isArray(item.content)) {
+    if (item.type === 'para' && Array.isArray(item.content) && !NON_VERSE_MARKERS.includes(item.marker)) {
+      // Each line of poetry is its own paragraph, so a verse needs a space where they join.
+      currentVerseText += ' ';
       for (const piece of item.content) {
         if (typeof piece === 'object' && piece.type === 'verse') {
           flushVerse();
@@ -337,7 +360,11 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  console.error('Seeding error:', err);
-  process.exit(1);
-});
+if (require.main === module) {
+  main().catch((err) => {
+    console.error('Seeding error:', err);
+    process.exit(1);
+  });
+}
+
+module.exports = { parseUsjBook };
