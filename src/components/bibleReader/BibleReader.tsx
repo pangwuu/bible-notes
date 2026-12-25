@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View, StyleSheet, Keyboard } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { colors, spacing, radius } from '../../constants/theme';
-import { BibleReaderProps, SYSTEM_FONTS, buildScriptureHtml, SectionOption } from './types';
+import { BibleReaderProps } from './types';
 import { useBibleReader } from './useBibleReader';
 import { BibleReaderHeader } from './BibleReaderHeader';
 import { TranslationSheet } from './TranslationSheet';
@@ -15,8 +15,6 @@ import FontSizeControls from '../FontSizeControls';
 import { CrossReferenceTarget, segmentContains } from '../../services/crossReferenceService';
 import { PassageSegment } from '../../types/note';
 import { useVerseLayout } from '../../hooks/useVerseLayout';
-
-export { SYSTEM_FONTS, buildScriptureHtml, SectionOption, BibleReaderProps };
 
 const BibleReaderComponent: React.FC<BibleReaderProps> = (props) => {
   const {

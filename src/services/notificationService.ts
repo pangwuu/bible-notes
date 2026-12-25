@@ -4,7 +4,6 @@ import {
   getDocs,
   setDoc,
   updateDoc,
-  deleteDoc,
   query,
   where,
   orderBy,
@@ -15,26 +14,6 @@ import {
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { NotificationDocument } from '../types/notification';
-
-/**
- * Creates a new notification document.
- */
-export async function createNotification(
-  input: Omit<NotificationDocument, 'id' | 'created_at'>
-): Promise<string> {
-  const notifsRef = collection(db, 'notifications');
-  const newDocRef = doc(notifsRef);
-
-  const payload = {
-    ...input,
-    id: newDocRef.id,
-    read: false,
-    created_at: serverTimestamp(),
-  };
-
-  await setDoc(newDocRef, payload);
-  return newDocRef.id;
-}
 
 /**
  * Deterministic document ID for a friend-note overlap notification:
@@ -223,13 +202,4 @@ export async function markAllNotificationsAsRead(userId: string): Promise<void> 
   });
 
   await batch.commit();
-}
-
-/**
- * Deletes a notification document.
- */
-export async function deleteNotification(notificationId: string): Promise<void> {
-  if (!notificationId) return;
-  const notifRef = doc(db, 'notifications', notificationId);
-  await deleteDoc(notifRef);
 }

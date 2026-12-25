@@ -10,6 +10,8 @@ export interface BibleVersionMetadata {
   fullName: string;
   isPublicDomain: boolean;
   summary: string;
+  /** Set when YouVersion does not distribute the text and it is read from Firestore. */
+  source?: 'firestore';
 }
 
 export const DEFAULT_BIBLE_VERSION_ID = 59; // English Standard Version (ESV)
@@ -127,32 +129,35 @@ export const SUPPORTED_BIBLE_VERSIONS: readonly BibleVersionMetadata[] = [
       'A modern English translation of the Latin Vulgate, completed in 2009 and released into the public domain. Its wording reflects Catholic tradition, offering a helpful point of comparison with Protestant translations.',
   },
 
+  // 3. Public-domain text served from Firestore (not in the YouVersion catalog)
+  {
+    id: 1,
+    code: 'KJV',
+    shortName: 'KJV',
+    fullName: 'King James Version',
+    isPublicDomain: true,
+    source: 'firestore',
+    summary:
+      'The landmark 1611 English translation commissioned by King James I, read here in its later standardized spelling. Its formal, poetic language has shaped English worship and literature for four centuries.',
+  },
+
   // --- Not Distributed in YouVersion Platform API Catalog ---
   // { id: 114, code: 'NKJV', shortName: 'NKJV', fullName: 'New King James Version', isPublicDomain: false },
   // { id: 1713, code: 'CSB', shortName: 'CSB', fullName: 'Christian Standard Bible', isPublicDomain: false },
-  // { id: 1, code: 'KJV', shortName: 'KJV', fullName: 'King James Version', isPublicDomain: true },
   // { id: 116, code: 'NLT', shortName: 'NLT', fullName: 'New Living Translation', isPublicDomain: false },
 ];
 
 /**
- * Public-domain translations seeded in Firestore (`bibles/{code}/chapters/...`)
- * and safe for full offline download. Licensed YouVersion editions are excluded
- * — Platform terms allow passage fetch + cache, not bulk offline packs.
+ * Public-domain translations offered for full offline download from Firestore
+ * (`bibles/{code}/chapters/...`). Every entry must also be in
+ * SUPPORTED_BIBLE_VERSIONS, or the download could never be selected and read.
+ * Licensed YouVersion editions are excluded — Platform terms allow passage
+ * fetch + cache, not bulk offline packs.
  */
 export const OFFLINE_FIRESTORE_TRANSLATIONS = [
   { code: 'BSB', shortName: 'BSB', fullName: 'Berean Standard Bible' },
   { code: 'KJV', shortName: 'KJV', fullName: 'King James Version' },
 ] as const;
-
-export type OfflineFirestoreTranslation = (typeof OFFLINE_FIRESTORE_TRANSLATIONS)[number]['code'];
-
-export function isOfflineFirestoreTranslation(
-  value: string | number | null | undefined
-): value is OfflineFirestoreTranslation {
-  if (typeof value !== 'string') return false;
-  const upper = value.trim().toUpperCase();
-  return OFFLINE_FIRESTORE_TRANSLATIONS.some((t) => t.code === upper);
-}
 
 /**
  * Resolves an arbitrary input (version ID number or legacy string abbreviation)
@@ -196,7 +201,6 @@ export function resolveVersionId(input?: string | number | null): number {
 }
 
 const DISABLED_VERSION_METADATA: Record<number, Omit<BibleVersionMetadata, 'id' | 'summary'>> = {
-  1: { code: 'KJV', shortName: 'KJV', fullName: 'King James Version', isPublicDomain: true },
   111: { code: 'NIV', shortName: 'NIV', fullName: 'New International Version', isPublicDomain: false },
   110: { code: 'NIRV', shortName: 'NIrV', fullName: "New International Reader's Version", isPublicDomain: false },
   114: { code: 'NKJV', shortName: 'NKJV', fullName: 'New King James Version', isPublicDomain: false },

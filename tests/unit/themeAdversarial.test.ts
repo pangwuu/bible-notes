@@ -3,21 +3,7 @@
  * Challenger 1 Suite
  */
 
-import {
-  colors,
-  radii,
-  spacing,
-  typography,
-  paperTheme,
-  navigationTheme,
-  layout,
-  componentStyles,
-  markdownStyles,
-} from '../../src/constants/theme';
-import {
-  SWEDISH_SECTIONS,
-  SWEDISH_TEMPLATE_MARKDOWN,
-} from '../../src/constants/swedishMethod';
+import { colors, typography, markdownStyles } from '../../src/constants/theme';
 
 describe('Adversarial Theme & Token Stress Tests', () => {
   describe('Hex Format and Contrast Validation', () => {
@@ -77,49 +63,6 @@ describe('Adversarial Theme & Token Stress Tests', () => {
       // Contrast ratio should be > 7:1 for AAA
       const contrast = (lumText + 0.05) / (lumBase + 0.05);
       expect(contrast).toBeGreaterThan(7);
-    });
-  });
-
-  describe('Component Styles and Radii Invariants', () => {
-    test('Zero drop shadow rule is strictly enforced across all component styles', () => {
-      expect(componentStyles.readableCard.shadowOpacity).toBe(0);
-      expect(componentStyles.readableCard.elevation).toBe(0);
-      expect(componentStyles.control.shadowOpacity).toBe(0);
-      expect(componentStyles.control.elevation).toBe(0);
-      expect(componentStyles.sheet.shadowOpacity).toBe(0);
-      expect(componentStyles.sheet.elevation).toBe(0);
-    });
-
-    test('Sheet radius applies exclusively to top corners', () => {
-      expect(componentStyles.sheet.borderTopLeftRadius).toBe(radii.sheet);
-      expect(componentStyles.sheet.borderTopRightRadius).toBe(radii.sheet);
-      expect((componentStyles.sheet as any).borderBottomLeftRadius).toBeUndefined();
-      expect((componentStyles.sheet as any).borderBottomRightRadius).toBeUndefined();
-    });
-
-    test('Readable content radius is 4px, controls radius is 8px', () => {
-      expect(componentStyles.readableCard.borderRadius).toBe(4);
-      expect(componentStyles.control.borderRadius).toBe(8);
-      expect(componentStyles.overlapBadge.borderRadius).toBe(8);
-    });
-  });
-
-  describe('Swedish Method Invariants', () => {
-    test('Swedish sections contain exactly 3 unique keys and symbols', () => {
-      expect(SWEDISH_SECTIONS.length).toBe(3);
-      const keys = new Set(SWEDISH_SECTIONS.map((s) => s.key));
-      const symbols = new Set(SWEDISH_SECTIONS.map((s) => s.symbol));
-      expect(keys.size).toBe(3);
-      expect(symbols.size).toBe(3);
-      expect(keys.has('keyIdea')).toBe(true);
-      expect(keys.has('question')).toBe(true);
-      expect(keys.has('application')).toBe(true);
-    });
-
-    test('Swedish template markdown contains all headers with symbols', () => {
-      SWEDISH_SECTIONS.forEach((s) => {
-        expect(SWEDISH_TEMPLATE_MARKDOWN).toContain(s.headerMarkdown);
-      });
     });
   });
 

@@ -1,7 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
-
-export type IoniconsName = React.ComponentProps<typeof Ionicons>['name'];
-
 export interface NoteTemplateSection {
   id: string;               // Unique id within the template, e.g. 'key_idea', 'observation', 'sec_1'
   title: string;            // Display title, e.g. 'Key Idea', 'Observation'

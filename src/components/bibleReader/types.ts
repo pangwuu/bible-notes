@@ -1,20 +1,10 @@
 import { PassageReference, PassageSegment, TargetVerseHighlight } from '../../types/note';
 import { BibleTranslation } from '../../types/user';
 import {
-  PassageFetchResult,
-  VerseSegment,
-  MultiPassageSection,
-  buildScriptureHtml,
-} from '../../services/bibleService';
-import {
   LinkedSectionInfo,
   LinkedVerseData,
 } from '../../utils/verseLinkUtils';
-import { colors, typography } from '../../constants/theme';
-
-export { buildScriptureHtml };
-
-export const SYSTEM_FONTS = [typography.body.fontFamily];
+import { colors } from '../../constants/theme';
 
 export interface SectionOption {
   id: string;
@@ -28,7 +18,6 @@ export interface BibleReaderProps {
   activeSegment?: PassageReference | null;
   preferredTranslation?: BibleTranslation;
   preferredVersionId?: number;
-  customApiKey?: string;
   initiallyCollapsed?: boolean;
   style?: any;
   fontSize?: number;

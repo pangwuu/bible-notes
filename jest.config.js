@@ -12,10 +12,10 @@ module.exports = {
     '/node_modules/',
     '/.agents/',
   ],
-  testMatch: [
-    '<rootDir>/tests/unit/**/*.test.[jt]s?(x)',
-    '<rootDir>/tests/e2e/**/*.test.[jt]s?(x)',
-    '<rootDir>/tests/**/*.test.[jt]s?(x)',
-  ],
+  testMatch: ['<rootDir>/tests/**/*.test.[jt]s?(x)'],
   testEnvironment: 'node',
+  collectCoverageFrom: ['src/**/*.{ts,tsx}', 'app/**/*.{ts,tsx}'],
+  coverageThreshold: {
+    global: { statements: 81, branches: 71, functions: 76, lines: 83 },
+  },
 };

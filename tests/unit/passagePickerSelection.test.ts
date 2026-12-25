@@ -2,17 +2,16 @@
  * Unit Test Suite for PassagePicker Selection Logic & State Machine
  */
 
+import { findCanonicalBook } from '../../src/constants/bibleData';
 import {
-  validateVerseRange,
-  formatPassageReference,
-  computeCanonicalOrdinals,
-  getChapterVerseCount,
-  computeSquareTileSize,
-  passagePickerReducer,
   initialPickerState,
-  findCanonicalBook,
+  passagePickerReducer,
+} from '../../src/components/passagePicker/passagePickerReducer';
+import {
+  computeSquareTileSize,
   draftFromSelection,
-} from '../../src/components/PassagePicker';
+  getChapterVerseCount,
+} from '../../src/components/passagePicker/passagePickerUtils';
 
 describe('computeSquareTileSize', () => {
   function rowRemainder(windowWidth: number, tile: number) {
@@ -43,20 +42,6 @@ describe('computeSquareTileSize', () => {
 });
 
 describe('PassagePicker Selection Logic & State Machine', () => {
-  describe('validateVerseRange', () => {
-    test('succeeds when start is equal to end (single verse)', () => {
-      expect(validateVerseRange(14, 14)).toBe(true);
-    });
-
-    test('succeeds when start is less than end (valid range)', () => {
-      expect(validateVerseRange(1, 10)).toBe(true);
-      expect(validateVerseRange(14, 28)).toBe(true);
-    });
-
-    test('throws when end is strictly less than start', () => {
-      expect(() => validateVerseRange(15, 10)).toThrow('End verse cannot precede start verse');
-    });
-  });
 
   describe('Two-Tap Range Selection State Machine Simulation', () => {
     // Model the exact state transition function from PassagePicker
@@ -133,20 +118,6 @@ describe('PassagePicker Selection Logic & State Machine', () => {
     });
   });
 
-  describe('formatPassageReference', () => {
-    test('formats single verse reference without dash', () => {
-      expect(formatPassageReference('Romans', 8, 28, 8, 28)).toBe('Romans 8:28');
-      expect(formatPassageReference('John', 3, 16, 3, 16)).toBe('John 3:16');
-    });
-
-    test('formats intra-chapter range using en-dash (–)', () => {
-      const ref = formatPassageReference('Romans', 8, 28, 8, 30);
-      expect(ref).toBe('Romans 8:28–30');
-      expect(ref).toContain('–'); // Unicode en-dash
-      expect(ref).not.toContain('-'); // Not hyphen
-    });
-  });
-
   describe('Two-Tap Cross-Chapter Range State Machine Simulation', () => {
     interface ChapterSelectionState {
       startChapter: number;
@@ -197,14 +168,7 @@ describe('PassagePicker Selection Logic & State Machine', () => {
     });
   });
 
-  describe('computeCanonicalOrdinals & verse counts', () => {
-    test('computes valid ordinal range for Romans 8:14–18', () => {
-      const [startOrd, endOrd] = computeCanonicalOrdinals('Romans', 8, 14, 8, 18);
-      expect(startOrd).toBeGreaterThan(0);
-      expect(endOrd).toBeGreaterThan(startOrd);
-      expect(endOrd - startOrd).toBe(4); // 18 - 14 = 4 difference
-    });
-
+  describe('getChapterVerseCount', () => {
     test('gets correct verse counts for canonical chapters', () => {
       expect(getChapterVerseCount('Romans', 8)).toBe(39);
       expect(getChapterVerseCount('John', 3)).toBe(36);
@@ -880,4 +844,3 @@ describe('PassagePicker Selection Logic & State Machine', () => {
     });
   });
 });
-

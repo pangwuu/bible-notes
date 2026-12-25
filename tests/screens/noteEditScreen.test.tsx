@@ -591,3 +591,227 @@ describe('NoteEditScreen template switching', () => {
     expect(sectionInputStyle.fontWeight).toBe('400');
   });
 });
+
+describe('NoteEditScreen when saving goes wrong', () => {
+  const newKey = 'note_draft:author_1:new:fail1';
+  const existingKey = draftKeyForNote('author_1', 'existing_note_123');
+  const draftPayload = {
+    title: 'Precious writing',
+    passage: mockExistingNote.passage,
+    templateId: 'swedish',
+    sections: mockExistingNote.sections!,
+    tags: [],
+    visibility: 'friends' as const,
+  };
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    lastNavOptions = {};
+    mockLocalSearchParams = {};
+    const keys = await safeStorage.getAllKeys();
+    await Promise.all(keys.filter((k) => k.startsWith('note_draft')).map((k) => safeStorage.removeItem(k)));
+  });
+
+  const openNewDraft = async () => {
+    await saveDraft({ key: newKey, payload: draftPayload, savedAt: Date.now() });
+    mockLocalSearchParams = { draft: newKey };
+    const screen = await render(<NoteEditScreen />);
+    await screen.findByDisplayValue('Precious writing');
+    return screen;
+  };
+
+  const openExisting = async () => {
+    mockLocalSearchParams = { id: 'existing_note_123' };
+    (notesService.getNote as jest.Mock).mockResolvedValueOnce(mockExistingNote);
+    const screen = await render(<NoteEditScreen />);
+    await screen.findByDisplayValue('My Romans Study');
+    return screen;
+  };
+
+  const pressDone = async () => {
+    const HeaderRight = lastNavOptions.headerRight;
+    const header = await render(<HeaderRight />);
+    await act(async () => {
+      fireEvent.press(header.getByLabelText('Done, save note'));
+    });
+  };
+
+  const lastAlertButton = (label: string) =>
+    (Alert.alert as jest.Mock).mock.calls.at(-1)[2].find((b: { text: string }) => b.text === label);
+
+  test('a rejected create keeps the draft, stays put, and a retry saves it', async () => {
+    (notesService.createNote as jest.Mock)
+      .mockRejectedValueOnce(new Error('permission-denied'))
+      .mockResolvedValueOnce({ ...mockExistingNote, id: 'created_retry' });
+    await openNewDraft();
+
+    await pressDone();
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalled());
+    expect(mockBack).not.toHaveBeenCalled();
+    expect((await loadDraft(newKey))?.payload.title).toBe('Precious writing');
+
+    await pressDone();
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(notesService.createNote).toHaveBeenCalledTimes(2);
+    expect(await loadDraft(newKey)).toBeNull();
+  });
+
+  test('a rejected update keeps the edit as a draft, and Leave anyway still leaves', async () => {
+    (notesService.updateNote as jest.Mock).mockRejectedValue(new Error('permission-denied'));
+    const { getByDisplayValue } = await openExisting();
+    await act(async () => {
+      fireEvent.changeText(getByDisplayValue('My Romans Study'), 'Unsynced title');
+    });
+
+    await pressDone();
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalled());
+    expect(mockBack).not.toHaveBeenCalled();
+
+    await act(async () => lastAlertButton('Leave anyway').onPress());
+    expect(mockBack).toHaveBeenCalled();
+    expect((await loadDraft(existingKey))?.payload.title).toBe('Unsynced title');
+  });
+
+  test('a create that times out is reused on retry, so it never makes a duplicate', async () => {
+    let finishCreate!: (note: Note) => void;
+    (notesService.createNote as jest.Mock).mockReturnValue(
+      new Promise<Note>((resolve) => {
+        finishCreate = resolve;
+      })
+    );
+    await openNewDraft();
+
+    jest.useFakeTimers();
+    try {
+      await pressDone();
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(10_000);
+      });
+      expect(Alert.alert).toHaveBeenCalled();
+      expect(await loadDraft(newKey)).not.toBeNull();
+
+      await pressDone();
+      await act(async () => {
+        finishCreate({ ...mockExistingNote, id: 'created_late' });
+        await jest.advanceTimersByTimeAsync(0);
+      });
+    } finally {
+      jest.useRealTimers();
+    }
+
+    expect(notesService.createNote).toHaveBeenCalledTimes(1);
+    expect(mockBack).toHaveBeenCalled();
+    expect(await loadDraft(newKey)).toBeNull();
+  });
+
+  test('typing while an autosave is in flight sends the newer text afterwards', async () => {
+    const finishers: (() => void)[] = [];
+    (notesService.updateNote as jest.Mock).mockImplementation(
+      () => new Promise<Note>((resolve) => finishers.push(() => resolve(mockExistingNote)))
+    );
+    const { getByDisplayValue } = await openExisting();
+
+    jest.useFakeTimers();
+    try {
+      await act(async () => {
+        fireEvent.changeText(getByDisplayValue('My Romans Study'), 'First');
+      });
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(3_000);
+      });
+      expect(notesService.updateNote).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        fireEvent.changeText(getByDisplayValue('First'), 'Second');
+      });
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(1_000);
+      });
+      await act(async () => {
+        finishers[0]();
+        await jest.advanceTimersByTimeAsync(0);
+      });
+      expect((await loadDraft(existingKey))?.payload.title).toBe('Second');
+
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(3_000);
+      });
+      expect(notesService.updateNote).toHaveBeenLastCalledWith(
+        'existing_note_123',
+        expect.objectContaining({ title: 'Second' })
+      );
+      await act(async () => {
+        finishers.forEach((finish) => finish());
+        await jest.advanceTimersByTimeAsync(0);
+      });
+    } finally {
+      jest.useRealTimers();
+    }
+    expect(await loadDraft(existingKey)).toBeNull();
+  });
+
+  test('removing a linked verse takes its tag out of the section text', async () => {
+    mockLocalSearchParams = { id: 'existing_note_123' };
+    (notesService.getNote as jest.Mock).mockResolvedValueOnce({
+      ...mockExistingNote,
+      sections: [
+        {
+          ...mockExistingNote.sections![0],
+          content: 'All things [Rom 8:28] together',
+          verseReferences: [{ book: 'Romans', chapter: 8, startVerse: 28, endVerse: 28, verses: [28] }],
+        },
+        ...mockExistingNote.sections!.slice(1),
+      ],
+    });
+    const { findByLabelText, getByLabelText, queryByLabelText } = await render(<NoteEditScreen />);
+    const remove = await findByLabelText(/^Remove reference to/);
+    await act(async () => {
+      fireEvent.press(remove);
+    });
+    expect(getByLabelText('Key Idea').props.value).not.toContain('8:28');
+    expect(getByLabelText('Key Idea').props.value).toContain('All things');
+    expect(queryByLabelText(/^Remove reference to/)).toBeNull();
+  });
+
+  describe('when the note also changed on another device', () => {
+    const openConflict = async () => {
+      await saveDraft({
+        key: existingKey,
+        noteId: 'existing_note_123',
+        payload: draftPayload,
+        savedAt: Date.now(),
+        lastKnownServerAt: (mockExistingNote.updated_at as number) - 60_000,
+      });
+      const screen = await openExisting();
+      await waitFor(() =>
+        expect(Alert.alert).toHaveBeenCalledWith(
+          'This note changed on another device',
+          expect.any(String),
+          expect.any(Array)
+        )
+      );
+      return screen;
+    };
+
+    test('keeping this device applies the draft', async () => {
+      const { getByDisplayValue } = await openConflict();
+      await act(async () => lastAlertButton("Keep this device's changes").onPress());
+      expect(getByDisplayValue('Precious writing')).toBeTruthy();
+    });
+
+    test('using the saved version drops the draft', async () => {
+      const { getByDisplayValue } = await openConflict();
+      await act(async () => lastAlertButton('Use saved version').onPress());
+      expect(getByDisplayValue('My Romans Study')).toBeTruthy();
+      expect(await loadDraft(existingKey)).toBeNull();
+    });
+  });
+
+  test('a note that fails to load shows an error instead of an empty editor to overwrite it', async () => {
+    mockLocalSearchParams = { id: 'existing_note_123' };
+    (notesService.getNote as jest.Mock).mockRejectedValueOnce(new Error('offline'));
+    const { findByText } = await render(<NoteEditScreen />);
+    expect(await findByText(/Couldn't load this note/)).toBeTruthy();
+    expect(notesService.updateNote).not.toHaveBeenCalled();
+  });
+});

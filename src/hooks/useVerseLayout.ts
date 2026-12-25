@@ -55,10 +55,3 @@ export function useVerseLayout(): [VerseLayout, (layout: VerseLayout) => void] {
 
   return [layout, setVerseLayout];
 }
-
-/** Test hook: forget the cached value so the next mount reads storage again. */
-export function __resetVerseLayoutForTests() {
-  current = DEFAULT_VERSE_LAYOUT;
-  loaded = null;
-  listeners.clear();
-}

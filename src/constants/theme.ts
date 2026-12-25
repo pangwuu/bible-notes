@@ -1,6 +1,6 @@
 /**
  * Bible Notes — Single Source of Truth for Visual Design Tokens & Themes
- * Governed strictly by DESIGN.md and PROJECT.md.
+ * Governed strictly by DESIGN.md.
  * 
  * ANTI-PATTERNS ENFORCED:
  * - NO cold near-black backgrounds (#0B0B0B, #111111)
@@ -13,14 +13,12 @@
 import { Platform, type TextStyle } from 'react-native';
 import { MD3DarkTheme, type MD3Theme } from 'react-native-paper';
 import { DarkTheme as NavigationDarkTheme, type Theme as NavigationTheme } from '@react-navigation/native';
-import { useTheme } from 'react-native-paper';
 
 // ---------------------------------------------------------------------------
 // 1. Color Palette Tokens
 // ---------------------------------------------------------------------------
 
 export const colors = {
-  // Nested structure matching PROJECT.md Interface Contracts
   bg: {
     base: '#1A1816',         // Warm charcoal-brown app background (desk under lamp)
     surface: '#242019',      // Cards, sheets, modals, input fields
@@ -42,7 +40,7 @@ export const colors = {
     danger: '#C4664F',       // ⚠️ Muted brick red for destructive actions only
   },
 
-  // Flat token aliases matching DESIGN.md starter theme object
+  // Flat token aliases
   bgBase: '#1A1816',
   bgSurface: '#242019',
   bgSurfaceRaised: '#2E2921',
@@ -198,57 +196,7 @@ export const navigationTheme: NavigationTheme = {
 };
 
 // ---------------------------------------------------------------------------
-// 7. Component Style Helpers (Strict DESIGN.md Enforcement)
-// ---------------------------------------------------------------------------
-
-export const componentStyles = {
-  // Readable Content: note cards, passage text blocks
-  readableCard: {
-    backgroundColor: colors.bg.surface,
-    borderRadius: radii.content,
-    borderWidth: 1,
-    borderColor: colors.border.hairline,
-    shadowOpacity: 0,
-    elevation: 0,
-  },
-  // Interactive Controls: buttons, chips, tiles
-  control: {
-    borderRadius: radii.controls,
-    shadowOpacity: 0,
-    elevation: 0,
-  },
-  // Bottom Sheets & Modals: 16px top corners only
-  sheet: {
-    backgroundColor: colors.bg.surfaceRaised,
-    borderTopLeftRadius: radii.sheet,
-    borderTopRightRadius: radii.sheet,
-    borderTopWidth: 1,
-    borderColor: colors.border.hairline,
-    shadowOpacity: 0,
-    elevation: 0,
-  },
-  // Floating Action Button: filled with accentKeyIdea
-  fab: {
-    backgroundColor: colors.accent.keyIdea,
-    borderRadius: 28,
-  },
-  // Inline Overlap Badge Pill: Letterboxd style
-  overlapBadge: {
-    borderRadius: radii.controls,
-    borderWidth: 1,
-    borderColor: colors.accent.social,
-    backgroundColor: colors.bg.surfaceRaised,
-  },
-  // Bottom Tab Bar: warm charcoal surface with hairline top border
-  tabBar: {
-    backgroundColor: colors.bg.surface,
-    borderTopColor: colors.border.hairline,
-    borderTopWidth: 1,
-  },
-} as const;
-
-// ---------------------------------------------------------------------------
-// 8. Note Prose (shared by the note editor and the note view)
+// 7. Note Prose (shared by the note editor and the note view)
 // ---------------------------------------------------------------------------
 
 /**
@@ -279,7 +227,7 @@ export const noteProse = {
 } as const;
 
 // ---------------------------------------------------------------------------
-// 9. Markdown Display Stylesheet (react-native-markdown-display)
+// 8. Markdown Display Stylesheet (react-native-markdown-display)
 // ---------------------------------------------------------------------------
 
 // react-native-markdown-display passes text properties down from each node to its
@@ -382,30 +330,3 @@ export function getNoteMarkdownStyles(accentColor: string): NoteMarkdownStyles {
   }
   return noteMarkdownStylesCache[accentColor];
 }
-
-// ---------------------------------------------------------------------------
-// 10. Type Declarations & Custom Hook
-// ---------------------------------------------------------------------------
-
-export interface AppTheme extends MD3Theme {
-  customColors: typeof colors;
-  radii: typeof radii;
-  spacing: typeof spacing;
-  customTypography: typeof typography;
-  componentStyles: typeof componentStyles;
-  markdownStyles: typeof markdownStyles;
-}
-
-export const appTheme: AppTheme = {
-  ...paperTheme,
-  customColors: colors,
-  radii,
-  spacing,
-  customTypography: typography,
-  componentStyles,
-  markdownStyles,
-};
-
-export const useAppTheme = () => useTheme<AppTheme>();
-
-export default appTheme;

@@ -1,6 +1,6 @@
 /**
  * Validation utilities for Authentication & User Profiles.
- * Adheres strictly to Milestone 2 specifications:
+ * Enforces:
  * - Email format verification
  * - Password minimum 6 characters
  * - Username 3–20 lowercase/alphanumeric/underscore: ^[a-z0-9_]{3,20}$

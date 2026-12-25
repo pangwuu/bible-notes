@@ -2,7 +2,6 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { View, StyleSheet, ScrollView, Platform } from 'react-native';
 import {
   Text,
-  TextInput,
   Button,
   SegmentedButtons,
   Divider,
@@ -15,7 +14,7 @@ import { useRouter } from 'expo-router';
 import { colors, spacing, radius, typography } from '../../src/constants/theme';
 import { useAuth } from '../../src/context/AuthContext';
 import { updateUserProfile } from '../../src/services/authService';
-import { clearPassageCache, SUPPORTED_TRANSLATIONS } from '../../src/services/bibleService';
+import { clearPassageCache } from '../../src/services/bibleService';
 import {
   SUPPORTED_BIBLE_VERSIONS,
   DEFAULT_BIBLE_VERSION_ID,
@@ -837,9 +836,6 @@ const styles = StyleSheet.create({
   segmentedButtons: {
     marginTop: spacing.xs,
   },
-  input: {
-    backgroundColor: colors.bgSurface,
-  },
   toggleRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -886,9 +882,6 @@ const styles = StyleSheet.create({
   keySavedText: {
     color: colors.accentApplication,
     fontSize: 13,
-  },
-  saveKeyButton: {
-    borderRadius: radius.control,
   },
   divider: {
     backgroundColor: colors.borderHairline,

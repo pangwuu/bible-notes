@@ -250,7 +250,6 @@ export function loadCrossRefBook(bookIndex: number): CrossRefBookData | null {
 export const CROSSREF_ATTRIBUTION =
   'Cross references from OpenBible.info (CC BY 4.0)';
 
-export const CROSSREF_BOOK_COUNT = 66;
 `;
 
   fs.writeFileSync(path.join(OUT_DIR, 'index.ts'), indexTs);

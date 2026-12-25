@@ -1,6 +1,6 @@
 /**
  * Automated Unit Test Suite for Auth Validation, Profile Schema & AuthService.
- * Verifies Milestone 2 Auth specifications.
+ * Verifies auth validation rules.
  */
 
 import {
@@ -10,12 +10,6 @@ import {
   validateDisplayName,
   validateConfirmPassword,
   normalizeUsername,
-  USERNAME_REGEX,
-  EMAIL_REGEX,
-  MIN_PASSWORD_LENGTH,
-  MIN_USERNAME_LENGTH,
-  MAX_USERNAME_LENGTH,
-  MAX_DISPLAY_NAME_LENGTH,
 } from '../../src/utils/validation';
 
 // Mock Firebase dependencies
@@ -68,7 +62,6 @@ import {
   checkUsernameAvailable,
   registerUser,
   loginUser,
-  logoutUser,
   sendPasswordReset,
   formatAuthError,
   updateUserProfile,
@@ -356,7 +349,6 @@ describe('AuthService Integration Tests (Mocked Firebase)', () => {
         expect.objectContaining({
           uid: 'uid_123',
           id: 'uid_123',
-          email: 'test@example.com',
           username: 'valid_user',
           display_name: 'John Doe',
           full_name: 'John Doe',
@@ -413,14 +405,6 @@ describe('AuthService Integration Tests (Mocked Firebase)', () => {
       );
       expect(res.user.uid).toBe('uid_login');
       expect(res.profile?.username).toBe('logged_user');
-    });
-  });
-
-  describe('logoutUser', () => {
-    test('calls signOut with auth instance', async () => {
-      mockSignOut.mockResolvedValueOnce(undefined);
-      await logoutUser();
-      expect(mockSignOut).toHaveBeenCalled();
     });
   });
 

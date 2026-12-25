@@ -1,7 +1,8 @@
 import React, { createContext, useContext, useEffect, useState, useMemo } from 'react';
 import { User, onAuthStateChanged, signOut as firebaseSignOut } from 'firebase/auth';
-import { doc, onSnapshot, getDoc, type Unsubscribe } from 'firebase/firestore';
+import { doc, onSnapshot, getDoc, type DocumentData, type Unsubscribe } from 'firebase/firestore';
 import { auth, db } from '../services/firebase';
+import { hasPrivateProfileFields, removePrivateProfileFields } from '../services/authService';
 import type { UserProfile, NoteVisibility } from '../types/user';
 
 export interface AuthContextType {
@@ -13,6 +14,42 @@ export interface AuthContextType {
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+/** Older accounts keep some preferences at the document root, newer ones under `settings`. */
+function normalizeProfile(firebaseUser: User, data: DocumentData): UserProfile {
+  const settings = data.settings || {};
+  const defaultVisibility: NoteVisibility =
+    data.default_visibility || settings.default_visibility || 'friends';
+  const preferredTranslation = data.preferred_translation || settings.preferred_translation || 'ESV';
+  const enableFriends =
+    typeof settings.enable_friends === 'boolean'
+      ? settings.enable_friends
+      : typeof data.enable_friends === 'boolean'
+      ? data.enable_friends
+      : true;
+
+  return {
+    id: firebaseUser.uid,
+    uid: firebaseUser.uid,
+    email: firebaseUser.email || '',
+    username: data.username || '',
+    display_name: data.display_name || data.full_name || firebaseUser.displayName || '',
+    full_name: data.full_name || data.display_name || firebaseUser.displayName || '',
+    default_visibility: defaultVisibility,
+    preferred_translation: preferredTranslation,
+    enable_friends: enableFriends,
+    settings: {
+      ...settings,
+      default_visibility: defaultVisibility,
+      preferred_translation: preferredTranslation,
+      default_template_id: settings.default_template_id || data.default_template_id || 'swedish',
+      enable_friends: enableFriends,
+    },
+    custom_templates: Array.isArray(data.custom_templates) ? data.custom_templates : [],
+    created_at: data.created_at,
+    updated_at: data.updated_at,
+  };
+}
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
@@ -35,6 +72,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         try {
           const userDocRef = doc(db, 'users', firebaseUser.uid);
+          let cleanupStarted = false;
 
           // Attach real-time snapshot listener to users/{uid}
           unsubscribeSnapshot = onSnapshot(
@@ -42,45 +80,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             (docSnap) => {
               if (docSnap.exists()) {
                 const data = docSnap.data();
-                const defaultVis: NoteVisibility =
-                  data.default_visibility || data.settings?.default_visibility || 'friends';
-                const preferredTrans: any =
-                  data.preferred_translation || data.settings?.preferred_translation || 'ESV';
 
-                const defaultTemplateId =
-                  data.settings?.default_template_id || data.default_template_id || 'swedish';
-                const enableFriends =
-                  typeof data.settings?.enable_friends === 'boolean'
-                    ? data.settings.enable_friends
-                    : typeof data.enable_friends === 'boolean'
-                    ? data.enable_friends
-                    : true;
+                if (!cleanupStarted && hasPrivateProfileFields(data)) {
+                  cleanupStarted = true;
+                  removePrivateProfileFields(firebaseUser.uid).catch((error) => {
+                    console.warn('[AuthContext] Could not remove private profile fields:', error);
+                  });
+                }
 
-                const normalizedProfile: UserProfile = {
-                  id: firebaseUser.uid,
-                  uid: firebaseUser.uid,
-                  email: firebaseUser.email || data.email || '',
-                  username: data.username || '',
-                  display_name: data.display_name || data.full_name || firebaseUser.displayName || '',
-                  full_name: data.full_name || data.display_name || firebaseUser.displayName || '',
-                  default_visibility: defaultVis,
-                  preferred_translation: preferredTrans,
-                  enable_friends: enableFriends,
-                  settings: {
-                    ...(data.settings || {}),
-                    default_visibility: defaultVis,
-                    custom_esv_api_key: data.settings?.custom_esv_api_key || data.custom_esv_api_key || '',
-                    preferred_translation: preferredTrans,
-                    default_template_id: defaultTemplateId,
-                    enable_friends: enableFriends,
-                  },
-                  custom_esv_api_key: data.custom_esv_api_key || data.settings?.custom_esv_api_key || '',
-                  custom_templates: Array.isArray(data.custom_templates) ? data.custom_templates : [],
-                  created_at: data.created_at,
-                  updated_at: data.updated_at,
-                };
-
-                setProfile(normalizedProfile);
+                setProfile(normalizeProfile(firebaseUser, data));
               } else {
                 // If doc doesn't exist yet (e.g. registration sequence in flight),
                 // create a temporary fallback profile from Firebase Auth user info
@@ -140,43 +148,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const userDocRef = doc(db, 'users', auth.currentUser.uid);
       const docSnap = await getDoc(userDocRef);
       if (docSnap.exists()) {
-        const data = docSnap.data();
-        const defaultVis: NoteVisibility =
-          data.default_visibility || data.settings?.default_visibility || 'friends';
-        const preferredTrans: any =
-          data.preferred_translation || data.settings?.preferred_translation || 'ESV';
-
-        const defaultTemplateId =
-          data.settings?.default_template_id || data.default_template_id || 'swedish';
-        const enableFriends =
-          typeof data.settings?.enable_friends === 'boolean'
-            ? data.settings.enable_friends
-            : typeof data.enable_friends === 'boolean'
-            ? data.enable_friends
-            : true;
-
-        setProfile({
-          id: auth.currentUser.uid,
-          uid: auth.currentUser.uid,
-          email: auth.currentUser.email || data.email || '',
-          username: data.username || '',
-          display_name: data.display_name || data.full_name || auth.currentUser.displayName || '',
-          full_name: data.full_name || data.display_name || auth.currentUser.displayName || '',
-          default_visibility: defaultVis,
-          preferred_translation: preferredTrans,
-          enable_friends: enableFriends,
-          settings: {
-            ...(data.settings || {}),
-            default_visibility: defaultVis,
-            custom_esv_api_key: data.settings?.custom_esv_api_key || data.custom_esv_api_key || '',
-            preferred_translation: preferredTrans,
-            default_template_id: defaultTemplateId,
-            enable_friends: enableFriends,
-          },
-          custom_esv_api_key: data.custom_esv_api_key || data.settings?.custom_esv_api_key || '',
-          created_at: data.created_at,
-          updated_at: data.updated_at,
-        });
+        setProfile(normalizeProfile(auth.currentUser, docSnap.data()));
       }
     } catch (error) {
       console.warn('[AuthContext] refreshProfile error:', error);

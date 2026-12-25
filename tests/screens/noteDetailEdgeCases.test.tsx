@@ -16,6 +16,7 @@ import NoteDetailScreen from '../../app/note/[id]';
 import * as notesService from '../../src/services/notesService';
 import { useAuth } from '../../src/context/AuthContext';
 import { Alert } from '../../src/utils/alert';
+import { findFriendNoteOverlaps, segmentsOverlap } from '../../src/services/noteOverlapService';
 import { onNoteDeleted } from '../../src/state/noteTrash';
 
 const mockBack = jest.fn();
@@ -79,9 +80,20 @@ jest.mock('../../src/context/AuthContext', () => ({
   useAuth: jest.fn(),
 }));
 
-jest.mock('../../src/components/BibleReader', () => () => null);
+jest.mock('../../src/components/bibleReader/BibleReader', () => () => null);
 jest.mock('../../src/components/FriendActivityLoadingIndicator', () => () => null);
-jest.mock('../../src/components/NoteCard', () => () => null);
+jest.mock('../../src/components/NoteCard', () => {
+  const { Pressable, Text } = require('react-native');
+  return ({ note, onPress }: any) => (
+    <Pressable onPress={onPress}>
+      <Text>{note.title}</Text>
+    </Pressable>
+  );
+});
+const mockOpenPreview = jest.fn();
+jest.mock('../../src/hooks/useVersePreview', () => ({
+  useVersePreview: () => ({ openVersePreview: mockOpenPreview, renderVersePreviewModal: () => null }),
+}));
 jest.mock('../../src/components/note/TOCSegmentBar', () => ({
   TOCSegmentBar: () => null,
   default: () => null,
@@ -275,5 +287,103 @@ describe('Area 3: Note Detail Screen 404 & Authorization Bounds', () => {
     expect(deletedNotices).toEqual([{ id: 'test_note_id', label: '"Author Private Note"' }]);
     expect(mockBack).toHaveBeenCalled();
     stopListening();
+  });
+
+  describe('reading a note', () => {
+    const passage = {
+      display: 'Romans 8:1-4',
+      books: ['Romans'],
+      segments: [{ book: 'Romans', startChapter: 8, startVerse: 1, endChapter: 8, endVerse: 4 }],
+    };
+    const mine = {
+      id: 'test_note_id',
+      user_id: 'me',
+      title: 'No condemnation',
+      passage,
+      sections: [
+        { id: 'light', title: 'Key Idea', content: 'See [Rom 8:2] and [John 3:16-17]' },
+        { id: 'question', title: 'Question', content: '  ' },
+      ],
+      tags: [],
+      visibility: 'friends',
+    };
+    const overlap = (n: number) => ({
+      friendProfile: { uid: `f${n}`, display_name: `Friend ${n}` },
+      note: { ...mine, id: `overlap${n}` },
+    });
+    const show = async (note: object, enable_friends = true) => {
+      (useAuth as jest.Mock).mockReturnValue({ user: { uid: 'me' }, profile: { settings: { enable_friends } } });
+      (notesService.getNote as jest.Mock).mockResolvedValue(note);
+      const screen = await render(
+        <PaperProvider>
+          <NoteDetailScreen />
+        </PaperProvider>
+      );
+      await waitFor(() => expect(screen.queryByText('Loading note...')).toBeNull());
+      return screen;
+    };
+
+    test('opens a preview for the verse that was tapped, and hides empty sections', async () => {
+      const screen = await show(mine);
+      expect(screen.getByText('Key Idea')).toBeTruthy();
+      expect(screen.queryByText('Question')).toBeNull();
+
+      await fireEvent.press(screen.getByText('John 3:16-17', { exact: false }));
+      expect(mockOpenPreview).toHaveBeenLastCalledWith(
+        16,
+        17,
+        expect.objectContaining({ book: 'John', chapter: 3, verses: [16, 17] }),
+        false
+      );
+      await fireEvent.press(screen.getByText('Rom 8:2', { exact: false }));
+      expect(mockOpenPreview).toHaveBeenLastCalledWith(
+        2,
+        2,
+        expect.objectContaining({ book: 'Romans', chapter: 8 }),
+        true
+      );
+    });
+
+    test('still shows notes written before templates existed', async () => {
+      const screen = await show({ ...mine, sections: undefined, lightContent: 'Old idea', arrowContent: 'Old step' });
+      expect(screen.getByText('Old idea')).toBeTruthy();
+      expect(screen.getByText('Application')).toBeTruthy();
+      expect(screen.queryByText('Question')).toBeNull();
+    });
+
+    test('lists three friend notes, expands to all, and opens one', async () => {
+      (findFriendNoteOverlaps as jest.Mock).mockResolvedValueOnce([1, 2, 3, 4].map(overlap));
+      const screen = await show(mine);
+      expect(await screen.findByLabelText('Friend 3 also noted Romans 8:1-4')).toBeTruthy();
+      expect(screen.queryByLabelText(/Friend 4/)).toBeNull();
+      await fireEvent.press(screen.getByLabelText('Show all 4 friend notes'));
+      await fireEvent.press(screen.getByLabelText(/Friend 4/));
+      expect(mockPush).toHaveBeenCalledWith({ pathname: '/note/[id]', params: { id: 'overlap4' } });
+    });
+
+    test('does not look for friend notes when social features are off', async () => {
+      const screen = await show(mine, false);
+      expect(findFriendNoteOverlaps).not.toHaveBeenCalled();
+      expect(screen.queryByText('No friend reflections yet')).toBeNull();
+    });
+
+    test('the note stays readable when friend and related notes fail to load', async () => {
+      const warned = jest.spyOn(console, 'warn').mockImplementation(() => {});
+      (findFriendNoteOverlaps as jest.Mock).mockRejectedValueOnce(new Error('offline'));
+      (notesService.getUserNotes as jest.Mock).mockRejectedValueOnce(new Error('offline'));
+      const screen = await show(mine);
+      expect(await screen.findByText('No friend reflections yet')).toBeTruthy();
+      expect(screen.getByText('No condemnation')).toBeTruthy();
+      warned.mockRestore();
+    });
+
+    test('links your other notes on the same passage, not this one', async () => {
+      (segmentsOverlap as jest.Mock).mockReturnValue(true);
+      (notesService.getUserNotes as jest.Mock).mockResolvedValueOnce([mine, { ...mine, id: 'other', title: 'Earlier note' }]);
+      const screen = await show(mine);
+      await fireEvent.press(await screen.findByText('Earlier note'));
+      expect(mockPush).toHaveBeenCalledWith({ pathname: '/note/[id]', params: { id: 'other' } });
+      expect(screen.getAllByText('No condemnation')).toHaveLength(1);
+    });
   });
 });

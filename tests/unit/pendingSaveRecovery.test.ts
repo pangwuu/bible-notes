@@ -125,7 +125,7 @@ describe('recoverPendingSaves', () => {
   test('the entry is kept when the draft could not be written', async () => {
     failRead('permission-denied');
     await setPending({ ...fields('Lost', 'Lost words'), user_id: UID });
-    jest.spyOn(safeStorage, 'setItem').mockResolvedValue(undefined);
+    jest.spyOn(safeStorage, 'setItem').mockResolvedValue(false);
 
     expect(await recoverPendingSaves(UID)).toBe(false);
     expect(await safeStorage.getItem(PENDING)).not.toBeNull();

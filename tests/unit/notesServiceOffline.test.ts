@@ -35,7 +35,6 @@ import {
   deleteNote,
   getNote,
   getUserNotes,
-  getUserNotesPaginated,
 } from '../../src/services/notesService';
 import { CreateNoteInput, UpdateNoteInput, PassageReference } from '../../src/types/note';
 
@@ -121,6 +120,16 @@ describe('Area 2: Notes Service Offline Fallback & Network Failures', () => {
 
       expect(Object.fromEntries(mockStorageMap)).toEqual({ user_notes_offline_user_999: existing });
     });
+
+    test('adds the note to the cached list once the write succeeds', async () => {
+      await AsyncStorage.setItem('user_notes_offline_user_999', JSON.stringify([{ id: 'older' }]));
+      mockSetDoc.mockResolvedValueOnce(undefined);
+
+      await createNote(sampleInput);
+
+      const list = JSON.parse((await AsyncStorage.getItem('user_notes_offline_user_999'))!);
+      expect(list.map((n: { id: string }) => n.id)).toEqual(['offline_generated_id', 'older']);
+    });
   });
 
   describe('updateNote network failures', () => {
@@ -196,28 +205,5 @@ describe('Area 2: Notes Service Offline Fallback & Network Failures', () => {
       expect(result).toEqual([]);
     });
 
-    test('getUserNotesPaginated falls back safely to getUserNotes on network failure', async () => {
-      mockGetDocs.mockRejectedValueOnce(new Error('Network error on cursor query'));
-
-      const cachedUserNotes = [
-        {
-          id: 'note_paginated_1',
-          userId: 'offline_user_999',
-          passage: samplePassage,
-          tags: [],
-          visibility: 'private' as const,
-          updated_at: 1000,
-        },
-      ];
-      await AsyncStorage.setItem(
-        'user_notes_offline_user_999',
-        JSON.stringify(cachedUserNotes)
-      );
-
-      const paginatedResult = await getUserNotesPaginated('offline_user_999', 10);
-      expect(paginatedResult.notes).toHaveLength(1);
-      expect(paginatedResult.notes[0].id).toBe('note_paginated_1');
-      expect(paginatedResult.lastDoc).toBeNull();
-    });
   });
 });

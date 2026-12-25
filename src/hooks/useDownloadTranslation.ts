@@ -2,8 +2,8 @@ import { useState, useCallback } from 'react';
 import { BibleTranslation } from '../types/user';
 import { CANONICAL_BOOKS } from '../constants/bibleData';
 import { fetchChapterFromFirestore } from '../services/firestoreBibleService';
-import { buildBibleCacheKey } from '../services/bibleService';
-import safeStorage from '../utils/safeStorage';
+import { cacheFirestoreChapter } from '../services/bibleService';
+import { resolveVersionId } from '../constants/bibleVersions';
 
 export interface DownloadProgress {
   currentBook: string;
@@ -17,8 +17,10 @@ export interface DownloadProgress {
 
 const TOTAL_BIBLE_CHAPTERS = 1189;
 
+class StorageWriteError extends Error {}
+
 /**
- * Hook to trigger and monitor full offline downloading of a Bible translation from Firestore into local safeStorage.
+ * Hook to trigger and monitor full offline downloading of a Bible translation from Firestore onto the device.
  */
 export function useDownloadTranslation() {
   const [progress, setProgress] = useState<Record<string, DownloadProgress>>({});
@@ -29,7 +31,9 @@ export function useDownloadTranslation() {
       if (activeDownload) return; // Prevent concurrent downloads
 
       setActiveDownload(translation);
+      const versionId = resolveVersionId(translation);
       let completed = 0;
+      let saved = 0;
 
       setProgress((prev) => ({
         ...prev,
@@ -48,22 +52,16 @@ export function useDownloadTranslation() {
           for (let ch = 1; ch <= book.chapters; ch++) {
             try {
               const verses = await fetchChapterFromFirestore(translation, book.name, ch);
-              const text = verses.map((v) => v.text).join(' ').trim();
-              const query = `${book.name} ${ch}`;
-              const cacheKey = buildBibleCacheKey(translation, query);
-
-              // Cache chapter in safeStorage
-              await safeStorage.setItem(
-                cacheKey,
-                JSON.stringify({
-                  verses,
-                  text,
-                  translation,
-                  source: 'firestore',
-                  cached: true,
-                })
-              );
+              if (verses.length === 0) throw new Error('Chapter has no verses');
+              const persisted = await cacheFirestoreChapter(versionId, book.name, ch, verses);
+              if (!persisted) {
+                throw new StorageWriteError(
+                  `Device storage is full or unavailable: ${saved} of ${TOTAL_BIBLE_CHAPTERS} chapters saved. Clear the passage cache and try again.`
+                );
+              }
+              saved++;
             } catch (err) {
+              if (err instanceof StorageWriteError) throw err;
               console.warn(`[useDownloadTranslation] Skipping chapter ${book.name} ${ch}:`, err);
             }
 
@@ -79,10 +77,16 @@ export function useDownloadTranslation() {
                 totalChapters: TOTAL_BIBLE_CHAPTERS,
                 completedChapters: completed,
                 percent: pct,
-                status: completed === TOTAL_BIBLE_CHAPTERS ? 'completed' : 'downloading',
+                status: 'downloading',
               },
             }));
           }
+        }
+
+        if (saved < TOTAL_BIBLE_CHAPTERS) {
+          throw new Error(
+            `Download incomplete: ${saved} of ${TOTAL_BIBLE_CHAPTERS} chapters saved for offline use.`
+          );
         }
 
         setProgress((prev) => ({
