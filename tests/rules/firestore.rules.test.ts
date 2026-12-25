@@ -12,7 +12,17 @@ import {
 import fs from 'fs';
 import http from 'http';
 import path from 'path';
-import { doc, getDoc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  query,
+  setDoc,
+  updateDoc,
+  where,
+} from 'firebase/firestore';
 
 const PROJECT_ID = 'bible-notes-rules-test';
 const RULES_PATH = path.resolve(__dirname, '../../firestore.rules');
@@ -253,5 +263,130 @@ describe('Firestore Security Rules Integration (Emulator)', () => {
 
     // Denied: second write to the same existing ID by the author (evaluated as update, which requires user_id == request.auth.uid)
     await assertFails(setDoc(doc(aliceDb, 'notifications/note_alice_1_bob'), validPayload));
+  });
+
+  const seed = async (docs: Record<string, Record<string, unknown>>) => {
+    await testEnv!.withSecurityRulesDisabled(async (context) => {
+      for (const [docPath, data] of Object.entries(docs)) {
+        await setDoc(doc(context.firestore(), docPath), data);
+      }
+    });
+  };
+  const dbFor = (uid: string) => testEnv!.authenticatedContext(uid).firestore();
+  const request = (overrides: Record<string, unknown> = {}) => ({
+    id: 'alice_bob',
+    user_ids: ['alice', 'bob'],
+    requested_by: 'alice',
+    status: 'pending',
+    created_at: 1,
+    updated_at: 1,
+    ...overrides,
+  });
+
+  describe('friendships', () => {
+    conditionalTest('a user can request friendship only as themselves, pending, under the pair id', async () => {
+      const alice = dbFor('alice');
+      const ref = doc(alice, 'friendships/alice_bob');
+      await assertFails(setDoc(ref, request({ status: 'accepted' })));
+      await assertFails(setDoc(ref, request({ requested_by: 'bob' })));
+      await assertFails(setDoc(ref, request({ user_ids: ['bob', 'carol'] })));
+      await assertFails(setDoc(ref, request({ user_ids: ['alice', 'bob', 'carol'] })));
+      await assertFails(setDoc(ref, request({ user_ids: ['alice'] })));
+      await assertSucceeds(setDoc(ref, request()));
+    });
+
+    conditionalTest('colluding accounts cannot forge a friendship with a third person', async () => {
+      await assertFails(
+        setDoc(doc(dbFor('alice'), 'friendships/alice_victim'), request({ user_ids: ['alice', 'bob'] }))
+      );
+    });
+
+    conditionalTest('a user cannot befriend themselves', async () => {
+      await assertFails(
+        setDoc(doc(dbFor('alice'), 'friendships/alice_alice'), request({ user_ids: ['alice', 'alice'] }))
+      );
+    });
+
+    conditionalTest('the sender cannot accept their own request', async () => {
+      await seed({
+        'friendships/alice_bob': request(),
+        'notes/bob_note': { user_id: 'bob', visibility: 'friends' },
+      });
+      const alice = dbFor('alice');
+      await assertFails(updateDoc(doc(alice, 'friendships/alice_bob'), { status: 'accepted' }));
+      await assertFails(getDoc(doc(alice, 'notes/bob_note')));
+    });
+
+    conditionalTest('the recipient can accept, and only the status changes', async () => {
+      await seed({ 'friendships/alice_bob': request() });
+      const ref = doc(dbFor('bob'), 'friendships/alice_bob');
+      await assertFails(updateDoc(ref, { status: 'accepted', user_ids: ['bob', 'carol'] }));
+      await assertFails(updateDoc(ref, { status: 'accepted', requested_by: 'bob' }));
+      await assertFails(updateDoc(ref, { requested_by: 'bob' }));
+      await assertFails(updateDoc(ref, { status: 'blocked' }));
+      await assertFails(updateDoc(doc(dbFor('carol'), 'friendships/alice_bob'), { status: 'accepted' }));
+      await assertSucceeds(updateDoc(ref, { status: 'accepted', updated_at: 2 }));
+    });
+
+    conditionalTest('only members can read or remove a friendship, and either member can remove it', async () => {
+      await seed({ 'friendships/alice_bob': request({ status: 'accepted' }) });
+      await assertFails(getDoc(doc(dbFor('carol'), 'friendships/alice_bob')));
+      await assertFails(deleteDoc(doc(dbFor('carol'), 'friendships/alice_bob')));
+      await assertSucceeds(getDoc(doc(dbFor('alice'), 'friendships/alice_bob')));
+      await assertSucceeds(deleteDoc(doc(dbFor('alice'), 'friendships/alice_bob')));
+      await seed({ 'friendships/alice_bob': request() });
+      await assertSucceeds(deleteDoc(doc(dbFor('bob'), 'friendships/alice_bob')));
+    });
+  });
+
+  describe('notes', () => {
+    conditionalTest('an accepted friend reads shared notes but never private ones', async () => {
+      await seed({
+        'friendships/alice_bob': request({ status: 'accepted' }),
+        'notes/shared': { user_id: 'alice', visibility: 'friends' },
+        'notes/secret': { user_id: 'alice', visibility: 'private' },
+      });
+      const bob = dbFor('bob');
+      const aliceNotes = query(collection(bob, 'notes'), where('user_id', '==', 'alice'));
+      await assertSucceeds(getDoc(doc(bob, 'notes/shared')));
+      await assertFails(getDoc(doc(bob, 'notes/secret')));
+      await assertSucceeds(getDocs(query(aliceNotes, where('visibility', '==', 'friends'))));
+      await assertFails(getDocs(aliceNotes));
+    });
+
+    conditionalTest('a pending friend cannot read shared notes', async () => {
+      await seed({
+        'friendships/alice_bob': request(),
+        'notes/shared': { user_id: 'alice', visibility: 'friends' },
+      });
+      await assertFails(getDoc(doc(dbFor('bob'), 'notes/shared')));
+    });
+
+    conditionalTest('only the owner creates, edits and deletes, and ownership cannot be reassigned', async () => {
+      const alice = dbFor('alice');
+      const ref = doc(alice, 'notes/n1');
+      await assertFails(setDoc(ref, { user_id: 'bob', visibility: 'private' }));
+      await assertSucceeds(setDoc(ref, { user_id: 'alice', visibility: 'private' }));
+      await assertFails(updateDoc(doc(dbFor('bob'), 'notes/n1'), { title: 'hijacked' }));
+      await assertFails(deleteDoc(doc(dbFor('bob'), 'notes/n1')));
+      await assertFails(updateDoc(ref, { user_id: 'bob' }));
+      await assertSucceeds(updateDoc(ref, { title: 'mine' }));
+      await assertSucceeds(deleteDoc(ref));
+    });
+  });
+
+  conditionalTest('notifications are readable and editable only by their recipient', async () => {
+    await seed({ 'notifications/n1': { user_id: 'bob', related_user_id: 'alice', read: false } });
+    await assertFails(getDoc(doc(dbFor('alice'), 'notifications/n1')));
+    await assertFails(deleteDoc(doc(dbFor('alice'), 'notifications/n1')));
+    await assertSucceeds(updateDoc(doc(dbFor('bob'), 'notifications/n1'), { read: true }));
+    await assertSucceeds(deleteDoc(doc(dbFor('bob'), 'notifications/n1')));
+  });
+
+  conditionalTest('scripture is public to read and closed to client writes', async () => {
+    const chapter = 'bibles/WEB/chapters/JHN_3';
+    await seed({ [chapter]: { verses: [] } });
+    await assertSucceeds(getDoc(doc(testEnv!.unauthenticatedContext().firestore(), chapter)));
+    await assertFails(setDoc(doc(dbFor('alice'), chapter), { verses: ['changed'] }));
   });
 });

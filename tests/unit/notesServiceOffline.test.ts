@@ -121,6 +121,16 @@ describe('Area 2: Notes Service Offline Fallback & Network Failures', () => {
 
       expect(Object.fromEntries(mockStorageMap)).toEqual({ user_notes_offline_user_999: existing });
     });
+
+    test('adds the note to the cached list once the write succeeds', async () => {
+      await AsyncStorage.setItem('user_notes_offline_user_999', JSON.stringify([{ id: 'older' }]));
+      mockSetDoc.mockResolvedValueOnce(undefined);
+
+      await createNote(sampleInput);
+
+      const list = JSON.parse((await AsyncStorage.getItem('user_notes_offline_user_999'))!);
+      expect(list.map((n: { id: string }) => n.id)).toEqual(['offline_generated_id', 'older']);
+    });
   });
 
   describe('updateNote network failures', () => {

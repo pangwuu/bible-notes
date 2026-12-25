@@ -18,6 +18,7 @@ scripts/seed/data/
 
 # Test Coverage
 coverage/
+firestore-debug.log
 
 # Native Builds
 android/

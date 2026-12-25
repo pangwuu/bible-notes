@@ -126,8 +126,8 @@ const RAW_BOOKS_DATA: Array<{
     name: '1 Chronicles',
     testament: 'OT',
     chapters: 29,
-    verseCount: 941,
-    versesPerChapter: [54, 55, 24, 43, 26, 81, 40, 40, 44, 14, 47, 40, 14, 17, 29, 43, 27, 17, 19, 8, 30, 19, 32, 31, 31, 32, 34, 21, 29],
+    verseCount: 942,
+    versesPerChapter: [54, 55, 24, 43, 26, 81, 40, 40, 44, 14, 47, 40, 14, 17, 29, 43, 27, 17, 19, 8, 30, 19, 32, 31, 31, 32, 34, 21, 30],
     abbreviations: ['1 Chron', '1Chron', '1 Chr', '1Chr', '1 Ch', '1Ch', 'I Chronicles', 'I Chron'],
   },
   {
@@ -586,7 +586,8 @@ export const CANONICAL_BOOKS: readonly CanonicalBook[] = Object.freeze(
 
 export const TOTAL_CANONICAL_BOOKS = 66;
 export const TOTAL_CANONICAL_CHAPTERS = 1189;
-export const TOTAL_CANONICAL_VERSES = 31102;
+/** One more than the KJV's 31,102: 3 John's last verse is counted as two, as the ESV numbers it. */
+export const TOTAL_CANONICAL_VERSES = runningOrdinal - 1;
 export const OT_BOOKS_COUNT = 39;
 export const NT_BOOKS_COUNT = 27;
 

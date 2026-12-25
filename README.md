@@ -130,7 +130,7 @@ EXPO_PUBLIC_YOUVERSION_APP_KEY=your_key_here
 | `npm run android` | Run on Android |
 | `npm run web` | Run in the browser |
 | `npm run build:web` | Static web export (`expo export -p web`) |
-| `npm run test` | Jest unit + screen + e2e suites |
+| `npm run test` | Jest unit, screen and integration suites |
 | `npm run test:watch` | Jest watch mode |
 | `npm run test:coverage` | Coverage report |
 | `npm run test:rules` | Firestore security rules tests via emulator |
@@ -160,7 +160,7 @@ bible_notes/
 ├── tests/
 │   ├── unit/                    # Service & component unit tests
 │   ├── screens/                 # Screen-level tests
-│   ├── e2e/                     # Tiered scenario suites
+│   ├── integration/             # User journeys across the real services
 │   └── rules/                   # Firestore rules tests
 ├── scripts/                     # Seed / maintenance scripts
 ├── DESIGN.md                    # Visual design system (source of truth)
@@ -246,10 +246,10 @@ npm run test
 Suites cover ordinals & overlap math, Bible fetch/cache fallbacks, auth validation, passage picker, note services, friends, notifications, theme anti-patterns, screen flows, and (with emulators) Firestore rules:
 
 ```bash
-npm run test:rules   # requires Firebase emulator tooling
+npm run test:rules   # needs Java; downloads the Firebase CLI on first run
 ```
 
-See [`TEST_READY.md`](./TEST_READY.md) and [`TEST_INFRA.md`](./TEST_INFRA.md) for certification scope and infrastructure notes.
+See [`TEST_INFRA.md`](./TEST_INFRA.md) for how the suites are organised and what they leave out.
 
 ---
 
@@ -273,8 +273,7 @@ Project alias: `.firebaserc` → `bible-notes-sweedish`.
 | [`DESIGN.md`](./DESIGN.md) | Colors, type, spacing, component rules |
 | [`specs.md`](./specs.md) | Product goals, user stories, schemas, NFRs |
 | [`ORIGINAL_REQUEST.md`](./ORIGINAL_REQUEST.md) | Original build requirements (R1–R5) |
-| [`TEST_READY.md`](./TEST_READY.md) | E2E certification inventory |
-| [`TEST_INFRA.md`](./TEST_INFRA.md) | Test infrastructure details |
+| [`TEST_INFRA.md`](./TEST_INFRA.md) | How the tests are organised |
 | [`firestore.rules`](./firestore.rules) | Security rules source |
 
 ---
