@@ -2,7 +2,7 @@ import React from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import { useRouter } from 'expo-router';
-import { colors, radius, spacing, typography } from '../../src/constants/theme';
+import { colors, radius, spacing } from '../../src/constants/theme';
 import { ChipGrid } from '../../src/components/settings/ChipGrid';
 import {
   LinkRow,
@@ -12,6 +12,7 @@ import {
   SettingsPage,
   ToggleSetting,
 } from '../../src/components/settings/SettingsUI';
+import { useNoteProse } from '../../src/hooks/useTextSettings';
 import { useEditorPreferences } from '../../src/hooks/useEditorPreferences';
 import { useProfileSettings } from '../../src/hooks/useProfileSettings';
 import type { VerseTagPlacement } from '../../src/utils/verseLinkUtils';
@@ -38,6 +39,7 @@ export default function NoteSettingsScreen() {
   const router = useRouter();
   const { templates, template, setTemplateId } = useProfileSettings();
   const editor = useEditorPreferences();
+  const { faces } = useNoteProse();
   const placement = PLACEMENT[editor.verseTagPlacement];
 
   return (
@@ -73,9 +75,9 @@ export default function NoteSettingsScreen() {
         >
           <View style={styles.preview}>
             <Text style={styles.previewLabel}>Preview</Text>
-            <Text style={styles.previewText}>
+            <Text style={[styles.previewText, faces.regular]}>
               {placement.before}
-              <Text style={styles.previewTag}>[John 3:16]</Text>
+              <Text style={[styles.previewTag, faces.bold]}>[John 3:16]</Text>
               {placement.after}
             </Text>
           </View>
@@ -135,12 +137,9 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs,
   },
   previewText: {
-    fontFamily: typography.body.fontFamily,
     color: colors.textPrimary,
   },
   previewTag: {
-    fontFamily: typography.body.fontFamily,
     color: colors.accentKeyIdea,
-    fontWeight: '700',
   },
 });
