@@ -51,7 +51,7 @@ Each study note captures three kinds of reflection on a passage:
 
 ### Personalising
 - Font, line spacing and text size, set separately for the Bible and for notes
-- Dashboard sections in any order, each of which can be hidden, with 3, 5 or 10 recent notes
+- Dashboard sections in any order, each of which can be hidden, with 3, 5 or 10 recent, overlapping and friend notes
 - Open the app on the Dashboard, Notes, the Bible or the last chapter read
 - Settings follow the account between devices
 

@@ -54,6 +54,8 @@ export interface UserSettings {
   dashboard_section_order?: string[];
   dashboard_hidden_sections?: Record<string, boolean>;
   dashboard_recent_count?: number;
+  dashboard_overlap_count?: number;
+  dashboard_friend_count?: number;
   notes_books_display_mode?: string;
   notes_shelf_arrangement?: string;
   notes_sort_by?: string;

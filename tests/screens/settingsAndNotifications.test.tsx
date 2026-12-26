@@ -377,8 +377,14 @@ describe('Settings Screen & Notifications Screen (app/(tabs)/settings.tsx & app/
       expect(screen.getByLabelText('Move Rediscover a Reflection down').props.accessibilityState.disabled).toBe(true);
       await fireEvent(screen.getByLabelText('Show Rediscover a Reflection'), 'valueChange', false);
       expect(getPreference(PREFERENCES.dashboardHidden)).toMatchObject({ rediscover: true, recentNotes: false });
-      await fireEvent.press(screen.getByText('10'));
+      const tens = () => screen.getAllByText('10');
+      await fireEvent.press(tens()[0]);
       expect(getPreference(PREFERENCES.recentNotesCount)).toBe(10);
+      expect(getPreference(PREFERENCES.overlappingNotesCount)).toBe(3);
+      await fireEvent.press(tens()[1]);
+      expect(getPreference(PREFERENCES.overlappingNotesCount)).toBe(10);
+      await fireEvent.press(tens()[2]);
+      expect(getPreference(PREFERENCES.friendNotesCount)).toBe(10);
       await fireEvent.press(screen.getByText('Last chapter read'));
       expect(getPreference(PREFERENCES.openingScreen)).toBe('last-chapter');
     });

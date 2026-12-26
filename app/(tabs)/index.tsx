@@ -42,6 +42,8 @@ export default function DashboardScreen() {
   const [hiddenSections, setHiddenSections] = usePreference(PREFERENCES.dashboardHidden);
   const [sectionOrder] = usePreference(PREFERENCES.dashboardOrder);
   const [recentCount] = usePreference(PREFERENCES.recentNotesCount);
+  const [overlapCount] = usePreference(PREFERENCES.overlappingNotesCount);
+  const [friendCount] = usePreference(PREFERENCES.friendNotesCount);
   const recentNotes = useMemo(() => allUserNotes.slice(0, recentCount), [allUserNotes, recentCount]);
   const [showAllSharedPassages, setShowAllSharedPassages] = useState(false);
   const [showAllRecentUpdates, setShowAllRecentUpdates] = useState(false);
@@ -236,7 +238,7 @@ export default function DashboardScreen() {
                       </View>
                       {(showAllSharedPassages
                         ? friendActivity.intersectingNotes
-                        : friendActivity.intersectingNotes.slice(0, 3)
+                        : friendActivity.intersectingNotes.slice(0, overlapCount)
                       ).map((item) => (
                         <FriendNoteCard
                           key={`intersecting-${item.note.id}`}
@@ -246,7 +248,7 @@ export default function DashboardScreen() {
                           }
                         />
                       ))}
-                      {friendActivity.intersectingNotes.length > 3 && (
+                      {friendActivity.intersectingNotes.length > overlapCount && (
                         <Pressable
                           style={styles.showMoreButton}
                           onPress={() => setShowAllSharedPassages((prev) => !prev)}
@@ -284,7 +286,7 @@ export default function DashboardScreen() {
                       ) : null}
                       {(showAllRecentUpdates
                         ? friendActivity.otherFriendNotes
-                        : friendActivity.otherFriendNotes.slice(0, 3)
+                        : friendActivity.otherFriendNotes.slice(0, friendCount)
                       ).map((item) => (
                         <FriendNoteCard
                           key={`other-${item.note.id}`}
@@ -294,7 +296,7 @@ export default function DashboardScreen() {
                           }
                         />
                       ))}
-                      {friendActivity.otherFriendNotes.length > 3 && (
+                      {friendActivity.otherFriendNotes.length > friendCount && (
                         <Pressable
                           style={styles.showMoreButton}
                           onPress={() => setShowAllRecentUpdates((prev) => !prev)}

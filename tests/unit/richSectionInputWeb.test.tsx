@@ -221,6 +221,29 @@ describe('scrolling to the cursor when a format button is used', () => {
   });
 });
 
+test('small note text stops iPhones zooming in, only while the editor is open', async () => {
+  const meta = document.createElement('meta');
+  meta.name = 'viewport';
+  meta.content = 'width=device-width';
+  document.head.appendChild(meta);
+  const agent = jest.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Linux; Android 15)');
+  setPreference(PREFERENCES.noteTextSize, 14);
+  await show('Hello');
+  expect(meta.content).toBe('width=device-width');
+  await act(async () => root.render(null));
+
+  agent.mockReturnValue('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)');
+  await show('Hello');
+  expect(meta.content).toBe('width=device-width, maximum-scale=1');
+  await act(async () => setPreference(PREFERENCES.noteTextSize, 16));
+  expect(meta.content).toBe('width=device-width');
+  await act(async () => setPreference(PREFERENCES.noteTextSize, 12));
+  await act(async () => root.render(null));
+  expect(meta.content).toBe('width=device-width');
+  meta.remove();
+  await act(async () => resetPreferences());
+});
+
 test('KeyboardFit sizes the app only while a section is focused', async () => {
   jest.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
     cb(0);

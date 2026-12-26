@@ -72,11 +72,12 @@ export const DASHBOARD_SECTIONS = ['recentNotes', 'friendsActivity', 'rediscover
 export type DashboardSection = (typeof DASHBOARD_SECTIONS)[number];
 export type HiddenDashboardSections = Record<DashboardSection, boolean>;
 
-export const RECENT_NOTES_COUNTS = [3, 5, 10] as const;
+export const DASHBOARD_NOTE_COUNTS = [3, 5, 10] as const;
+
+const parseNoteCount = (raw: unknown) => DASHBOARD_NOTE_COUNTS.find((count) => count === Number(raw));
 
 export const BIBLE_TEXT_SIZE = { min: 12, max: 26, step: 2 };
-/** iPhones zoom the whole page when a text box smaller than 16px gets focus. */
-export const NOTE_TEXT_SIZE = { min: 16, max: 26, step: 2 };
+export const NOTE_TEXT_SIZE = { min: 12, max: 26, step: 2 };
 
 /** Drops unknown sections and appends missing ones, so a saved order survives app updates. */
 function parseSectionOrder(raw: unknown): DashboardSection[] | undefined {
@@ -167,9 +168,14 @@ export const PREFERENCES = {
     { recentNotes: false, friendsActivity: false, rediscover: false },
     parseHiddenSections
   ),
-  recentNotesCount: define<number>('dashboard_recent_count', 'dashboard_recent_count', 5, (raw) =>
-    RECENT_NOTES_COUNTS.find((count) => count === Number(raw))
+  recentNotesCount: define<number>('dashboard_recent_count', 'dashboard_recent_count', 5, parseNoteCount),
+  overlappingNotesCount: define<number>(
+    'dashboard_overlap_count',
+    'dashboard_overlap_count',
+    3,
+    parseNoteCount
   ),
+  friendNotesCount: define<number>('dashboard_friend_count', 'dashboard_friend_count', 3, parseNoteCount),
 
   booksDisplayMode: define<BooksDisplayMode>(
     'notes_books_display_mode',

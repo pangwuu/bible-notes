@@ -89,7 +89,7 @@ Email and password sign-up, sign-in and password reset. Usernames are unique: 3 
 | Reading and text | Font and line spacing (Bible and notes), Bible text size, verse numbers, verse layout, note text size |
 | Bible and offline | Preferred translation, Bible download, clear passage cache |
 | Notes and editor | Default template, linked verse placement, move to note after linking, scroll to the cursor after formatting (web), show the "To Bible" button, label moved text |
-| Dashboard and opening screen | Opening screen, section order and visibility, number of recent notes |
+| Dashboard and opening screen | Opening screen, section order and visibility, number of recent, overlapping and other friend notes |
 | Friends and sharing | Social & Friends, default visibility |
 
 The Settings tab lists these groups with their current values, along with Recently Deleted and sign out. On web, an install guide is also shown until the app runs from the home screen.
@@ -99,7 +99,7 @@ The Settings tab lists these groups with their current values, along with Recent
 - Pane widths and the last chapter read stay on the device. Profiles are readable by every signed-in user, so nothing about what someone reads or writes goes in `settings`.
 - When another account signs in on the same device, the previous account's preferences are cleared.
 - Choices that older versions kept only on the device are uploaded once per account, for fields the profile doesn't have yet.
-- Note text can't go below 16, because iPhones zoom the page when a smaller text box is focused.
+- iPhones and iPads zoom the page when a text box with text below 16 is focused. When note text is smaller than that, the editor caps the page scale while it is open, on those devices only.
 - The opening screen applies once per launch or sign-in, and only when the app is opened at the Dashboard. Links to other pages are left alone.
 
 ## 6. Firestore data model

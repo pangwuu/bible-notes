@@ -12,7 +12,7 @@ import {
 } from '../../src/components/settings/SettingsUI';
 import { usePreference } from '../../src/hooks/usePreference';
 import { useProfileSettings } from '../../src/hooks/useProfileSettings';
-import { DashboardSection, OpeningScreen, PREFERENCES, RECENT_NOTES_COUNTS } from '../../src/state/preferences';
+import { DashboardSection, OpeningScreen, PREFERENCES, DASHBOARD_NOTE_COUNTS } from '../../src/state/preferences';
 
 const OPENING_OPTIONS: { value: OpeningScreen; label: string; description?: string }[] = [
   { value: 'dashboard', label: 'Dashboard' },
@@ -25,6 +25,8 @@ const OPENING_OPTIONS: { value: OpeningScreen; label: string; description?: stri
   },
 ];
 
+const COUNT_OPTIONS = DASHBOARD_NOTE_COUNTS.map((count) => ({ value: String(count), label: String(count) }));
+
 const SECTION_TITLES: Record<DashboardSection, string> = {
   recentNotes: 'Recent Notes',
   friendsActivity: "Friends' Activity",
@@ -36,6 +38,8 @@ export default function DashboardSettingsScreen() {
   const [order, setOrder] = usePreference(PREFERENCES.dashboardOrder);
   const [hidden, setHidden] = usePreference(PREFERENCES.dashboardHidden);
   const [recentCount, setRecentCount] = usePreference(PREFERENCES.recentNotesCount);
+  const [overlapCount, setOverlapCount] = usePreference(PREFERENCES.overlappingNotesCount);
+  const [friendCount, setFriendCount] = usePreference(PREFERENCES.friendNotesCount);
   const { friendsEnabled } = useProfileSettings();
 
   // With friends turned off that section never shows, so moving it would seem to do nothing.
@@ -93,9 +97,26 @@ export default function DashboardSettingsScreen() {
         <SegmentedSetting
           title="Number of recent notes"
           value={String(recentCount)}
-          options={RECENT_NOTES_COUNTS.map((count) => ({ value: String(count), label: String(count) }))}
+          options={COUNT_OPTIONS}
           onChange={(count) => setRecentCount(Number(count))}
         />
+        {friendsEnabled ? (
+          <SegmentedSetting
+            title="Number of overlapping notes"
+            description="Friends' notes on passages you have also noted. The rest are behind Show all."
+            value={String(overlapCount)}
+            options={COUNT_OPTIONS}
+            onChange={(count) => setOverlapCount(Number(count))}
+          />
+        ) : null}
+        {friendsEnabled ? (
+          <SegmentedSetting
+            title="Number of other friend notes"
+            value={String(friendCount)}
+            options={COUNT_OPTIONS}
+            onChange={(count) => setFriendCount(Number(count))}
+          />
+        ) : null}
       </SettingsCard>
     </SettingsPage>
   );

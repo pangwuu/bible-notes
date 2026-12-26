@@ -3,6 +3,7 @@ import type { Editor } from '@tiptap/core';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { colors, noteProse, radii } from '../../constants/theme';
 import { SANS_FONT_FAMILY, type NoteProse } from '../../constants/noteProse';
+import { isIosBrowser } from '../../utils/pwaInstall';
 import { useNoteProse } from '../../hooks/useTextSettings';
 import { createNoteExtensions, tidySerializedMarkdown } from './extensions';
 import {
@@ -467,6 +468,7 @@ export function SectionFormatBar({ formatKey, accentColor, scrollToCursor = fals
  */
 export function KeyboardFit() {
   const isEditing = useActiveEditor() !== null;
+  usePreventFocusZoom(useNoteProse().body.fontSize);
 
   useLayoutEffect(() => {
     if (!isEditing || typeof window === 'undefined') return;
@@ -528,6 +530,27 @@ export function KeyboardFit() {
   }, [isEditing]);
 
   return null;
+}
+
+/** Safari zooms the page when a text box with text smaller than this gets focus. */
+const MIN_SIZE_WITHOUT_ZOOM = 16;
+
+/**
+ * Capping the page's scale stops that zoom. It has to be in place before the tap, so it
+ * lasts as long as the editor is open. Only for iOS: Android would lose pinch zoom.
+ */
+function usePreventFocusZoom(fontSize: number) {
+  const needed = fontSize < MIN_SIZE_WITHOUT_ZOOM;
+  useLayoutEffect(() => {
+    if (!needed || !isIosBrowser()) return;
+    const viewport = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+    if (!viewport) return;
+    const original = viewport.content;
+    viewport.content = `${original}, maximum-scale=1`;
+    return () => {
+      viewport.content = original;
+    };
+  }, [needed]);
 }
 
 function ListIcon({ numbered }: { numbered: boolean }) {

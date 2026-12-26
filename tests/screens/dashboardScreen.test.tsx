@@ -8,6 +8,7 @@ import { getPreference, PREFERENCES, resetPreferences, setPreference } from '../
 
 const mockPush = jest.fn();
 let mockProfile: any;
+let mockActivity: any;
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush }),
@@ -21,12 +22,16 @@ jest.mock('../../src/services/authService', () => ({
 }));
 jest.mock('../../src/services/notesService', () => ({ getUserNotes: jest.fn() }));
 jest.mock('../../src/services/dashboardService', () => ({
-  getDashboardFriendActivity: jest.fn(async () => ({ intersectingNotes: [], otherFriendNotes: [], hasFriends: true })),
+  getDashboardFriendActivity: jest.fn(async () => mockActivity),
   selectRandomReflectionNote: jest.fn((notes: any[], recent: Set<string>) => notes.find((n) => !recent.has(n.id))),
 }));
 jest.mock('../../src/components/NoteCard', () => {
   const { Text } = require('react-native');
   return { __esModule: true, default: ({ note }: any) => <Text testID="recent-note">{note.title}</Text> };
+});
+jest.mock('../../src/components/FriendNoteCard', () => {
+  const { Text } = require('react-native');
+  return { FriendNoteCard: ({ item }: any) => <Text testID={item.isIntersecting ? 'overlap' : 'other'}>x</Text> };
 });
 jest.mock('../../src/components/RandomReflectionCard', () => {
   const { Text } = require('react-native');
@@ -53,6 +58,7 @@ const headings = (screen: Awaited<ReturnType<typeof show>>) =>
 beforeEach(async () => {
   jest.clearAllMocks();
   mockProfile = { settings: { enable_friends: true } };
+  mockActivity = { intersectingNotes: [], otherFriendNotes: [], hasFriends: true };
   await safeStorage.clear();
   resetPreferences();
   (notesService.getUserNotes as jest.Mock).mockResolvedValue(
@@ -73,6 +79,22 @@ describe('DashboardScreen', () => {
     expect(screen.getAllByTestId('recent-note')).toHaveLength(5);
     await act(async () => setPreference(PREFERENCES.recentNotesCount, 10));
     expect(screen.getAllByTestId('recent-note')).toHaveLength(10);
+  });
+
+  test('shows the chosen numbers of overlapping and other friend notes, with the rest behind Show all', async () => {
+    const items = (prefix: string, isIntersecting: boolean) =>
+      Array.from({ length: 10 }, (_, i) => ({ note: { id: `${prefix}${i}` }, isIntersecting }));
+    mockActivity = { intersectingNotes: items('a', true), otherFriendNotes: items('b', false), hasFriends: true };
+    const screen = await show();
+    const counts = () => [screen.getAllByTestId('overlap').length, screen.getAllByTestId('other').length];
+    expect(counts()).toEqual([3, 3]);
+    await act(async () => setPreference(PREFERENCES.overlappingNotesCount, 5));
+    expect(counts()).toEqual([5, 3]);
+    await fireEvent.press(screen.getByLabelText('Show all 10 shared passages'));
+    expect(counts()).toEqual([10, 3]);
+    await act(async () => setPreference(PREFERENCES.friendNotesCount, 10));
+    expect(counts()).toEqual([10, 10]);
+    expect(screen.queryByLabelText(/recent updates/)).toBeNull();
   });
 
   test('leaves out friends when they are turned off', async () => {
