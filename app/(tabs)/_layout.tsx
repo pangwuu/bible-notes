@@ -1,11 +1,12 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
-import { Platform } from 'react-native';
+import { Platform, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors } from '../../src/constants/theme';
+import { colors, layout } from '../../src/constants/theme';
 import { useAuth } from '../../src/context/AuthContext';
 import HeaderNotificationBell from '../../src/components/HeaderNotificationBell';
+import NotesPageLayoutButton from '../../src/components/notes/NotesPageLayoutButton';
 import { useIosPwaHeaderOptions } from '../../src/hooks/useIosPwaHeaderOptions';
 
 export default function TabsLayout() {
@@ -75,6 +76,19 @@ export default function TabsLayout() {
         options={{
           title: 'Notes',
           tabBarLabel: 'Notes',
+          headerRight: () => (
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                // The bell brings its own edge spacing, and is hidden when friends are off.
+                marginRight: enableFriends ? 0 : layout.headerEdgeInset - 6,
+              }}
+            >
+              <NotesPageLayoutButton />
+              <HeaderNotificationBell />
+            </View>
+          ),
           tabBarIcon: ({ color, size, focused }) => (
             <Ionicons
               name={focused ? 'library' : 'library-outline'}

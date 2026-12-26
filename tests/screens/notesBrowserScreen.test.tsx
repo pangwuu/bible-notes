@@ -12,7 +12,8 @@ import NotesBrowserScreen from '../../app/(tabs)/notes';
 import * as notesService from '../../src/services/notesService';
 import { Note } from '../../src/types/note';
 import safeStorage from '../../src/utils/safeStorage';
-import { resetPreferences } from '../../src/state/preferences';
+import NotesPageLayoutButton from '../../src/components/notes/NotesPageLayoutButton';
+import { PREFERENCES, resetPreferences, SYNCED_PREFERENCES } from '../../src/state/preferences';
 
 const mockPush = jest.fn();
 
@@ -403,6 +404,50 @@ describe('NotesBrowserScreen (app/(tabs)/notes.tsx)', () => {
     });
 
     expect(getByTestId('drilldown-book-title')).toBeTruthy();
+  });
+
+  describe('layout button', () => {
+    const setDevice = (width: number, height: number) => {
+      const size = { width, height, scale: 2, fontScale: 1 };
+      RN.Dimensions.set({ window: size, screen: size });
+    };
+    const tree = (
+      <>
+        <NotesPageLayoutButton />
+        <NotesBrowserScreen />
+      </>
+    );
+
+    test('switches a laptop to one pane and back, keeping the open book', async () => {
+      setDevice(1440, 900);
+      (notesService.getUserNotes as jest.Mock).mockResolvedValue(mockNotes);
+      const view = await render(tree);
+      await fireEvent.press(await view.findByTestId('book-spine-Romans'));
+
+      await fireEvent.press(view.getByLabelText('Show books and notes separately'));
+      expect(view.queryByTestId('notes-wide-split')).toBeNull();
+      expect(view.getByTestId('drilldown-book-title')).toBeTruthy();
+      expect(await safeStorage.getItem('notes_page_layout')).toBe('stacked');
+      expect(await safeStorage.getItem('note_layout')).toBeNull();
+      expect(SYNCED_PREFERENCES).not.toContain(PREFERENCES.notesPageLayout);
+
+      await fireEvent.press(view.getByLabelText('Show books beside notes'));
+      expect(view.getByTestId('notes-wide-split')).toBeTruthy();
+      expect(view.getByTestId('drilldown-book-title')).toBeTruthy();
+    });
+
+    test.each([
+      [390, 844, false],
+      [932, 430, true],
+    ])('is absent on a %ix%i phone, whose layout is unchanged', async (width, height, split) => {
+      setDevice(width, height);
+      await safeStorage.setItem('notes_page_layout', 'stacked');
+      (notesService.getUserNotes as jest.Mock).mockResolvedValue(mockNotes);
+      const view = await render(tree);
+      await view.findByTestId('book-spine-Romans');
+      expect(view.queryByLabelText(/Show books/)).toBeNull();
+      expect(view.queryByTestId('notes-wide-split') !== null).toBe(split);
+    });
   });
 });
 

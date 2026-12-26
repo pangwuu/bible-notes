@@ -10,14 +10,15 @@ export const STUDY_SPLIT_MIN_SCREEN_SIDE = 600;
 export const BIBLE_PANE_MIN_WIDTH = 320;
 export const NOTE_PANE_MIN_WIDTH = 360;
 
+export function isPhoneScreen(screen: { width: number; height: number }): boolean {
+  return Math.min(screen.width, screen.height) < STUDY_SPLIT_MIN_SCREEN_SIDE;
+}
+
 export function fitsStudySplit(
   windowWidth: number,
   screen: { width: number; height: number }
 ): boolean {
-  return (
-    windowWidth >= STUDY_SPLIT_MIN_WINDOW &&
-    Math.min(screen.width, screen.height) >= STUDY_SPLIT_MIN_SCREEN_SIDE
-  );
+  return windowWidth >= STUDY_SPLIT_MIN_WINDOW && !isPhoneScreen(screen);
 }
 
 function maxBiblePaneWidth(windowWidth: number): number {
