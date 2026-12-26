@@ -195,12 +195,15 @@ describe('Area 3: Note Detail Screen 404 & Authorization Bounds', () => {
 
     await waitFor(() => {
       expect(mockSetOptions).toHaveBeenCalledWith(
-        expect.objectContaining({
-          title: 'Apostolic Fellowship',
-          headerRight: undefined, // Non-author must NOT have headerRight actions
-        })
+        expect.objectContaining({ title: 'Apostolic Fellowship', headerRight: expect.any(Function) })
       );
     });
+
+    const HeaderActions = mockSetOptions.mock.calls[mockSetOptions.mock.calls.length - 1][0].headerRight;
+    const header = await render(<HeaderActions />);
+    expect(header.queryByLabelText('Edit note')).toBeNull();
+    expect(header.queryByText('Delete Note')).toBeNull();
+    expect(header.queryByTestId('header-overflow-menu')).toBeNull();
   });
 
   test('renders Edit and Delete actions when user is the author and triggers delete error Alert if deleteNote rejects', async () => {

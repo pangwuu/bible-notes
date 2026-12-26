@@ -60,6 +60,7 @@ import HeaderOverflowMenu from '../../src/components/HeaderOverflowMenu';
 import { useVersePreview } from '../../src/hooks/useVersePreview';
 import { useKeyboardDismissOnDrag } from '../../src/hooks/useKeyboardDismissOnDrag';
 import StudySplit from '../../src/components/note/StudySplit';
+import NoteLayoutButton from '../../src/components/note/NoteLayoutButton';
 import { useStudySplit } from '../../src/hooks/useStudySplit';
 import TOCSegmentBar from '../../src/components/note/TOCSegmentBar';
 import { safeStorage } from '../../src/utils/safeStorage';
@@ -109,7 +110,9 @@ import { sectionTopScrollOffset, tailScrollOffset } from '../../src/utils/noteSc
 export default function NoteEditScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
-  const isSplit = useStudySplit();
+  const { isSplit } = useStudySplit();
+  // Switching layouts moves the reader, which would otherwise forget a version picked in it.
+  const [readerVersionId, setReaderVersionId] = useState<number | null>(null);
   const router = useRouter();
   const {
     id,
@@ -1283,6 +1286,7 @@ export default function NoteEditScreen() {
               <Ionicons name="cloud-offline-outline" size={22} color={colors.accent.danger} />
             </Pressable>
           ) : null}
+          <NoteLayoutButton />
           <HeaderOverflowMenu
             accessibilityLabel="Note actions"
             items={[
@@ -1365,7 +1369,8 @@ export default function NoteEditScreen() {
           <BibleReader
             passage={passage}
             activeSegment={activeSegmentPassage}
-            preferredTranslation={profile?.preferred_version_id || profile?.settings?.preferred_version_id || profile?.settings?.preferred_translation || 'ESV'}
+            onVersionChange={setReaderVersionId}
+            preferredTranslation={readerVersionId || profile?.preferred_version_id || profile?.settings?.preferred_version_id || profile?.settings?.preferred_translation || 'ESV'}
             initiallyCollapsed={false}
             fontSize={readerFontSize}
             onFontSizeChange={setReaderFontSize}
