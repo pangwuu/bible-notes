@@ -287,10 +287,13 @@ describe('notesLibrary', () => {
       expect(formatShortNoteDate(null, now)).toBe('');
     });
 
+    it('grows spine widths quickly at first, then slowly up to the cap', () => {
+      expect([1, 2, 5, 20, 100, 200].map(computeSpineWidth)).toEqual([44, 49, 55, 64, 75, 80]);
+    });
+
     it('clamps spine widths and title interior height reserves', () => {
-      expect(computeSpineWidth(1)).toBe(44);
-      expect(computeSpineWidth(5)).toBe(72);
-      expect(computeSpineWidth(20)).toBe(72);
+      expect(computeSpineWidth(0)).toBe(44);
+      expect(computeSpineWidth(1000)).toBe(80);
       expect(getSpineTitleMaxHeight(136)).toBe(136 - SPINE_CHROME_RESERVE);
     });
 
