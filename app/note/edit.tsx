@@ -59,6 +59,8 @@ import { useReaderFontSize } from '../../src/hooks/useReaderFontSize';
 import HeaderOverflowMenu from '../../src/components/HeaderOverflowMenu';
 import { useVersePreview } from '../../src/hooks/useVersePreview';
 import { useKeyboardDismissOnDrag } from '../../src/hooks/useKeyboardDismissOnDrag';
+import StudySplit from '../../src/components/note/StudySplit';
+import { useStudySplit } from '../../src/hooks/useStudySplit';
 import TOCSegmentBar from '../../src/components/note/TOCSegmentBar';
 import { safeStorage } from '../../src/utils/safeStorage';
 import {
@@ -107,6 +109,7 @@ import { sectionTopScrollOffset, tailScrollOffset } from '../../src/utils/noteSc
 export default function NoteEditScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
+  const isSplit = useStudySplit();
   const router = useRouter();
   const {
     id,
@@ -265,6 +268,8 @@ export default function NoteEditScreen() {
   const verseLayoutMap = useRef<Record<string, number>>({});
   const isSavingRef = useRef(false);
   const scrollViewRef = useRef<ScrollView>(null);
+  const bibleScrollRef = useRef<ScrollView>(null);
+  const [dockedBarHeight, setDockedBarHeight] = useState(0);
   const keyboardDismissOnDrag = useKeyboardDismissOnDrag();
   const bibleReaderTop = useRef<number>(0);
   const bibleReaderBottom = useRef<number>(0);
@@ -401,13 +406,14 @@ export default function NoteEditScreen() {
       const baseTop = bibleReaderTop.current > 0 ? bibleReaderTop.current : (tocTop.current > 0 ? tocTop.current : 0);
       const numVerseY = Number(verseRelY) || 0;
       const targetY = numVerseY > 0 ? Math.max(0, baseTop + numVerseY - 80) : (baseTop > 0 ? Math.max(0, baseTop - 16) : 0);
-      scrollViewRef.current?.scrollTo({ y: targetY, animated: true });
+      const passageScrollRef = isSplit ? bibleScrollRef : scrollViewRef;
+      passageScrollRef.current?.scrollTo({ y: targetY, animated: true });
 
       // Modal focus restoration / scrollIntoView can undo the animated scroll after
       // the preview closes; re-assert so the passage position sticks.
       setTimeout(() => {
         Keyboard.dismiss();
-        scrollViewRef.current?.scrollTo({ y: targetY, animated: false });
+        passageScrollRef.current?.scrollTo({ y: targetY, animated: false });
       }, 450);
 
       if (highlightTimerRef.current) {
@@ -508,13 +514,14 @@ export default function NoteEditScreen() {
       sectionsRef.current.find((s) => s.id === sectionId)?.title || 'your note';
     if (autoScrollOnLink) {
       scheduleRevealSection(sectionId);
-      if (!autoScrollPromptSeen) {
+      // Side by side, the passage stays in view, so there is nothing to ask about.
+      if (!autoScrollPromptSeen && !isSplit) {
         setLinkFeedback({ sectionId, sectionTitle, kind: 'prompt', returnY: scrollOffsetY.current });
       }
     } else {
       setLinkFeedback({ sectionId, sectionTitle, kind: 'linked' });
     }
-  }, [passage, verseTagPlacement, autoScrollOnLink, autoScrollPromptSeen, scheduleRevealSection]);
+  }, [passage, verseTagPlacement, autoScrollOnLink, autoScrollPromptSeen, isSplit, scheduleRevealSection]);
 
   const handleAddPassageSegment = useCallback((segment: PassageSegment) => {
     setPassage((prev) => {
@@ -1312,6 +1319,72 @@ export default function NoteEditScreen() {
     );
   }
 
+  const passageCard = (
+    <View style={styles.passageCardRow}>
+      <Pressable
+        onPress={() => setShowPicker(true)}
+        style={[styles.pickerTrigger, !passage && styles.pickerTriggerEmpty]}
+        accessibilityRole="button"
+        accessibilityLabel="Select passage reference"
+      >
+        <View style={styles.pickerTextColumn}>
+          <Text style={styles.pickerLabel}>Passage</Text>
+          <Text style={[styles.pickerValue, !passage && styles.pickerValueEmpty]}>
+            {passage ? formatPassageDisplay(passage) : 'Choose a passage'}
+          </Text>
+        </View>
+      </Pressable>
+    </View>
+  );
+
+  const passageReader = (
+    <>
+      {/* Interactive Table of Contents (Passage Segments) */}
+      {passage?.segments && passage.segments.length > 0 && (
+        <TOCSegmentBar
+          segments={passage.segments}
+          activeSegmentIndex={activeSegmentIndex}
+          onSelectSegment={setActiveSegmentIndex}
+          onLayout={(y) => {
+            tocTop.current = y;
+          }}
+        />
+      )}
+
+      {/* Live Scripture Reader with Translation Switcher */}
+      {passage && (
+        <View
+          onLayout={(e) => {
+            const { y, height } = e.nativeEvent.layout;
+            bibleReaderTop.current = y;
+            bibleReaderBottom.current = y + height;
+          }}
+        >
+          <BibleReader
+            passage={passage}
+            activeSegment={activeSegmentPassage}
+            preferredTranslation={profile?.preferred_version_id || profile?.settings?.preferred_version_id || profile?.settings?.preferred_translation || 'ESV'}
+            initiallyCollapsed={false}
+            fontSize={readerFontSize}
+            onFontSizeChange={setReaderFontSize}
+            onOpenVersionGuide={() => router.push('/bible-versions')}
+            linkedVerseMap={linkedVerseMap}
+            sectionOptions={sectionOptions}
+            onAttachToSection={handleAttachToSection}
+            onAddPassageSegment={handleAddPassageSegment}
+            onVerseLayout={(key, y) => {
+              verseLayoutMap.current[key] = y;
+            }}
+            onJumpToSection={scrollToSection}
+            targetHighlightedVerse={targetHighlightedVerse}
+            actionBarPlacement="docked"
+            onDockedActionBarHeightChange={isSplit ? setDockedBarHeight : undefined}
+          />
+        </View>
+      )}
+    </>
+  );
+
   return (
     <View style={styles.screen}>
       {errorBanner && (
@@ -1383,6 +1456,23 @@ export default function NoteEditScreen() {
         </View>
       )}
 
+      <StudySplit
+        isSplit={isSplit}
+        bibleScrollRef={bibleScrollRef}
+        dockedBarHeight={dockedBarHeight}
+        bible={
+          <>
+            {passageCard}
+            {passage ? (
+              passageReader
+            ) : (
+              <Text style={styles.biblePaneHint}>
+                The passage you choose stays here while you write.
+              </Text>
+            )}
+          </>
+        }
+      >
       <KeyboardAvoidingView
         style={styles.keyboardAvoider}
         behavior={undefined}
@@ -1390,7 +1480,7 @@ export default function NoteEditScreen() {
       >
         <ScrollView
           ref={scrollViewRef}
-          contentContainerStyle={styles.container}
+          contentContainerStyle={[styles.container, isSplit && styles.containerSplit]}
           keyboardShouldPersistTaps="handled"
           {...keyboardDismissOnDrag}
           automaticallyAdjustKeyboardInsets
@@ -1407,22 +1497,7 @@ export default function NoteEditScreen() {
           canCancelContentTouches={true}
           showsVerticalScrollIndicator={false}
         >
-        {/* Passage Selector Trigger Card */}
-        <View style={styles.passageCardRow}>
-          <Pressable
-            onPress={() => setShowPicker(true)}
-            style={[styles.pickerTrigger, !passage && styles.pickerTriggerEmpty]}
-            accessibilityRole="button"
-            accessibilityLabel="Select passage reference"
-          >
-            <View style={styles.pickerTextColumn}>
-              <Text style={styles.pickerLabel}>Passage</Text>
-              <Text style={[styles.pickerValue, !passage && styles.pickerValueEmpty]}>
-                {passage ? formatPassageDisplay(passage) : 'Choose a passage'}
-              </Text>
-            </View>
-          </Pressable>
-        </View>
+        {!isSplit && passageCard}
 
         {/* Optional Note Title Input Card */}
         <View style={styles.titleCardRow}>
@@ -1440,48 +1515,7 @@ export default function NoteEditScreen() {
           />
         </View>
 
-        {/* Interactive Table of Contents (Passage Segments) */}
-        {passage?.segments && passage.segments.length > 0 && (
-          <TOCSegmentBar
-            segments={passage.segments}
-            activeSegmentIndex={activeSegmentIndex}
-            onSelectSegment={setActiveSegmentIndex}
-            onLayout={(y) => {
-              tocTop.current = y;
-            }}
-          />
-        )}
-
-        {/* Live Scripture Reader with Translation Switcher */}
-        {passage && (
-          <View
-            onLayout={(e) => {
-              const { y, height } = e.nativeEvent.layout;
-              bibleReaderTop.current = y;
-              bibleReaderBottom.current = y + height;
-            }}
-          >
-            <BibleReader
-              passage={passage}
-              activeSegment={activeSegmentPassage}
-              preferredTranslation={profile?.preferred_version_id || profile?.settings?.preferred_version_id || profile?.settings?.preferred_translation || 'ESV'}
-              initiallyCollapsed={false}
-              fontSize={readerFontSize}
-              onFontSizeChange={setReaderFontSize}
-              onOpenVersionGuide={() => router.push('/bible-versions')}
-              linkedVerseMap={linkedVerseMap}
-              sectionOptions={sectionOptions}
-              onAttachToSection={handleAttachToSection}
-              onAddPassageSegment={handleAddPassageSegment}
-              onVerseLayout={(key, y) => {
-                verseLayoutMap.current[key] = y;
-              }}
-              onJumpToSection={scrollToSection}
-              targetHighlightedVerse={targetHighlightedVerse}
-              actionBarPlacement="docked"
-            />
-          </View>
-        )}
+        {!isSplit && passageReader}
 
         {/* Dynamic Multi-Section Note Editor */}
         <View
@@ -1554,9 +1588,10 @@ export default function NoteEditScreen() {
         </View>
       </ScrollView>
       </KeyboardAvoidingView>
+      </StudySplit>
 
       {/* Floating Quick-Jump to Bible shortcut when scrolled deep into note */}
-      {showScrollToBible && passage && (
+      {showScrollToBible && passage && !isSplit && (
         <Pressable
           style={styles.floatingBibleJump}
           onPress={() => {
@@ -1688,6 +1723,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingTop: spacing.xs,
     paddingBottom: 200, // Consistent 200px whitespace for keyboard clearance & tags menu
+  },
+  containerSplit: {
+    width: '100%',
+    maxWidth: layout.readingMaxWidth + spacing.md * 2,
+    alignSelf: 'center',
+  },
+  biblePaneHint: {
+    ...typography.body,
+    color: colors.text.secondary,
+    marginTop: spacing.sm,
   },
   headerBackButton: {
     flexDirection: 'row',

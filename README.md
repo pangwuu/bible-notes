@@ -38,6 +38,7 @@ Each study note captures three kinds of reflection on a passage:
 
 ### Notes browser
 - Browse as a bookshelf, a book list, all notes, or by tag; books and notes sit side by side on wide screens
+- On tablets and laptops, keep the passage open beside the note while writing or reading it
 - Search, sort, and filter by tag or visibility
 
 ### Bible reader
