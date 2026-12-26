@@ -44,6 +44,23 @@ export interface UserSettings {
   scroll_on_format?: boolean;
   /** Show the floating "To Bible" button when scrolled past the passage in the note editor. */
   show_to_bible_button?: boolean;
+  // The values below are defined and validated in src/state/preferences.ts.
+  reading_font?: string;
+  line_spacing?: string;
+  note_font_size?: number;
+  show_verse_numbers?: boolean;
+  verse_layout?: string;
+  opening_screen?: string;
+  dashboard_section_order?: string[];
+  dashboard_hidden_sections?: Record<string, boolean>;
+  dashboard_recent_count?: number;
+  dashboard_overlap_count?: number;
+  dashboard_friend_count?: number;
+  notes_books_display_mode?: string;
+  notes_shelf_arrangement?: string;
+  notes_sort_by?: string;
+  notes_sort_reversed?: boolean;
+  notes_spine_text_direction?: string;
 }
 
 export interface UserDocument {

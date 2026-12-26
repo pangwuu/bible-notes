@@ -14,7 +14,8 @@ import {
   CrossReferenceTarget,
   getCrossReferencesForVerses,
 } from '../../services/crossReferenceService';
-import safeStorage from '../../utils/safeStorage';
+import { PREFERENCES } from '../../state/preferences';
+import { usePreference } from '../../hooks/usePreference';
 import { PassageReference } from '../../types/note';
 import {
   extractSelectedVersesText,
@@ -49,8 +50,9 @@ export function useBibleReader({
   const [passageResult, setPassageResult] = useState<PassageFetchResult | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [collapsed, setCollapsed] = useState<boolean>(initiallyCollapsed);
-  const [showVerseNumbers, setShowVerseNumbers] = useState<boolean>(true);
-  const [fontSize, setFontSize] = useState<number>(propFontSize || 16);
+  const [showVerseNumbers] = usePreference(PREFERENCES.showVerseNumbers);
+  const [savedFontSize] = usePreference(PREFERENCES.bibleTextSize);
+  const fontSize = propFontSize ?? savedFontSize;
   const [selectedVerses, setSelectedVerses] = useState<Set<number>>(new Set());
   const [activeContext, setActiveContext] = useState<ActivePassageContext | null>(null);
   const [crossRefSheetVisible, setCrossRefSheetVisible] = useState(false);
@@ -67,39 +69,6 @@ export function useBibleReader({
   const targetPassage: PassageReference = useMemo(() => {
     return activeSegment || passage;
   }, [activeSegment, passage]);
-
-  useEffect(() => {
-    if (propFontSize) {
-      setFontSize(propFontSize);
-    }
-  }, [propFontSize]);
-
-  // Read verse number preference and font size from safeStorage
-  useEffect(() => {
-    let isMounted = true;
-    safeStorage.getItem('bible_show_verse_numbers').then((stored) => {
-      if (isMounted && stored !== null) {
-        try {
-          setShowVerseNumbers(JSON.parse(stored));
-        } catch {
-          setShowVerseNumbers(stored !== 'false');
-        }
-      }
-    });
-
-    safeStorage.getItem('bible_font_size').then((stored) => {
-      if (isMounted && stored !== null) {
-        const parsed = parseInt(stored, 10);
-        if (!isNaN(parsed) && parsed >= 12 && parsed <= 26) {
-          setFontSize(parsed);
-        }
-      }
-    });
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
 
   // Sync selectedTranslation when preferredTranslation / preferredVersionId prop changes
   useEffect(() => {

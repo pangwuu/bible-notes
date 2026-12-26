@@ -43,7 +43,7 @@ Accent colors are used for: icons, small badges/pills, the active tab indicator,
 
 Two-family system, each with a real job:
 
-- **Serif — reading content.** Passage text and note body content. Bible reading has a print tradition; serif at a slightly increased line-height (1.5) makes long passages and reflective writing comfortable. Use `Source Serif Pro` (bundle via `expo-font`) with system serif as fallback.
+- **Serif — reading content.** Passage text and note body content. Bible reading has a print tradition; serif at a slightly increased line-height (1.5) makes long passages and reflective writing comfortable. Use `Source Serif Pro` (bundle via `expo-font`) with system serif as fallback. This is the default; readers can choose the system sans, another size and tighter or looser lines in Settings, so build reading text from `src/constants/noteProse.ts` or `useScriptureTypeface`, not fixed numbers.
 - **Sans — UI chrome.** Navigation, buttons, tab labels, tags, section headers, metadata. Use the system font (`San Francisco` / `Roboto`) — no bundling needed, and it keeps native platform conventions for anything interactive.
 
 Type scale (sans, for UI; serif inherits the same sizes for body/passage text):

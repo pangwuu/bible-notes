@@ -3,6 +3,7 @@ import { StyleSheet } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { colors } from '../../src/constants/theme';
 import { setVerseLayout } from '../../src/hooks/useVerseLayout';
+import { PREFERENCES, resetPreferences, setPreference } from '../../src/state/preferences';
 import safeStorage from '../../src/utils/safeStorage';
 import VersePill from '../../src/components/VersePill';
 import VersePreviewModal from '../../src/components/VersePreviewModal';
@@ -95,8 +96,8 @@ describe('VersePreviewModal Component', () => {
     );
 
   beforeEach(async () => {
-    await safeStorage.removeItem('bible_font_size');
-    await safeStorage.removeItem('bible_show_verse_numbers');
+    await safeStorage.clear();
+    resetPreferences();
   });
 
   it('renders verse preview text and handles view in context callback', async () => {
@@ -121,10 +122,13 @@ describe('VersePreviewModal Component', () => {
   });
 
   it('follows the verse number and text size settings', async () => {
-    await safeStorage.setItem('bible_font_size', '22');
-    await safeStorage.setItem('bible_show_verse_numbers', 'false');
     const { queryByText, getByText } = await renderModal();
-    await waitFor(() => expect(queryByText('1 ')).toBeNull());
+    expect(getByText('1 ')).toBeTruthy();
+    await act(async () => {
+      setPreference(PREFERENCES.bibleTextSize, 22);
+      setPreference(PREFERENCES.showVerseNumbers, false);
+    });
+    expect(queryByText('1 ')).toBeNull();
     expect(StyleSheet.flatten(getByText(/I appeal to you.*Do not be conformed/s).props.style).fontSize).toBe(22);
   });
 

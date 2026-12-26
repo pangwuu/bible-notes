@@ -11,6 +11,7 @@ jest.mock('expo-router', () => ({
     push: mockPush,
     back: jest.fn(),
   }),
+  useLocalSearchParams: () => ({}),
 }));
 
 jest.mock('../../src/context/AuthContext', () => ({

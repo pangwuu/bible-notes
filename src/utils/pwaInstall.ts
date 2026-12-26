@@ -40,11 +40,17 @@ type InstallWindow = Window & { __bnInstallPrompt?: BeforeInstallPromptEvent | n
 
 const isWeb = () => Platform.OS === 'web' && typeof window !== 'undefined';
 
+export function isIosBrowser(
+  ua: string = globalThis.navigator?.userAgent ?? '',
+  maxTouchPoints: number = globalThis.navigator?.maxTouchPoints ?? 0
+): boolean {
+  // iPadOS reports a desktop Mac user agent; touch support gives it away.
+  return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && maxTouchPoints > 1);
+}
+
 export function detectInstallPlatform(userAgent: string, maxTouchPoints = 0): InstallPlatform {
   const ua = userAgent || '';
-  // iPadOS reports a desktop Mac user agent; touch support gives it away.
-  const isIOS = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && maxTouchPoints > 1);
-  if (isIOS) return /CriOS|FxiOS|EdgiOS|OPiOS/.test(ua) ? 'ios-other' : 'ios-safari';
+  if (isIosBrowser(ua, maxTouchPoints)) return /CriOS|FxiOS|EdgiOS|OPiOS/.test(ua) ? 'ios-other' : 'ios-safari';
   if (/Android/.test(ua)) return 'android';
   if (/Firefox\//.test(ua)) return 'firefox';
   if (/Edg\/|Chrome\/|Chromium\//.test(ua)) return 'desktop-chromium';

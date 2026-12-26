@@ -3,6 +3,7 @@ import { User, onAuthStateChanged, signOut as firebaseSignOut } from 'firebase/a
 import { doc, onSnapshot, getDoc, type DocumentData, type Unsubscribe } from 'firebase/firestore';
 import { auth, db } from '../services/firebase';
 import { hasPrivateProfileFields, removePrivateProfileFields } from '../services/authService';
+import { syncPreferences } from '../state/preferences';
 import type { UserProfile, NoteVisibility } from '../types/user';
 
 export interface AuthContextType {
@@ -88,6 +89,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                   });
                 }
 
+                syncPreferences(firebaseUser.uid, data.settings);
                 setProfile(normalizeProfile(firebaseUser, data));
               } else {
                 // If doc doesn't exist yet (e.g. registration sequence in flight),
@@ -119,6 +121,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       } else {
         // User is signed out
+        syncPreferences(null);
         setUser(null);
         setProfile(null);
         setLoading(false);

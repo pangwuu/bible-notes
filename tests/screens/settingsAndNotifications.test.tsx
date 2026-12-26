@@ -5,13 +5,20 @@
  */
 
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { render, fireEvent, waitFor, act } from '@testing-library/react-native';
 import { PaperProvider } from 'react-native-paper';
 import SettingsScreen from '../../app/(tabs)/settings';
+import BibleSettingsScreen from '../../app/settings/bible';
+import FriendsSettingsScreen from '../../app/settings/friends';
+import NoteSettingsScreen from '../../app/settings/notes';
+import ReadingSettingsScreen from '../../app/settings/reading';
+import DashboardSettingsScreen from '../../app/settings/dashboard';
 import NotificationsModal from '../../app/notifications';
 import * as authService from '../../src/services/authService';
 import * as bibleService from '../../src/services/bibleService';
 import * as notificationService from '../../src/services/notificationService';
+import { getPreference, PREFERENCES, resetPreferences, syncPreferences } from '../../src/state/preferences';
 import { NotificationDocument } from '../../src/types/notification';
 
 const mockPush = jest.fn();
@@ -65,7 +72,7 @@ jest.mock('../../src/context/AuthContext', () => ({
 }));
 
 jest.mock('../../src/services/authService', () => ({
-  updateUserProfile: jest.fn(),
+  updateUserProfile: jest.fn().mockResolvedValue(undefined),
 }));
 
 jest.mock('../../src/services/bibleService', () => ({
@@ -134,6 +141,8 @@ describe('Settings Screen & Notifications Screen (app/(tabs)/settings.tsx & app/
     jest.clearAllMocks();
     mockNavOptions = {};
     mockDownloadState = {};
+    resetPreferences();
+    syncPreferences('settings_user_1', mockUserProfile.settings);
   });
 
   afterEach(() => {
@@ -144,7 +153,7 @@ describe('Settings Screen & Notifications Screen (app/(tabs)/settings.tsx & app/
     test('updates preferred Bible translation and calls updateUserProfile', async () => {
       (authService.updateUserProfile as jest.Mock).mockResolvedValue(undefined);
 
-      const { getByText } = await renderWithPaper(<SettingsScreen />);
+      const { getByText } = await renderWithPaper(<BibleSettingsScreen />);
 
       const bsbBtn = getByText('BSB');
       await act(async () => {
@@ -165,7 +174,7 @@ describe('Settings Screen & Notifications Screen (app/(tabs)/settings.tsx & app/
     });
 
     test('navigates to the Bible versions guide from the translation card', async () => {
-      const { getByText } = await renderWithPaper(<SettingsScreen />);
+      const { getByText } = await renderWithPaper(<BibleSettingsScreen />);
 
       await act(async () => {
         fireEvent.press(getByText('About these versions'));
@@ -177,7 +186,7 @@ describe('Settings Screen & Notifications Screen (app/(tabs)/settings.tsx & app/
     test('opens Clear Passage Cache dialog and invokes clearPassageCache', async () => {
       (bibleService.clearPassageCache as jest.Mock).mockResolvedValue(undefined);
 
-      const { getByText } = await renderWithPaper(<SettingsScreen />);
+      const { getByText } = await renderWithPaper(<BibleSettingsScreen />);
 
       const openDialogBtn = getByText('Clear passage cache');
       await act(async () => {
@@ -203,7 +212,7 @@ describe('Settings Screen & Notifications Screen (app/(tabs)/settings.tsx & app/
     });
 
     test('offers public-domain offline Bible download and triggers downloadTranslation', async () => {
-      const { getByLabelText, getByText } = await renderWithPaper(<SettingsScreen />);
+      const { getByLabelText, getByText } = await renderWithPaper(<BibleSettingsScreen />);
 
       expect(getByText('Offline Bible download')).toBeTruthy();
       expect(getByText(/BSB — Berean Standard Bible/)).toBeTruthy();
@@ -220,7 +229,7 @@ describe('Settings Screen & Notifications Screen (app/(tabs)/settings.tsx & app/
       (authService.updateUserProfile as jest.Mock).mockResolvedValue(undefined);
       const safeStorage = require('../../src/utils/safeStorage').default;
 
-      const { getByLabelText } = await renderWithPaper(<SettingsScreen />);
+      const { getByLabelText } = await renderWithPaper(<FriendsSettingsScreen />);
 
       await waitFor(() => {
         expect(safeStorage.removeItem).toHaveBeenCalledWith('enable_friends');
@@ -245,7 +254,7 @@ describe('Settings Screen & Notifications Screen (app/(tabs)/settings.tsx & app/
 
     test('turning social features off explains that already-shared notes stay visible to friends', async () => {
       (authService.updateUserProfile as jest.Mock).mockResolvedValue(undefined);
-      const { getByLabelText, getByText, queryByText } = await renderWithPaper(<SettingsScreen />);
+      const { getByLabelText, getByText, queryByText } = await renderWithPaper(<FriendsSettingsScreen />);
 
       expect(queryByText('Turning off Social & Friends')).toBeNull();
 
@@ -260,18 +269,18 @@ describe('Settings Screen & Notifications Screen (app/(tabs)/settings.tsx & app/
     test('the "To Bible" button can be hidden, and the choice is saved to the profile', async () => {
       const label = 'Show the To Bible button';
       (authService.updateUserProfile as jest.Mock).mockResolvedValue(undefined);
-      const { getByLabelText } = await renderWithPaper(<SettingsScreen />);
+      const { getByLabelText } = await renderWithPaper(<NoteSettingsScreen />);
       expect(getByLabelText(label).props.value).toBe(true);
       await act(async () => {
         fireEvent(getByLabelText(label), 'valueChange', false);
       });
       expect(authService.updateUserProfile).toHaveBeenCalledWith('settings_user_1', {
-        settings: expect.objectContaining({ show_to_bible_button: false }),
+        settings: { show_to_bible_button: false },
       });
     });
 
     test('the info button opens the social features explainer without changing the setting', async () => {
-      const { getByText } = await renderWithPaper(<SettingsScreen />);
+      const { getByText } = await renderWithPaper(<FriendsSettingsScreen />);
 
       await act(async () => {
         fireEvent.press(getByText('What turning this off does'));
@@ -293,7 +302,7 @@ describe('Settings Screen & Notifications Screen (app/(tabs)/settings.tsx & app/
           KJV: row({ status: 'error', error: '3 of 1189 chapters could not be saved.' }),
         },
       };
-      const screen = await renderWithPaper(<SettingsScreen />);
+      const screen = await renderWithPaper(<BibleSettingsScreen />);
       expect(screen.getByText('Psalms 23 (40%)')).toBeTruthy();
       expect(screen.getByText('3 of 1189 chapters could not be saved.')).toBeTruthy();
       expect(screen.queryByText('Downloaded for offline use')).toBeNull();
@@ -302,7 +311,7 @@ describe('Settings Screen & Notifications Screen (app/(tabs)/settings.tsx & app/
       await screen.unmount();
 
       mockDownloadState = { progress: { BSB: row({ status: 'completed', percent: 100 }) } };
-      const done = await renderWithPaper(<SettingsScreen />);
+      const done = await renderWithPaper(<BibleSettingsScreen />);
       expect(done.getByText('Downloaded for offline use')).toBeTruthy();
       expect(done.getByText('Re-download')).toBeTruthy();
     });
@@ -326,18 +335,74 @@ describe('Settings Screen & Notifications Screen (app/(tabs)/settings.tsx & app/
       await waitFor(() => expect(screen.queryByText(question)).toBeNull());
     });
 
-    test('saves visibility, template and text size to the profile', async () => {
-      (authService.updateUserProfile as jest.Mock).mockResolvedValue(undefined);
-      const screen = await renderWithPaper(<SettingsScreen />);
+    test('saves only the setting that changed, so a stale copy cannot undo the others', async () => {
       const saved = () => (authService.updateUserProfile as jest.Mock).mock.calls.at(-1)[1];
 
-      await fireEvent.press(screen.getByText('Private'));
-      expect(saved()).toMatchObject({
-        default_visibility: 'private',
-        settings: { default_visibility: 'private', enable_friends: true },
-      });
+      const friends = await renderWithPaper(<FriendsSettingsScreen />);
+      await fireEvent.press(friends.getByText('Private'));
+      expect(saved()).toEqual({ default_visibility: 'private', settings: { default_visibility: 'private' } });
+      await friends.unmount();
+
+      const reading = await renderWithPaper(<ReadingSettingsScreen />);
+      await fireEvent.press(reading.getByLabelText('Increase Bible font size'));
+      expect(saved()).toEqual({ settings: { default_font_size: 18 } });
+      await fireEvent.press(reading.getByLabelText('Increase note font size'));
+      expect(saved()).toEqual({ settings: { note_font_size: 18 } });
+      await fireEvent.press(reading.getByText('Sans serif'));
+      expect(saved()).toEqual({ settings: { reading_font: 'sans' } });
+      await fireEvent.press(reading.getByText('Relaxed'));
+      expect(saved()).toEqual({ settings: { line_spacing: 'relaxed' } });
+      await reading.unmount();
+
+      const notes = await renderWithPaper(<NoteSettingsScreen />);
+      await fireEvent.press(notes.getByText('SOAP Study'));
+      expect(saved()).toEqual({ default_template_id: 'soap', settings: { default_template_id: 'soap' } });
+    });
+
+    test('text previews follow the choices on the same page', async () => {
+      const screen = await renderWithPaper(<ReadingSettingsScreen />);
+      const verse = () => StyleSheet.flatten(screen.getByText(/For God so loved the world/).parent!.props.style);
+      expect(verse().fontSize).toBe(16);
+      const before = verse().lineHeight;
       await fireEvent.press(screen.getByLabelText('Increase Bible font size'));
-      expect(saved().settings).toMatchObject({ default_font_size: 18, enable_friends: true });
+      await fireEvent.press(screen.getByText('Sans serif'));
+      expect(verse()).toMatchObject({ fontSize: 18, fontFamily: 'System' });
+      expect(verse().lineHeight).toBeGreaterThan(before);
+    });
+
+    test('the dashboard page reorders, hides and counts sections', async () => {
+      const screen = await renderWithPaper(<DashboardSettingsScreen />);
+      await fireEvent.press(screen.getByLabelText('Move Recent Notes down'));
+      expect(getPreference(PREFERENCES.dashboardOrder)).toEqual(['friendsActivity', 'recentNotes', 'rediscover']);
+      expect(screen.getByLabelText('Move Rediscover a Reflection down').props.accessibilityState.disabled).toBe(true);
+      await fireEvent(screen.getByLabelText('Show Rediscover a Reflection'), 'valueChange', false);
+      expect(getPreference(PREFERENCES.dashboardHidden)).toMatchObject({ rediscover: true, recentNotes: false });
+      const tens = () => screen.getAllByText('10');
+      await fireEvent.press(tens()[0]);
+      expect(getPreference(PREFERENCES.recentNotesCount)).toBe(10);
+      expect(getPreference(PREFERENCES.overlappingNotesCount)).toBe(3);
+      await fireEvent.press(tens()[1]);
+      expect(getPreference(PREFERENCES.overlappingNotesCount)).toBe(10);
+      await fireEvent.press(tens()[2]);
+      expect(getPreference(PREFERENCES.friendNotesCount)).toBe(10);
+      await fireEvent.press(screen.getByText('Last chapter read'));
+      expect(getPreference(PREFERENCES.openingScreen)).toBe('last-chapter');
+    });
+
+    test('the menu summarises current choices and opens each page', async () => {
+      const screen = await renderWithPaper(<SettingsScreen />);
+      expect(screen.getByText('Bible text size 16, note text size 16')).toBeTruthy();
+      expect(screen.getByText('New notes are shared with friends')).toBeTruthy();
+      for (const [title, page] of [
+        ['Reading and text', 'reading'],
+        ['Bible and offline', 'bible'],
+        ['Notes and editor', 'notes'],
+        ['Dashboard and opening screen', 'dashboard'],
+        ['Friends and sharing', 'friends'],
+      ]) {
+        await fireEvent.press(screen.getByText(title));
+        expect(mockPush).toHaveBeenLastCalledWith(`/settings/${page}`);
+      }
     });
   });
 

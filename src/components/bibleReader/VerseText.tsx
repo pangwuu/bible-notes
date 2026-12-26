@@ -14,9 +14,9 @@ interface VerseTextProps {
 
 /** Read-only Scripture for sheets, following the reader's "Bible display" settings. */
 export const VerseText: React.FC<VerseTextProps> = ({ verses, display, isContext }) => {
-  const { fontSize, showVerseNumbers, verseLayout } = display;
+  const { fontSize, fontFamily, lineSpacing, showVerseNumbers, verseLayout } = display;
   return (
-    <Text style={[styles.text, { fontSize, lineHeight: Math.round(fontSize * 1.5) }]}>
+    <Text style={[styles.text, { fontSize, fontFamily, lineHeight: Math.round(fontSize * lineSpacing) }]}>
       {verses.map((verse, index) => {
         const context = isContext?.(verse) ?? false;
         return (

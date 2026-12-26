@@ -6,7 +6,10 @@ import {
   RichSectionInput,
   SectionFormatBar,
 } from '../../src/components/richEditor/RichSectionInput.web';
+import { PREFERENCES, resetPreferences, setPreference } from '../../src/state/preferences';
 import { getSectionEditor, setActiveEditor } from '../../src/components/richEditor/activeEditor';
+
+jest.mock('../../src/services/authService', () => ({ updateUserProfile: jest.fn() }));
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -75,6 +78,25 @@ describe('RichSectionInput (web)', () => {
     expect(box().querySelectorAll('li')).toHaveLength(2);
     expect(box().textContent).toContain('[John 3:16]');
     expect(onChangeText).not.toHaveBeenCalled();
+  });
+
+  test('text settings restyle the open editor without rebuilding it', async () => {
+    await show('Hello world');
+    const before = editor();
+    const shell = () => box().closest<HTMLElement>('[style*="--bn-size"]')!.style;
+    expect(shell().getPropertyValue('--bn-size')).toBe('16px');
+    expect(shell().getPropertyValue('--bn-font')).toContain('SourceSerifPro');
+    await act(async () => {
+      setPreference(PREFERENCES.noteTextSize, 24);
+      setPreference(PREFERENCES.lineSpacing, 'relaxed');
+      setPreference(PREFERENCES.readingFont, 'sans');
+    });
+    expect(shell().getPropertyValue('--bn-size')).toBe('24px');
+    expect(shell().getPropertyValue('--bn-line')).toBe('42px');
+    expect(shell().getPropertyValue('--bn-font')).not.toContain('SourceSerifPro');
+    expect(editor()).toBe(before);
+    expect(onChangeText).not.toHaveBeenCalled();
+    await act(async () => resetPreferences());
   });
 
   test('typing reports markdown', async () => {
@@ -197,6 +219,29 @@ describe('scrolling to the cursor when a format button is used', () => {
     await settle();
     expect(scrolls()).toBeGreaterThan(0);
   });
+});
+
+test('small note text stops iPhones zooming in, only while the editor is open', async () => {
+  const meta = document.createElement('meta');
+  meta.name = 'viewport';
+  meta.content = 'width=device-width';
+  document.head.appendChild(meta);
+  const agent = jest.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Linux; Android 15)');
+  setPreference(PREFERENCES.noteTextSize, 14);
+  await show('Hello');
+  expect(meta.content).toBe('width=device-width');
+  await act(async () => root.render(null));
+
+  agent.mockReturnValue('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)');
+  await show('Hello');
+  expect(meta.content).toBe('width=device-width, maximum-scale=1');
+  await act(async () => setPreference(PREFERENCES.noteTextSize, 16));
+  expect(meta.content).toBe('width=device-width');
+  await act(async () => setPreference(PREFERENCES.noteTextSize, 12));
+  await act(async () => root.render(null));
+  expect(meta.content).toBe('width=device-width');
+  meta.remove();
+  await act(async () => resetPreferences());
 });
 
 test('KeyboardFit sizes the app only while a section is focused', async () => {

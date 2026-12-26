@@ -1,80 +1,53 @@
-/**
- * FontSizeControls.tsx
- * Reusable font size stepper (A- [size] A+) for BibleReader scripture text.
- * Persists size to safeStorage ('bible_font_size') and syncs across views.
- */
+/** Text size stepper (A- [size] A+). The caller owns the value and saves it. */
 
-import React, { useEffect, useState } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import React from 'react';
+import { View, Text, Pressable, StyleSheet, StyleProp, ViewStyle } from 'react-native';
 import { colors, radii } from '../constants/theme';
-import safeStorage from '../utils/safeStorage';
+import { BIBLE_TEXT_SIZE } from '../state/preferences';
 
 interface FontSizeControlsProps {
-  initialSize?: number;
-  value?: number;
-  onSizeChange?: (size: number) => void;
-  style?: any;
+  value: number;
+  onSizeChange: (size: number) => void;
+  range?: { min: number; max: number; step: number };
+  /** Names the text being sized, for screen readers. */
+  subject?: string;
+  style?: StyleProp<ViewStyle>;
 }
 
 export const FontSizeControls: React.FC<FontSizeControlsProps> = ({
-  initialSize = 16,
   value,
   onSizeChange,
+  range = BIBLE_TEXT_SIZE,
+  subject = 'Bible',
   style,
 }) => {
-  const [fontSize, setFontSize] = useState<number>(value ?? initialSize);
-
-  useEffect(() => {
-    if (value !== undefined) {
-      setFontSize(value);
-    }
-  }, [value]);
-
-  useEffect(() => {
-    if (value !== undefined) return;
-    let isMounted = true;
-    safeStorage.getItem('bible_font_size').then((stored) => {
-      if (isMounted && stored !== null) {
-        const parsed = parseInt(stored, 10);
-        if (!isNaN(parsed) && parsed >= 12 && parsed <= 26) {
-          setFontSize(parsed);
-          onSizeChange?.(parsed);
-        }
-      }
-    });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [value]);
-
-  const updateSize = (newSize: number) => {
-    const clamped = Math.max(12, Math.min(26, newSize));
-    setFontSize(clamped);
-    safeStorage.setItem('bible_font_size', String(clamped)).catch(() => {});
-    onSizeChange?.(clamped);
-  };
+  const smaller = Math.max(range.min, value - range.step);
+  const larger = Math.min(range.max, value + range.step);
 
   return (
     <View style={[styles.fontSizeControls, style]}>
       <Pressable
-        onPress={() => updateSize(fontSize - 2)}
+        onPress={() => onSizeChange(smaller)}
+        disabled={value === smaller}
         style={styles.fontBtn}
         accessibilityRole="button"
-        accessibilityLabel="Decrease Bible font size"
+        accessibilityState={{ disabled: value === smaller }}
+        accessibilityLabel={`Decrease ${subject} font size`}
         hitSlop={6}
       >
-        <Text style={styles.fontBtnText}>A-</Text>
+        <Text style={[styles.fontBtnText, value === smaller && styles.fontBtnTextDisabled]}>A-</Text>
       </Pressable>
-      <Text style={styles.fontSizeLabel}>{fontSize}</Text>
+      <Text style={styles.fontSizeLabel}>{value}</Text>
       <Pressable
-        onPress={() => updateSize(fontSize + 2)}
+        onPress={() => onSizeChange(larger)}
+        disabled={value === larger}
         style={styles.fontBtn}
         accessibilityRole="button"
-        accessibilityLabel="Increase Bible font size"
+        accessibilityState={{ disabled: value === larger }}
+        accessibilityLabel={`Increase ${subject} font size`}
         hitSlop={6}
       >
-        <Text style={styles.fontBtnText}>A+</Text>
+        <Text style={[styles.fontBtnText, value === larger && styles.fontBtnTextDisabled]}>A+</Text>
       </Pressable>
     </View>
   );
@@ -101,6 +74,9 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     color: colors.text.secondary,
+  },
+  fontBtnTextDisabled: {
+    color: colors.text.disabled,
   },
   fontSizeLabel: {
     fontSize: 13,

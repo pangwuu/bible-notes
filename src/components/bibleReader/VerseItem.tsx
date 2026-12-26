@@ -3,6 +3,7 @@ import { Text, StyleSheet, Platform } from 'react-native';
 import { VerseSegment } from '../../services/bibleService';
 import { LinkedSectionInfo } from '../../utils/verseLinkUtils';
 import { colors, typography } from '../../constants/theme';
+import { DEFAULT_SCRIPTURE_TYPEFACE, ScriptureTypeface } from '../../hooks/useTextSettings';
 
 interface VerseItemProps {
   verse: VerseSegment;
@@ -11,6 +12,7 @@ interface VerseItemProps {
   linkedSection?: LinkedSectionInfo | null;
   showVerseNumbers: boolean;
   fontSize: number;
+  typeface?: ScriptureTypeface;
   onToggle: (verseNumber: number) => void;
   onLayout?: (e: any) => void;
   renderHeading?: boolean;
@@ -37,6 +39,7 @@ const VerseItemComponent: React.FC<VerseItemProps> = ({
   linkedSection,
   showVerseNumbers,
   fontSize,
+  typeface = DEFAULT_SCRIPTURE_TYPEFACE,
   onToggle,
   onLayout,
   renderHeading = true,
@@ -56,7 +59,11 @@ const VerseItemComponent: React.FC<VerseItemProps> = ({
         <Text
           style={[
             styles.verseHeading,
-            { fontSize: fontSize + 1, lineHeight: Math.round((fontSize + 1) * 1.4) },
+            {
+              fontSize: fontSize + 1,
+              fontFamily: typeface.fontFamily,
+              lineHeight: Math.round((fontSize + 1) * 1.4),
+            },
           ]}
         >
           {'\n'}{verse.heading}{'\n'}
@@ -81,7 +88,8 @@ const VerseItemComponent: React.FC<VerseItemProps> = ({
           styles.verseContentText,
           {
             fontSize,
-            lineHeight: Math.round(fontSize * 1.5),
+            fontFamily: typeface.fontFamily,
+            lineHeight: Math.round(fontSize * typeface.lineSpacing),
           },
         ]}
       >

@@ -238,7 +238,9 @@ export async function sendPasswordReset(email: string): Promise<void> {
 }
 
 /**
- * Updates user profile fields in Firestore.
+ * Changes the given profile fields. `settings` is merged one setting at a time (as
+ * `settings.name` paths) rather than replaced, so a write queued on an offline device
+ * can't put back old values of settings that were changed elsewhere since.
  */
 export async function updateUserProfile(
   uid: string,
@@ -248,10 +250,14 @@ export async function updateUserProfile(
 
   try {
     const userDocRef = doc(db, 'users', uid);
+    const { settings, ...fields } = updates;
     const payload: any = {
-      ...updates,
+      ...fields,
       updated_at: serverTimestamp(),
     };
+    for (const [name, value] of Object.entries(settings ?? {})) {
+      if (value !== undefined) payload[`settings.${name}`] = value;
+    }
 
     // If updating display name, synchronize full_name, Firebase Auth, and search_tokens
     if (updates.display_name) {

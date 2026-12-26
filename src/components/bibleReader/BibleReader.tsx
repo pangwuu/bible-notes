@@ -15,6 +15,7 @@ import FontSizeControls from '../FontSizeControls';
 import { CrossReferenceTarget, segmentContains } from '../../services/crossReferenceService';
 import { PassageSegment } from '../../types/note';
 import { useVerseLayout } from '../../hooks/useVerseLayout';
+import { useScriptureTypeface } from '../../hooks/useTextSettings';
 
 const BibleReaderComponent: React.FC<BibleReaderProps> = (props) => {
   const {
@@ -33,6 +34,7 @@ const BibleReaderComponent: React.FC<BibleReaderProps> = (props) => {
   const [translationSheetOpen, setTranslationSheetOpen] = useState(false);
   const [textSizeOpen, setTextSizeOpen] = useState(false);
   const [verseLayout] = useVerseLayout();
+  const typeface = useScriptureTypeface();
 
   const {
     selectedVersionId,
@@ -130,7 +132,7 @@ const BibleReaderComponent: React.FC<BibleReaderProps> = (props) => {
           <View style={styles.contentBody}>
             {onFontSizeChange && textSizeOpen && (
               <View style={styles.readerControlsRow}>
-                <FontSizeControls initialSize={fontSize} onSizeChange={onFontSizeChange} />
+                <FontSizeControls value={fontSize} onSizeChange={onFontSizeChange} />
               </View>
             )}
 
@@ -141,6 +143,7 @@ const BibleReaderComponent: React.FC<BibleReaderProps> = (props) => {
               selectedTranslation={selectedTranslation}
               targetPassage={targetPassage}
               fontSize={fontSize}
+              typeface={typeface}
               showVerseNumbers={showVerseNumbers}
               verseLayout={verseLayout}
               selectedVerses={selectedVerses}
