@@ -2,6 +2,8 @@ import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } f
 import type { Editor } from '@tiptap/core';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { colors, noteProse, radii } from '../../constants/theme';
+import { SANS_FONT_FAMILY, type NoteProse } from '../../constants/noteProse';
+import { useNoteProse } from '../../hooks/useTextSettings';
 import { createNoteExtensions, tidySerializedMarkdown } from './extensions';
 import {
   clearActiveEditor,
@@ -152,6 +154,8 @@ export function RichSectionInput(props: RichSectionInputProps) {
     if (editor) clearActiveEditor(editor);
   }, [editor]);
 
+  const prose = useNoteProse();
+
   const { formatKey } = props;
   useEffect(() => {
     if (!editor || !formatKey) return;
@@ -162,7 +166,11 @@ export function RichSectionInput(props: RichSectionInputProps) {
     <div
       ref={containerRef}
       className="bn-rich-editor-shell"
-      style={{ ['--bn-accent' as any]: accentColor, ['--bn-min-height' as any]: `${minHeight}px` }}
+      style={{
+        ...proseCssVars(prose),
+        ['--bn-accent' as any]: accentColor,
+        ['--bn-min-height' as any]: `${minHeight}px`,
+      }}
     >
       <EditorContent editor={editor} />
     </div>
@@ -570,11 +578,40 @@ function QuoteIcon() {
   );
 }
 
+const SERIF_FALLBACK = 'Georgia, serif';
+/** The stack react-native-web uses for "System", so the note view matches the editor. */
+const SANS_STACK = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+
+/** The note's text settings as CSS variables, so changing one restyles open editors. */
+function proseCssVars(prose: NoteProse): React.CSSProperties {
+  const { faces } = prose;
+  const family = (name?: string) =>
+    name === SANS_FONT_FAMILY ? SANS_STACK : `'${name}', '${faces.regular.fontFamily}', ${SERIF_FALLBACK}`;
+  const px = (value: number) => `${value}px`;
+  return {
+    '--bn-font': family(faces.regular.fontFamily),
+    '--bn-font-heading': family(faces.semiBold.fontFamily),
+    '--bn-weight-heading': faces.semiBold.fontWeight,
+    '--bn-font-bold': family(faces.bold.fontFamily),
+    '--bn-weight-bold': faces.bold.fontWeight,
+    '--bn-font-italic': family(faces.italic.fontFamily),
+    '--bn-style-italic': faces.italic.fontStyle,
+    '--bn-size': px(prose.body.fontSize),
+    '--bn-line': px(prose.body.lineHeight),
+    '--bn-h1-size': px(prose.heading1.fontSize),
+    '--bn-h1-line': px(prose.heading1.lineHeight),
+    '--bn-h2-size': px(prose.heading2.fontSize),
+    '--bn-h2-line': px(prose.heading2.lineHeight),
+    '--bn-h3-size': px(prose.heading3.fontSize),
+    '--bn-h3-line': px(prose.heading3.lineHeight),
+    '--bn-list-indent': px(prose.listIndent),
+  } as React.CSSProperties;
+}
+
 function ensureGlobalStyles() {
   if (typeof document === 'undefined' || document.getElementById(STYLE_ELEMENT_ID)) return;
   const style = document.createElement('style');
   style.id = STYLE_ELEMENT_ID;
-  const f = noteProse.fonts;
   const q = noteProse.blockquote;
   style.textContent = `
 .bn-rich-editor-shell { cursor: text; }
@@ -584,9 +621,9 @@ function ensureGlobalStyles() {
   min-height: var(--bn-min-height);
   padding: 4px 0 28px;
   color: ${colors.text.primary};
-  font-family: '${f.regular}', Georgia, serif;
-  font-size: ${noteProse.body.fontSize}px;
-  line-height: ${noteProse.body.lineHeight}px;
+  font-family: var(--bn-font);
+  font-size: var(--bn-size);
+  line-height: var(--bn-line);
   caret-color: var(--bn-accent);
   white-space: pre-wrap;
   word-break: break-word;
@@ -595,14 +632,14 @@ function ensureGlobalStyles() {
 }
 .bn-rich-editor p { margin: 0; }
 .bn-rich-editor p + p, .bn-rich-editor ul + p, .bn-rich-editor ol + p, .bn-rich-editor blockquote + p { margin-top: ${noteProse.paragraphGap}px; }
-.bn-rich-editor strong { font-family: '${f.bold}', '${f.regular}', Georgia, serif; font-weight: normal; }
-.bn-rich-editor em { font-family: '${f.italic}', '${f.regular}', Georgia, serif; font-style: normal; }
-.bn-rich-editor strong em, .bn-rich-editor em strong { font-family: '${f.italic}', Georgia, serif; font-weight: 700; }
-.bn-rich-editor h1, .bn-rich-editor h2, .bn-rich-editor h3 { font-family: '${f.semiBold}', '${f.regular}', Georgia, serif; font-weight: normal; margin: ${noteProse.headingMargin.top}px 0 ${noteProse.headingMargin.bottom}px; }
-.bn-rich-editor h1 { font-size: ${noteProse.heading1.fontSize}px; line-height: ${noteProse.heading1.lineHeight}px; }
-.bn-rich-editor h2 { font-size: ${noteProse.heading2.fontSize}px; line-height: ${noteProse.heading2.lineHeight}px; }
-.bn-rich-editor h3 { font-size: ${noteProse.heading3.fontSize}px; line-height: ${noteProse.heading3.lineHeight}px; }
-.bn-rich-editor ul, .bn-rich-editor ol { margin: 4px 0; padding-left: ${noteProse.listIndent}px; }
+.bn-rich-editor strong { font-family: var(--bn-font-bold); font-weight: var(--bn-weight-bold); }
+.bn-rich-editor em { font-family: var(--bn-font-italic); font-style: var(--bn-style-italic); }
+.bn-rich-editor strong em, .bn-rich-editor em strong { font-family: var(--bn-font-italic); font-weight: 700; }
+.bn-rich-editor h1, .bn-rich-editor h2, .bn-rich-editor h3 { font-family: var(--bn-font-heading); font-weight: var(--bn-weight-heading); margin: ${noteProse.headingMargin.top}px 0 ${noteProse.headingMargin.bottom}px; }
+.bn-rich-editor h1 { font-size: var(--bn-h1-size); line-height: var(--bn-h1-line); }
+.bn-rich-editor h2 { font-size: var(--bn-h2-size); line-height: var(--bn-h2-line); }
+.bn-rich-editor h3 { font-size: var(--bn-h3-size); line-height: var(--bn-h3-line); }
+.bn-rich-editor ul, .bn-rich-editor ol { margin: 4px 0; padding-left: var(--bn-list-indent); }
 .bn-rich-editor li { margin: ${noteProse.listItemGap}px 0; }
 .bn-rich-editor li::marker { color: var(--bn-accent); }
 .bn-rich-editor blockquote {

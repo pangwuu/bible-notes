@@ -460,15 +460,15 @@ describe('Challenger 1 — Empirical Verification & Adversarial Stress Tests', (
       expect(content).not.toMatch(/letterSpacing:\s*\d/);
     });
 
-    test('app/(tabs)/settings.tsx section headers use sentence case', () => {
-      const settingsPath = path.resolve(__dirname, '../../app/(tabs)/settings.tsx');
-      const content = fs.readFileSync(settingsPath, 'utf-8');
+    test('settings card titles use sentence case', () => {
+      const dir = path.resolve(__dirname, '../../app/settings');
+      const titles = fs
+        .readdirSync(dir)
+        .flatMap((file) => [...fs.readFileSync(path.join(dir, file), 'utf-8').matchAll(/<SettingsCard title="([^"]+)"/g)])
+        .map((match) => match[1]);
 
-      // Check section header strings
-      expect(content).toContain('>Preferences<');
-      expect(content).toContain('>Bible display<');
-      // Should not contain all-caps PREFERENCES
-      expect(content).not.toContain('>PREFERENCES<');
+      expect(titles).toContain('Bible text');
+      titles.forEach((title) => expect(title).not.toMatch(/[A-Z]{2}/));
     });
   });
 });

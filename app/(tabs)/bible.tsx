@@ -14,7 +14,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { Text, Button } from 'react-native-paper';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing } from '../../src/constants/theme';
 import { CANONICAL_BOOKS, CanonicalBook, getChapterVerseCount } from '../../src/constants/bibleData';
@@ -28,6 +28,7 @@ import {
 } from '../../src/components/passagePicker/passagePickerUtils';
 import { useAuth } from '../../src/context/AuthContext';
 import { useReaderFontSize } from '../../src/hooks/useReaderFontSize';
+import { PREFERENCES, setPreference } from '../../src/state/preferences';
 import { BibleTranslation } from '../../src/types/user';
 import { getTemplateById } from '../../src/constants/templates';
 
@@ -52,8 +53,9 @@ function versionIdFromProfile(profile: ReturnType<typeof useAuth>['profile']): n
 
 export default function BibleBrowseScreen() {
   const router = useRouter();
+  const launchParams = useRef(useLocalSearchParams<{ book?: string; chapter?: string }>()).current;
   const { profile } = useAuth();
-  const { readerFontSize, setReaderFontSize } = useReaderFontSize(16);
+  const { readerFontSize, setReaderFontSize } = useReaderFontSize();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
 
   const [reading, setReading] = useState(false);
@@ -123,6 +125,7 @@ export default function BibleBrowseScreen() {
     setChapter(nextChapter);
     setExpandedBook(book);
     setReading(true);
+    setPreference(PREFERENCES.lastChapter, { book, chapter: nextChapter });
 
     if (
       Platform.OS === 'web' &&
@@ -150,38 +153,37 @@ export default function BibleBrowseScreen() {
     openChapter(stop.book, stop.chapter);
   }, [bookName, chapter, openChapter]);
 
-  // Sync initial URL query params and browser Back/Forward (popstate) on web
+  const openFromParams = useCallback((qBook?: string | null, qChapter?: string | null) => {
+    const match = CANONICAL_BOOKS.find((b) => b.name.toLowerCase() === qBook?.toLowerCase());
+    const number = Number(qChapter);
+    if (!match || !Number.isInteger(number) || number < 1 || number > match.chapters) return false;
+    openChapter(match.name, number, { fromHistory: true });
+    return true;
+  }, [openChapter]);
+
+  // Open the chapter in the route, whether it came from the address bar or from opening
+  // the app on the last chapter read.
+  useEffect(() => {
+    openFromParams(launchParams.book, launchParams.chapter);
+  }, [openFromParams, launchParams]);
+
+  // Follow the browser's Back and Forward buttons on web.
   useEffect(() => {
     if (
       Platform.OS !== 'web' ||
       typeof window === 'undefined' ||
-      typeof window.location?.search !== 'string'
+      typeof window.location?.search !== 'string' ||
+      typeof window.addEventListener !== 'function'
     ) {
       return;
     }
-
-    const applyUrlState = (isInitial: boolean) => {
+    const onPopState = () => {
       const params = new URLSearchParams(window.location.search);
-      const qBook = params.get('book');
-      const qChapter = Number(params.get('chapter'));
-      const matchedBook = qBook
-        ? CANONICAL_BOOKS.find((b) => b.name.toLowerCase() === qBook.toLowerCase())
-        : undefined;
-
-      if (matchedBook && Number.isInteger(qChapter) && qChapter >= 1 && qChapter <= matchedBook.chapters) {
-        openChapter(matchedBook.name, qChapter, { fromHistory: true });
-      } else if (!isInitial) {
-        setReading(false);
-      }
+      if (!openFromParams(params.get('book'), params.get('chapter'))) setReading(false);
     };
-
-    applyUrlState(true);
-
-    if (typeof window.addEventListener !== 'function') return;
-    const onPopState = () => applyUrlState(false);
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, [openChapter]);
+  }, [openFromParams]);
 
   // Keep document.title in sync on web when drilling into a chapter
   useEffect(() => {

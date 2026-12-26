@@ -1,57 +1,15 @@
-import { useEffect, useState } from 'react';
-import safeStorage from '../utils/safeStorage';
+import { getPreference, PREFERENCES, setPreference, VerseLayout } from '../state/preferences';
+import { usePreference } from './usePreference';
 
 /**
  * 'paragraphs' follows the printed Bible's paragraphs and stanzas, with poetry run
  * together as prose;
  * 'verse-per-line' starts every verse on its own line.
  */
-export type VerseLayout = 'paragraphs' | 'verse-per-line';
+export type { VerseLayout };
 
-export const VERSE_LAYOUT_STORAGE_KEY = 'bible_verse_layout';
-export const DEFAULT_VERSE_LAYOUT: VerseLayout = 'paragraphs';
+export const DEFAULT_VERSE_LAYOUT: VerseLayout = PREFERENCES.verseLayout.fallback;
 
-export function isVerseLayout(value: unknown): value is VerseLayout {
-  return value === 'paragraphs' || value === 'verse-per-line';
-}
-
-let current: VerseLayout = DEFAULT_VERSE_LAYOUT;
-let loaded: Promise<void> | null = null;
-const listeners = new Set<(layout: VerseLayout) => void>();
-
-function emit(layout: VerseLayout) {
-  current = layout;
-  listeners.forEach((l) => l(layout));
-}
-
-function loadOnce(): Promise<void> {
-  if (!loaded) {
-    loaded = safeStorage
-      .getItem(VERSE_LAYOUT_STORAGE_KEY)
-      .then((stored) => {
-        if (isVerseLayout(stored) && stored !== current) emit(stored);
-      })
-      .catch(() => {});
-  }
-  return loaded;
-}
-
-export function setVerseLayout(layout: VerseLayout): void {
-  emit(layout);
-  safeStorage.setItem(VERSE_LAYOUT_STORAGE_KEY, layout).catch(() => {});
-}
-
-/** Shared across every reader and Settings, so a change shows up everywhere at once. */
-export function useVerseLayout(): [VerseLayout, (layout: VerseLayout) => void] {
-  const [layout, setLayout] = useState<VerseLayout>(current);
-
-  useEffect(() => {
-    listeners.add(setLayout);
-    loadOnce().then(() => setLayout(current));
-    return () => {
-      listeners.delete(setLayout);
-    };
-  }, []);
-
-  return [layout, setVerseLayout];
-}
+export const getVerseLayout = () => getPreference(PREFERENCES.verseLayout);
+export const setVerseLayout = (layout: VerseLayout) => setPreference(PREFERENCES.verseLayout, layout);
+export const useVerseLayout = () => usePreference(PREFERENCES.verseLayout);

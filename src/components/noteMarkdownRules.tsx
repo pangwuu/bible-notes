@@ -1,14 +1,17 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { renderRules, type RenderRules } from 'react-native-markdown-display';
-import { noteProse } from '../constants/theme';
+import type { NoteProse } from '../constants/noteProse';
 
 /**
  * Bullets are drawn as a circle rather than a "•" character: the character's size
  * depends on the font (and the library uses a smaller "·" on iOS), while the editor's
  * marker is a fixed disc. Numbered items keep the library's rendering.
  */
-export const noteListItemRule: RenderRules['list_item'] = (node, children, parent, styles, inheritedStyles) => {
+export const createNoteListItemRule = (
+  prose: NoteProse
+): NonNullable<RenderRules['list_item']> => (node, children, parent, styles, inheritedStyles) => {
+  const dot = dotStyles(prose);
   const nearestList = parent.find((p: any) => p.type === 'bullet_list' || p.type === 'ordered_list');
   if (nearestList?.type !== 'bullet_list') {
     return renderRules.list_item!(node, children, parent, styles, inheritedStyles);
@@ -24,16 +27,16 @@ export const noteListItemRule: RenderRules['list_item'] = (node, children, paren
   );
 };
 
-const dot = StyleSheet.create({
+const dotStyles = (prose: NoteProse) => ({
   slot: {
-    width: noteProse.listIndent,
-    height: noteProse.body.lineHeight,
-    justifyContent: 'center',
-    paddingLeft: noteProse.markerGap,
+    width: prose.listIndent,
+    height: prose.body.lineHeight,
+    justifyContent: 'center' as const,
+    paddingLeft: prose.markerGap,
   },
   disc: {
-    width: noteProse.bulletDiameter,
-    height: noteProse.bulletDiameter,
-    borderRadius: noteProse.bulletDiameter / 2,
+    width: prose.bulletDiameter,
+    height: prose.bulletDiameter,
+    borderRadius: prose.bulletDiameter / 2,
   },
 });

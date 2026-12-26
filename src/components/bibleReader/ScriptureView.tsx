@@ -15,6 +15,7 @@ import { findCanonicalBook } from '../../constants/bibleData';
 import { VerseItem } from './VerseItem';
 import { ActivePassageContext } from './useBibleReader';
 import { DEFAULT_VERSE_LAYOUT, VerseLayout } from '../../hooks/useVerseLayout';
+import { DEFAULT_SCRIPTURE_TYPEFACE, ScriptureTypeface } from '../../hooks/useTextSettings';
 
 // An em space gives the first-line indent printed Bibles use to mark a new paragraph.
 const PARAGRAPH_INDENT = '\u2003';
@@ -36,6 +37,7 @@ interface ScriptureViewProps {
   selectedTranslation: BibleTranslation;
   targetPassage?: PassageReference;
   fontSize: number;
+  typeface?: ScriptureTypeface;
   showVerseNumbers: boolean;
   selectedVerses: Set<number>;
   activeContext?: ActivePassageContext | null;
@@ -55,6 +57,7 @@ export const ScriptureView: React.FC<ScriptureViewProps> = ({
   selectedTranslation,
   targetPassage,
   fontSize,
+  typeface = DEFAULT_SCRIPTURE_TYPEFACE,
   showVerseNumbers,
   selectedVerses,
   activeContext,
@@ -149,6 +152,7 @@ export const ScriptureView: React.FC<ScriptureViewProps> = ({
         linkedSection={linked}
         showVerseNumbers={showVerseNumbers}
         fontSize={fontSize}
+        typeface={typeface}
         onToggle={(num) => onToggleVerse(num, currentContext)}
         onLayout={(e) => {
           const totalY = sectionBaseY + (e.nativeEvent?.layout?.y || 0);
@@ -226,7 +230,7 @@ export const ScriptureView: React.FC<ScriptureViewProps> = ({
     const hasAnyHeading = verseList.some((v) => Boolean(v.heading && v.heading.trim()));
     if (!hasAnyHeading) {
       return (
-        <Text style={styles.verseParagraph}>
+        <Text style={[styles.verseParagraph, { fontFamily: typeface.fontFamily }]}>
           {renderVerseRun(verseList, sec, secIdx)}
         </Text>
       );
@@ -242,6 +246,7 @@ export const ScriptureView: React.FC<ScriptureViewProps> = ({
               styles.pericopeHeading,
               {
                 fontSize: fontSize + 1,
+                fontFamily: typeface.fontFamily,
                 lineHeight: Math.round((fontSize + 1) * 1.4),
                 marginTop: gIdx === 0 && (!sec || !sec.title) ? spacing.xs : spacing.md,
               },
@@ -250,7 +255,7 @@ export const ScriptureView: React.FC<ScriptureViewProps> = ({
             {grp.heading}
           </Text>
         ) : null}
-        <Text style={styles.verseParagraph}>
+        <Text style={[styles.verseParagraph, { fontFamily: typeface.fontFamily }]}>
           {renderVerseRun(grp.verses, sec, secIdx)}
         </Text>
       </View>
@@ -270,7 +275,7 @@ export const ScriptureView: React.FC<ScriptureViewProps> = ({
               }}
             >
               {sec.title ? (
-                <Text style={[styles.passageSectionTitle, { fontSize: fontSize + 2 }]}>
+                <Text style={[styles.passageSectionTitle, { fontSize: fontSize + 2, fontFamily: typeface.fontFamily }]}>
                   {sec.title}
                 </Text>
               ) : null}
@@ -290,7 +295,11 @@ export const ScriptureView: React.FC<ScriptureViewProps> = ({
           <Text
             style={[
               styles.scriptureText,
-              { fontSize, lineHeight: Math.round(fontSize * 1.5) },
+              {
+                fontSize,
+                fontFamily: typeface.fontFamily,
+                lineHeight: Math.round(fontSize * typeface.lineSpacing),
+              },
             ]}
           >
             {passageResult?.text}

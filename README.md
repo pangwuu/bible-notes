@@ -49,6 +49,12 @@ Each study note captures three kinds of reflection on a passage:
 - Cross references from [OpenBible.info](https://www.openbible.info/labs/cross-references/) (CC BY 4.0)
 - Passages are cached after first read; public-domain translations can be downloaded in full
 
+### Personalising
+- Font, line spacing and text size, set separately for the Bible and for notes
+- Dashboard sections in any order, each of which can be hidden, with 3, 5 or 10 recent notes
+- Open the app on the Dashboard, Notes, the Bible or the last chapter read
+- Settings follow the account between devices
+
 ### Friends
 - Find people by name or username
 - Mutual friend requests, and profile pages listing a friend's shared notes
@@ -138,18 +144,19 @@ app/                      Screens (Expo Router)
   (tabs)/                 index (Dashboard), notes, bible, friends, settings
   note/                   [id] (detail and reader), edit
   templates/              index (manage), [id] (edit)
+  settings/               reading, bible, notes, dashboard, friends (pages behind the Settings tab)
   friend/[id].tsx         Friend profile and shared notes
   notifications.tsx       Notification list
   recently-deleted.tsx    Restore or purge deleted notes
   bible-versions.tsx      About the translations
 src/
   assets/crossrefs/       Generated cross-reference data
-  components/             UI, including bibleReader/, passagePicker/, richEditor/, notes/
+  components/             UI, including bibleReader/, passagePicker/, richEditor/, notes/, settings/
   constants/              Theme, templates, Bible books and versions
   context/                AuthContext
   hooks/                  Reader, editor and browser preferences, downloads
   services/               Firebase, notes, Bible text, friends, notifications
-  state/                  Undo state for deleted notes and templates
+  state/                  Preferences, and undo state for deleted notes and templates
   types/                  Domain types
   utils/                  Passage parsing, validation, storage
 tests/                    unit/, screens/, integration/, rules/

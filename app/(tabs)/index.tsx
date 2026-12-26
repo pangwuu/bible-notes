@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, useRef } from 'react';
+import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { View, StyleSheet, ScrollView, Pressable, RefreshControl } from 'react-native';
 import { Text } from 'react-native-paper';
 import { useRouter, useFocusEffect } from 'expo-router';
@@ -16,7 +16,8 @@ import DashboardGreeting from '../../src/components/DashboardGreeting';
 import InstallAppCard from '../../src/components/InstallAppCard';
 import AddNoteFAB from '../../src/components/AddNoteFAB';
 import UnfinishedDrafts from '../../src/components/UnfinishedDrafts';
-import safeStorage from '../../src/utils/safeStorage';
+import { DashboardSection, getPreference, PREFERENCES } from '../../src/state/preferences';
+import { usePreference } from '../../src/hooks/usePreference';
 import FriendActivityLoadingIndicator from '../../src/components/FriendActivityLoadingIndicator';
 import {
   getDashboardFriendActivity,
@@ -24,19 +25,10 @@ import {
   DashboardFriendActivity,
 } from '../../src/services/dashboardService';
 
-export interface HiddenSectionsState {
-  recentNotes: boolean;
-  friendsActivity: boolean;
-  rediscover: boolean;
-}
-
-const DASHBOARD_HIDDEN_SECTIONS_KEY = 'dashboard_hidden_sections';
-
 export default function DashboardScreen() {
   const router = useRouter();
   const { user, profile } = useAuth();
   const [allUserNotes, setAllUserNotes] = useState<Note[]>([]);
-  const [recentNotes, setRecentNotes] = useState<Note[]>([]);
   const [friendActivity, setFriendActivity] = useState<DashboardFriendActivity>({
     intersectingNotes: [],
     otherFriendNotes: [],
@@ -47,34 +39,15 @@ export default function DashboardScreen() {
   const [loadingFriendActivity, setLoadingFriendActivity] = useState<boolean>(true);
   const hasLoadedFriendActivityOnceRef = useRef<boolean>(false);
   const [refreshing, setRefreshing] = useState<boolean>(false);
-  const [hiddenSections, setHiddenSections] = useState<HiddenSectionsState>({
-    recentNotes: false,
-    friendsActivity: false,
-    rediscover: false,
-  });
+  const [hiddenSections, setHiddenSections] = usePreference(PREFERENCES.dashboardHidden);
+  const [sectionOrder] = usePreference(PREFERENCES.dashboardOrder);
+  const [recentCount] = usePreference(PREFERENCES.recentNotesCount);
+  const recentNotes = useMemo(() => allUserNotes.slice(0, recentCount), [allUserNotes, recentCount]);
   const [showAllSharedPassages, setShowAllSharedPassages] = useState(false);
   const [showAllRecentUpdates, setShowAllRecentUpdates] = useState(false);
 
-  useEffect(() => {
-    safeStorage.getItem(DASHBOARD_HIDDEN_SECTIONS_KEY).then((val) => {
-      if (val) {
-        try {
-          const parsed = JSON.parse(val);
-          setHiddenSections((prev) => ({ ...prev, ...parsed }));
-        } catch {
-          // ignore parse error
-        }
-      }
-    });
-  }, []);
-
-  const toggleSection = useCallback((section: keyof HiddenSectionsState) => {
-    setHiddenSections((prev) => {
-      const next = { ...prev, [section]: !prev[section] };
-      safeStorage.setItem(DASHBOARD_HIDDEN_SECTIONS_KEY, JSON.stringify(next)).catch(() => {});
-      return next;
-    });
-  }, []);
+  const toggleSection = (section: DashboardSection) =>
+    setHiddenSections({ ...hiddenSections, [section]: !hiddenSections[section] });
 
   const loadDashboardData = useCallback(async () => {
     if (!user?.uid) return;
@@ -82,11 +55,10 @@ export default function DashboardScreen() {
       // 1. Fetch user notes first (progressive load)
       const notes = await notesService.getUserNotes(user.uid);
       setAllUserNotes(notes);
-      const topRecent = notes.slice(0, 5);
-      setRecentNotes(topRecent);
 
-      // 2. Select a random note (preferring notes not in the top 5 recent notes)
-      const recentIds = new Set(topRecent.map((n) => n.id));
+      // 2. Select a random note, preferring ones that aren't listed under Recent Notes
+      const shown = getPreference(PREFERENCES.recentNotesCount);
+      const recentIds = new Set(notes.slice(0, shown).map((n) => n.id));
       setRandomNote((prev) => selectRandomReflectionNote(notes, recentIds, prev?.id));
       setLoading(false);
 
@@ -146,26 +118,9 @@ export default function DashboardScreen() {
     friendActivity.intersectingNotes.length > 0 ||
     friendActivity.otherFriendNotes.length > 0;
 
-  return (
-    <View style={styles.screen}>
-      <ScrollView
-        contentContainerStyle={styles.container}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={colors.accentKeyIdea}
-          />
-        }
-      >
-        {/* CLAUDE-STYLE GREETING */}
-        <DashboardGreeting />
-
-        <InstallAppCard dismissible />
-
-        <UnfinishedDrafts uid={user?.uid} />
-
-        {/* SECTION 1: RECENT NOTES */}
+  const sections: Record<DashboardSection, React.ReactNode> = {
+    recentNotes: (
+      <>
         <View style={styles.sectionHeaderRow}>
           <Text style={styles.sectionHeading}>Recent Notes</Text>
           <Pressable
@@ -215,11 +170,10 @@ export default function DashboardScreen() {
             ))
           )
         )}
-
-        {/* SECTION 2: FRIENDS' ACTIVITY */}
-        {profile?.settings?.enable_friends !== false && (
+      </>
+    ),
+    friendsActivity: profile?.settings?.enable_friends !== false && (
           <>
-            <View style={styles.sectionDivider} />
             <View style={styles.sectionHeaderRow}>
               <Text style={styles.sectionHeading}>Friends' Activity</Text>
               <Pressable
@@ -370,12 +324,9 @@ export default function DashboardScreen() {
               )
             )}
           </>
-        )}
-
-        {/* SECTION 3: REDISCOVER A REFLECTION */}
-        {randomNote ? (
+        ),
+    rediscover: randomNote ? (
           <>
-            <View style={styles.sectionDivider} />
             <View style={styles.sectionHeaderRow}>
               <Text style={styles.sectionHeading}>Rediscover a Reflection</Text>
               <Pressable
@@ -406,7 +357,44 @@ export default function DashboardScreen() {
               />
             )}
           </>
-        ) : null}
+        ) : null,
+  };
+  const shownSections = sectionOrder.filter((id) => sections[id]);
+
+  return (
+    <View style={styles.screen}>
+      <ScrollView
+        contentContainerStyle={styles.container}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.accentKeyIdea}
+          />
+        }
+      >
+        {/* CLAUDE-STYLE GREETING */}
+        <DashboardGreeting />
+
+        <InstallAppCard dismissible />
+
+        <UnfinishedDrafts uid={user?.uid} />
+
+        {shownSections.map((id, index) => (
+          <React.Fragment key={id}>
+            {index > 0 ? <View style={styles.sectionDivider} /> : null}
+            {sections[id]}
+          </React.Fragment>
+        ))}
+
+        <Pressable
+          style={styles.arrangeButton}
+          onPress={() => router.push('/settings/dashboard')}
+          accessibilityRole="button"
+        >
+          <Ionicons name="options-outline" size={16} color={colors.textSecondary} />
+          <Text style={styles.arrangeButtonText}>Arrange dashboard</Text>
+        </Pressable>
       </ScrollView>
 
       <AddNoteFAB />
@@ -455,6 +443,20 @@ const styles = StyleSheet.create({
     backgroundColor: colors.borderHairline,
     marginTop: spacing.md,
     marginBottom: spacing.lg,
+  },
+  arrangeButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'center',
+    gap: spacing.xs,
+    minHeight: 44,
+    paddingHorizontal: spacing.md,
+    marginTop: spacing.md,
+  },
+  arrangeButtonText: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: colors.textSecondary,
   },
   subSectionContainer: {
     marginBottom: spacing.sm,

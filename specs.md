@@ -57,8 +57,8 @@ Supported translations: ESV (default), NIV, NASB, NIrV, AMP, BSB, WEB, ASV, FBV,
 Settings offers full downloads of BSB and KJV from the `bibles` collection in Firestore into the device cache. Only public-domain texts qualify; the licensed editions may be cached per passage but not downloaded in bulk. A translation may be offered only if it is in the supported list above and all 1,189 of its chapters are seeded. A download counts as complete only when every chapter was saved; otherwise Settings shows how many were.
 
 ### 3.3 Reader
-- Verse numbers, verse layout (printed paragraphs or one verse per line) and text size are adjustable.
-- The same three settings apply to related passages and to the preview opened from a verse reference in a note.
+- Verse numbers, verse layout (printed paragraphs or one verse per line), text size, font and line spacing are adjustable.
+- The same settings apply to related passages and to the preview opened from a verse reference in a note.
 - Selected verses can be linked into a note section. Settings control where the link is inserted and whether the view moves to the note.
 - Cross references are bundled with the app and work offline.
 
@@ -86,12 +86,21 @@ Email and password sign-up, sign-in and password reset. Usernames are unique: 3 
 
 | Group | Settings |
 |---|---|
-| Preferences | Social & Friends, default template, default visibility, preferred translation |
-| Note editor | Move to note after linking, label moved text, scroll to the cursor after formatting (web), show the "To Bible" button, linked verse placement, Recently Deleted |
-| Bible display | Verse numbers, verse layout, default text size |
-| Offline | Bible download, clear passage cache |
+| Reading and text | Font and line spacing (Bible and notes), Bible text size, verse numbers, verse layout, note text size |
+| Bible and offline | Preferred translation, Bible download, clear passage cache |
+| Notes and editor | Default template, linked verse placement, move to note after linking, scroll to the cursor after formatting (web), show the "To Bible" button, label moved text |
+| Dashboard and opening screen | Opening screen, section order and visibility, number of recent notes |
+| Friends and sharing | Social & Friends, default visibility |
 
-On web, an install guide is also shown until the app runs from the home screen.
+The Settings tab lists these groups with their current values, along with Recently Deleted and sign out. On web, an install guide is also shown until the app runs from the home screen.
+
+### 5.1 Where preferences are kept
+- Display preferences are saved in the profile's `settings` and copied to the device for offline use. The profile's value wins. Each change writes only its own `settings.<field>`, so a device with an old copy cannot undo a choice made elsewhere.
+- Pane widths and the last chapter read stay on the device. Profiles are readable by every signed-in user, so nothing about what someone reads or writes goes in `settings`.
+- When another account signs in on the same device, the previous account's preferences are cleared.
+- Choices that older versions kept only on the device are uploaded once per account, for fields the profile doesn't have yet.
+- Note text can't go below 16, because iPhones zoom the page when a smaller text box is focused.
+- The opening screen applies once per launch or sign-in, and only when the app is opened at the Dashboard. Links to other pages are left alone.
 
 ## 6. Firestore data model
 
@@ -212,11 +221,12 @@ Summary of `firestore.rules`:
 | Route | Purpose |
 |---|---|
 | `(auth)/login`, `(auth)/register` | Sign in, reset password, create an account |
-| `(tabs)/index` | Dashboard: recent notes, unfinished drafts, friends' activity, a past reflection |
+| `(tabs)/index` | Dashboard: unfinished drafts, then recent notes, friends' activity and a past reflection in the chosen order |
 | `(tabs)/notes` | Notes browser |
-| `(tabs)/bible` | Bible reader |
+| `(tabs)/bible` | Bible reader; `?book=Romans&chapter=8` opens a chapter |
 | `(tabs)/friends` | Friends, requests, search |
-| `(tabs)/settings` | Settings and sign out |
+| `(tabs)/settings` | Settings menu and sign out |
+| `settings/reading`, `bible`, `notes`, `dashboard`, `friends` | Settings pages |
 | `note/[id]`, `note/edit` | Note with reader and overlap badges; editor |
 | `templates`, `templates/[id]` | Manage and edit templates |
 | `friend/[id]` | Friend profile and shared notes |

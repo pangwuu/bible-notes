@@ -14,10 +14,10 @@ function currentDefaultId(profile: ProfileLike): string | undefined {
   return profile?.settings?.default_template_id || profile?.default_template_id;
 }
 
-function defaultTemplateUpdates(profile: ProfileLike, templateId: string): Partial<UserProfile> {
+function defaultTemplateUpdates(templateId: string): Partial<UserProfile> {
   return {
     default_template_id: templateId,
-    settings: { ...profile?.settings, default_template_id: templateId },
+    settings: { default_template_id: templateId },
   };
 }
 
@@ -49,7 +49,7 @@ export function deleteCustomTemplate(
 
   const wasDefault = currentDefaultId(profile) === templateId;
   const updates: Partial<UserProfile> = { custom_templates: templates };
-  if (wasDefault) Object.assign(updates, defaultTemplateUpdates(profile, DEFAULT_TEMPLATE.id));
+  if (wasDefault) Object.assign(updates, defaultTemplateUpdates(DEFAULT_TEMPLATE.id));
 
   const write = (async () => {
     if (wasDefault) await safeStorage.setItem(DEFAULT_TEMPLATE_KEY, DEFAULT_TEMPLATE.id);
@@ -68,7 +68,7 @@ export async function restoreCustomTemplate(
   const updates: Partial<UserProfile> = { custom_templates: templates };
   // Only take the default back if nobody picked a different one in the meantime.
   if (notice.wasDefault && currentDefaultId(profile) === DEFAULT_TEMPLATE.id) {
-    Object.assign(updates, defaultTemplateUpdates(profile, notice.template.id));
+    Object.assign(updates, defaultTemplateUpdates(notice.template.id));
     await safeStorage.setItem(DEFAULT_TEMPLATE_KEY, notice.template.id);
   }
   await updateUserProfile(uid, updates);

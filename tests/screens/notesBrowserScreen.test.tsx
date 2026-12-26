@@ -12,6 +12,7 @@ import NotesBrowserScreen from '../../app/(tabs)/notes';
 import * as notesService from '../../src/services/notesService';
 import { Note } from '../../src/types/note';
 import safeStorage from '../../src/utils/safeStorage';
+import { resetPreferences } from '../../src/state/preferences';
 
 const mockPush = jest.fn();
 
@@ -111,6 +112,7 @@ describe('NotesBrowserScreen (app/(tabs)/notes.tsx)', () => {
     jest.clearAllMocks();
     safeStorage._clearMemoryStore();
     await safeStorage.clear();
+    resetPreferences();
     RN.Dimensions.set({ window: { width: 390, height: 844, scale: 2, fontScale: 1 } });
   });
 
@@ -326,10 +328,6 @@ describe('NotesBrowserScreen (app/(tabs)/notes.tsx)', () => {
       expect(label()).toBe('Reverse order, currently First to last');
       await press('filter-sort-direction-reversed');
       expect(label()).toBe('Reverse order, currently Last to first');
-      await act(async () => {
-        await safeStorage.removeItem('notes_sort_by');
-        await safeStorage.removeItem('notes_sort_reversed');
-      });
       setItem.mockRestore();
     });
 

@@ -39,7 +39,6 @@ export default function BibleVersionsScreen() {
         preferred_version_id: versionId,
         preferred_translation: shortName,
         settings: {
-          ...profile?.settings,
           preferred_version_id: versionId,
           preferred_translation: shortName,
         },

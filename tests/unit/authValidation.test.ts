@@ -442,10 +442,8 @@ describe('AuthService Integration Tests (Mocked Firebase)', () => {
         expect.objectContaining({
           default_template_id: 'soap',
           enable_friends: false,
-          settings: expect.objectContaining({
-            default_template_id: 'soap',
-            enable_friends: false,
-          }),
+          'settings.default_template_id': 'soap',
+          'settings.enable_friends': false,
         })
       );
     });

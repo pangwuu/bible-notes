@@ -19,7 +19,7 @@ import { useLocalSearchParams, useNavigation, useRouter, useFocusEffect } from '
 import { Ionicons } from '@expo/vector-icons';
 import { TemplateIcon } from '../../src/components/TemplateIcon';
 import Markdown from 'react-native-markdown-display';
-import { noteListItemRule } from '../../src/components/noteMarkdownRules';
+import { createNoteListItemRule } from '../../src/components/noteMarkdownRules';
 import { colors, spacing, radii, typography, getNoteMarkdownStyles, layout } from '../../src/constants/theme';
 import { getSectionColor } from '../../src/constants/templates';
 import * as notesService from '../../src/services/notesService';
@@ -34,6 +34,7 @@ import FriendActivityLoadingIndicator from '../../src/components/FriendActivityL
 import { buildLinkedVerseMap } from '../../src/utils/verseLinkUtils';
 import NoteCard from '../../src/components/NoteCard';
 import { useReaderFontSize } from '../../src/hooks/useReaderFontSize';
+import { useNoteProse } from '../../src/hooks/useTextSettings';
 import HeaderOverflowMenu from '../../src/components/HeaderOverflowMenu';
 import { useVersePreview } from '../../src/hooks/useVersePreview';
 import StudySplit from '../../src/components/note/StudySplit';
@@ -56,7 +57,8 @@ export default function NoteDetailScreen() {
   const [showRelatedNotes, setShowRelatedNotes] = useState<boolean>(true);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  const { readerFontSize, setReaderFontSize } = useReaderFontSize(16);
+  const { readerFontSize, setReaderFontSize } = useReaderFontSize();
+  const prose = useNoteProse();
   const [activeSegmentIndex, setActiveSegmentIndex] = useState<number | null>(null);
   const [targetHighlightedVerse, setTargetHighlightedVerse] = useState<TargetVerseHighlight | null>(null);
   const [showAllOverlaps, setShowAllOverlaps] = useState<boolean>(false);
@@ -434,9 +436,10 @@ export default function NoteDetailScreen() {
   const markdownRulesCache = useRef<Record<string, any>>({});
   const getMarkdownRules = useCallback(
     (secColor: string) => {
-      if (!markdownRulesCache.current[secColor]) {
-        markdownRulesCache.current[secColor] = {
-          list_item: noteListItemRule,
+      const cacheKey = `${prose.key}|${secColor}`;
+      if (!markdownRulesCache.current[cacheKey]) {
+        markdownRulesCache.current[cacheKey] = {
+          list_item: createNoteListItemRule(prose),
           link: (node: any, children: any, _parent: any, _styles: any) => {
             const href = node.attributes?.href || '';
             const isVerse = href.startsWith('verse:');
@@ -460,9 +463,9 @@ export default function NoteDetailScreen() {
           },
         };
       }
-      return markdownRulesCache.current[secColor];
+      return markdownRulesCache.current[cacheKey];
     },
-    [handleLinkPress]
+    [handleLinkPress, prose]
   );
 
   if (loading) {
@@ -710,7 +713,7 @@ export default function NoteDetailScreen() {
 
               {Boolean(sec.content?.trim()) && (
                 <Markdown
-                  style={getNoteMarkdownStyles(secColor)}
+                  style={getNoteMarkdownStyles(secColor, prose)}
                   rules={getMarkdownRules(secColor)}
                   onLinkPress={handleLinkPress}
                 >
@@ -736,7 +739,7 @@ export default function NoteDetailScreen() {
                 </Text>
               </View>
               <Markdown
-                style={getNoteMarkdownStyles(colors.accent.keyIdea)}
+                style={getNoteMarkdownStyles(colors.accent.keyIdea, prose)}
                 rules={getMarkdownRules(colors.accent.keyIdea)}
                 onLinkPress={handleLinkPress}
               >
@@ -759,7 +762,7 @@ export default function NoteDetailScreen() {
                 </Text>
               </View>
               <Markdown
-                style={getNoteMarkdownStyles(colors.accent.question)}
+                style={getNoteMarkdownStyles(colors.accent.question, prose)}
                 rules={getMarkdownRules(colors.accent.question)}
                 onLinkPress={handleLinkPress}
               >
@@ -782,7 +785,7 @@ export default function NoteDetailScreen() {
                 </Text>
               </View>
               <Markdown
-                style={getNoteMarkdownStyles(colors.accent.application)}
+                style={getNoteMarkdownStyles(colors.accent.application, prose)}
                 rules={getMarkdownRules(colors.accent.application)}
                 onLinkPress={handleLinkPress}
               >
@@ -808,7 +811,7 @@ export default function NoteDetailScreen() {
                 </Text>
               </View>
               <Markdown
-                style={getNoteMarkdownStyles(colors.accent.keyIdea)}
+                style={getNoteMarkdownStyles(colors.accent.keyIdea, prose)}
                 rules={getMarkdownRules(colors.accent.keyIdea)}
                 onLinkPress={handleLinkPress}
               >

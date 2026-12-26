@@ -6,7 +6,10 @@ import {
   RichSectionInput,
   SectionFormatBar,
 } from '../../src/components/richEditor/RichSectionInput.web';
+import { PREFERENCES, resetPreferences, setPreference } from '../../src/state/preferences';
 import { getSectionEditor, setActiveEditor } from '../../src/components/richEditor/activeEditor';
+
+jest.mock('../../src/services/authService', () => ({ updateUserProfile: jest.fn() }));
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -75,6 +78,25 @@ describe('RichSectionInput (web)', () => {
     expect(box().querySelectorAll('li')).toHaveLength(2);
     expect(box().textContent).toContain('[John 3:16]');
     expect(onChangeText).not.toHaveBeenCalled();
+  });
+
+  test('text settings restyle the open editor without rebuilding it', async () => {
+    await show('Hello world');
+    const before = editor();
+    const shell = () => box().closest<HTMLElement>('[style*="--bn-size"]')!.style;
+    expect(shell().getPropertyValue('--bn-size')).toBe('16px');
+    expect(shell().getPropertyValue('--bn-font')).toContain('SourceSerifPro');
+    await act(async () => {
+      setPreference(PREFERENCES.noteTextSize, 24);
+      setPreference(PREFERENCES.lineSpacing, 'relaxed');
+      setPreference(PREFERENCES.readingFont, 'sans');
+    });
+    expect(shell().getPropertyValue('--bn-size')).toBe('24px');
+    expect(shell().getPropertyValue('--bn-line')).toBe('42px');
+    expect(shell().getPropertyValue('--bn-font')).not.toContain('SourceSerifPro');
+    expect(editor()).toBe(before);
+    expect(onChangeText).not.toHaveBeenCalled();
+    await act(async () => resetPreferences());
   });
 
   test('typing reports markdown', async () => {

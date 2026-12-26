@@ -59,7 +59,7 @@ export default function VersePreviewModal({
   canJumpToPassage = true,
   customTitle,
 }: VersePreviewModalProps) {
-  const display = useScriptureDisplay(visible);
+  const display = useScriptureDisplay();
   const hasContent = passages.some((p) => p.verses.length > 0 || p.message);
   const title = customTitle || (book
     ? formatVerseRangeLabel(startVerse, endVerse, { book, chapter }, verses)

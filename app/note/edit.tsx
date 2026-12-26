@@ -169,7 +169,7 @@ export default function NoteEditScreen() {
 
   // Note State - defaults to null for new notes so users choose their own passage
   const [passage, setPassage] = useState<PassageReference | null>(null);
-  const { readerFontSize, setReaderFontSize } = useReaderFontSize(16);
+  const { readerFontSize, setReaderFontSize } = useReaderFontSize();
   const [activeSegmentIndex, setActiveSegmentIndex] = useState<number | null>(null);
 
   const activeSegmentPassage = useMemo(() => {

@@ -79,7 +79,7 @@ export const CrossReferencesSheet: React.FC<CrossReferencesSheetProps> = ({
   onAddPassage,
   isPassageIncluded,
 }) => {
-  const display = useScriptureDisplay(visible);
+  const display = useScriptureDisplay();
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const [scope, setScope] = useState<CrossRefScope>('exact');
   const [loadingText, setLoadingText] = useState(false);
@@ -165,7 +165,11 @@ export const CrossReferencesSheet: React.FC<CrossReferencesSheetProps> = ({
         <Text
           style={[
             styles.fallbackText,
-            { fontSize: display.fontSize, lineHeight: Math.round(display.fontSize * 1.5) },
+            {
+              fontSize: display.fontSize,
+              fontFamily: display.fontFamily,
+              lineHeight: Math.round(display.fontSize * display.lineSpacing),
+            },
           ]}
         >
           {fallbackText}

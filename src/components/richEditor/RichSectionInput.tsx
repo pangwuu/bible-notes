@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, TextInput } from 'react-native';
 import { colors, typography } from '../../constants/theme';
+import { useNoteProse } from '../../hooks/useTextSettings';
 import { RichSectionInputProps, SectionFormatBarProps } from './types';
 
 /**
@@ -19,6 +20,7 @@ export function RichSectionInput({
   onSelectionChange,
   onContentSizeChange,
 }: RichSectionInputProps) {
+  const prose = useNoteProse();
   const [height, setHeight] = React.useState<number | undefined>(undefined);
   return (
     <TextInput
@@ -44,7 +46,7 @@ export function RichSectionInput({
       autoCapitalize="sentences"
       autoCorrect
       editable={editable}
-      style={[styles.input, { minHeight }, height ? { height } : null]}
+      style={[styles.input, prose.faces.regular, prose.body, { minHeight }, height ? { height } : null]}
     />
   );
 }

@@ -1,4 +1,6 @@
 import React, { useEffect } from 'react';
+import { Pressable, StyleSheet } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Stack, useRouter, useSegments, useRootNavigationState } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -12,12 +14,14 @@ import {
   SourceSerifPro_700Bold,
   SourceSerifPro_400Regular_Italic,
 } from '@expo-google-fonts/source-serif-pro';
-import { colors, paperTheme, navigationTheme } from '../src/constants/theme';
+import { colors, spacing, paperTheme, navigationTheme } from '../src/constants/theme';
 import { AuthProvider, useAuth } from '../src/context/AuthContext';
 import { AppLoadingScreen } from '../src/components/AppLoadingScreen';
 import { getAuthRedirect } from '../src/utils/authRouting';
 import { applyWebThemeChrome, resolveWebThemeChromeColor } from '../src/utils/webThemeChrome';
 import { useIosPwaHeaderOptions } from '../src/hooks/useIosPwaHeaderOptions';
+import { useOpeningScreen } from '../src/hooks/useOpeningScreen';
+import { uploadDevicePreferences } from '../src/services/preferenceMigration';
 import { recoverPendingSaves } from '../src/services/pendingSaveRecovery';
 import { announceNotesChanged } from '../src/state/noteTrash';
 import DeletedNoteSnackbar from '../src/components/DeletedNoteSnackbar';
@@ -28,6 +32,30 @@ import WebAlertDialogHost from '../src/components/WebAlertDialogHost';
 SplashScreen.preventAutoHideAsync().catch(() => {
   // Ignore failure in web or reloaded environments
 });
+
+/** After a refresh there is no page to go back to, so Back leads to the Settings menu. */
+const settingsPageOptions =
+  (title: string) =>
+  ({ navigation }: { navigation: { canGoBack: () => boolean } }) => ({
+    title,
+    headerShown: true,
+    headerBackTitle: 'Back',
+    ...(navigation.canGoBack() ? null : { headerLeft: () => <BackToSettings /> }),
+  });
+
+function BackToSettings() {
+  const router = useRouter();
+  return (
+    <Pressable
+      onPress={() => router.replace('/(tabs)/settings')}
+      style={styles.backToSettings}
+      accessibilityRole="button"
+      accessibilityLabel="Back to Settings"
+    >
+      <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
+    </Pressable>
+  );
+}
 
 function RootNavigationLayout() {
   const { user, profile, loading } = useAuth();
@@ -50,6 +78,8 @@ function RootNavigationLayout() {
     }
   }, [user, profile, loading, segments, navigationState?.key, hasCompletedProfile]);
 
+  useOpeningScreen(Boolean(navigationState?.key) && !loading, isLoggedIntoApp, segments);
+
   useEffect(() => {
     // Login/auth keeps page base; logged-in app matches header/tab bar surface.
     if (loading) {
@@ -65,6 +95,12 @@ function RootNavigationLayout() {
       if (recovered) announceNotesChanged();
     });
   }, [user?.uid]);
+
+  useEffect(() => {
+    if (!user?.uid || !hasCompletedProfile) return;
+    // Rejects when offline; the next launch tries again.
+    uploadDevicePreferences(user.uid).catch(() => {});
+  }, [user?.uid, hasCompletedProfile]);
 
   if (loading) {
     return <AppLoadingScreen stage={user ? 'loadingProfile' : 'signingIn'} />;
@@ -175,6 +211,31 @@ function RootNavigationLayout() {
           }}
         />
 
+        <Stack.Screen
+          name="settings/reading"
+          options={settingsPageOptions('Reading and text')}
+        />
+
+        <Stack.Screen
+          name="settings/bible"
+          options={settingsPageOptions('Bible and offline')}
+        />
+
+        <Stack.Screen
+          name="settings/notes"
+          options={settingsPageOptions('Notes and editor')}
+        />
+
+        <Stack.Screen
+          name="settings/dashboard"
+          options={settingsPageOptions('Dashboard and opening screen')}
+        />
+
+        <Stack.Screen
+          name="settings/friends"
+          options={settingsPageOptions('Friends and sharing')}
+        />
+
         {/* Notification Center Modal */}
         <Stack.Screen
           name="notifications"
@@ -224,3 +285,14 @@ export default function RootLayout() {
     </SafeAreaProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  backToSettings: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: spacing.xs,
+    marginRight: spacing.sm,
+  },
+});
