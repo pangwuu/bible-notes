@@ -36,6 +36,8 @@ import NoteCard from '../../src/components/NoteCard';
 import { useReaderFontSize } from '../../src/hooks/useReaderFontSize';
 import HeaderOverflowMenu from '../../src/components/HeaderOverflowMenu';
 import { useVersePreview } from '../../src/hooks/useVersePreview';
+import StudySplit from '../../src/components/note/StudySplit';
+import { useStudySplit } from '../../src/hooks/useStudySplit';
 import { TOCSegmentBar } from '../../src/components/note/TOCSegmentBar';
 import { formatMarkdownCrossReferences } from '../../src/utils/crossReferenceParser';
 import { announceNoteDeleted } from '../../src/state/noteTrash';
@@ -59,7 +61,10 @@ export default function NoteDetailScreen() {
   const [targetHighlightedVerse, setTargetHighlightedVerse] = useState<TargetVerseHighlight | null>(null);
   const [showAllOverlaps, setShowAllOverlaps] = useState<boolean>(false);
 
+  const isSplit = useStudySplit();
   const scrollViewRef = useRef<ScrollView>(null);
+  const bibleScrollRef = useRef<ScrollView>(null);
+  const [dockedBarHeight, setDockedBarHeight] = useState(0);
   const sectionsContainerTop = useRef<number>(0);
   const bibleReaderTop = useRef<number>(0);
   const tocTop = useRef<number>(0);
@@ -117,11 +122,12 @@ export default function NoteDetailScreen() {
       const baseTop = bibleReaderTop.current > 0 ? bibleReaderTop.current : (tocTop.current > 0 ? tocTop.current : 0);
       const numVerseY = Number(verseRelY) || 0;
       const targetY = numVerseY > 0 ? Math.max(0, baseTop + numVerseY - 80) : (baseTop > 0 ? Math.max(0, baseTop - 16) : 0);
-      scrollViewRef.current?.scrollTo({ y: targetY, animated: true });
+      const passageScrollRef = isSplit ? bibleScrollRef : scrollViewRef;
+      passageScrollRef.current?.scrollTo({ y: targetY, animated: true });
       // Re-assert after Modal focus restoration can undo the animated scroll.
       setTimeout(() => {
         Keyboard.dismiss();
-        scrollViewRef.current?.scrollTo({ y: targetY, animated: false });
+        passageScrollRef.current?.scrollTo({ y: targetY, animated: false });
       }, 450);
 
       if (highlightTimerRef.current) {
@@ -141,7 +147,7 @@ export default function NoteDetailScreen() {
         setTargetHighlightedVerse(null);
       }, 4000);
     },
-    [note?.passage?.segments]
+    [note?.passage?.segments, isSplit]
   );
 
   const {
@@ -500,11 +506,62 @@ export default function NoteDetailScreen() {
         Boolean(note.arrowContent?.trim()) ||
         Boolean(note.content?.trim());
 
-  return (
+  const passageReader = (
+    <>
+      {/* Interactive Table of Contents (Passage Segments) */}
+      {note.passage?.segments && note.passage.segments.length > 0 && (
+        <TOCSegmentBar
+          segments={note.passage.segments}
+          activeSegmentIndex={activeSegmentIndex}
+          onSelectSegment={setActiveSegmentIndex}
+          onLayout={(y) => {
+            tocTop.current = y;
+          }}
+        />
+      )}
+
+      {/* Live Scripture Reading Card with Multi-Translation Comparison */}
+      <View
+        onLayout={(e) => {
+          bibleReaderTop.current = e.nativeEvent.layout.y;
+        }}
+      >
+        <BibleReader
+          passage={note.passage}
+          activeSegment={activeSegmentPassage}
+          fontSize={readerFontSize}
+          onFontSizeChange={setReaderFontSize}
+          preferredTranslation={profile?.preferred_version_id || profile?.settings?.preferred_version_id || profile?.settings?.preferred_translation || 'ESV'}
+          initiallyCollapsed={false}
+          linkedVerseMap={linkedVerseMap}
+          onVerseLayout={(key, y) => {
+            verseLayoutMap.current[key] = y;
+          }}
+          onJumpToSection={(sectionId) => {
+            setTargetHighlightedSection(sectionId);
+            setTimeout(() => {
+              setTargetHighlightedSection(null);
+            }, 2500);
+
+            const secY = sectionLayoutMap.current[sectionId];
+            if (typeof secY === 'number') {
+              const targetY = sectionsContainerTop.current + secY;
+              scrollViewRef.current?.scrollTo({ y: Math.max(0, targetY - 16), animated: true });
+            }
+          }}
+          targetHighlightedVerse={targetHighlightedVerse}
+          actionBarPlacement="docked"
+          onDockedActionBarHeightChange={isSplit ? setDockedBarHeight : undefined}
+        />
+      </View>
+    </>
+  );
+
+  const noteContent = (
     <ScrollView
       ref={scrollViewRef}
       style={styles.screen}
-      contentContainerStyle={styles.container}
+      contentContainerStyle={[styles.container, isSplit && styles.containerSplit]}
     >
       {/* Prominent Note Title & Passage Subtitle Header with Visibility Pill (Always Rendered) */}
       <View style={styles.titleHeaderBox}>
@@ -596,51 +653,7 @@ export default function NoteDetailScreen() {
         </>
       )}
 
-      {/* Interactive Table of Contents (Passage Segments) */}
-      {note.passage?.segments && note.passage.segments.length > 0 && (
-        <TOCSegmentBar
-          segments={note.passage.segments}
-          activeSegmentIndex={activeSegmentIndex}
-          onSelectSegment={setActiveSegmentIndex}
-          onLayout={(y) => {
-            tocTop.current = y;
-          }}
-        />
-      )}
-
-      {/* Live Scripture Reading Card with Multi-Translation Comparison */}
-      <View
-        onLayout={(e) => {
-          bibleReaderTop.current = e.nativeEvent.layout.y;
-        }}
-      >
-        <BibleReader
-          passage={note.passage}
-          activeSegment={activeSegmentPassage}
-          fontSize={readerFontSize}
-          onFontSizeChange={setReaderFontSize}
-          preferredTranslation={profile?.preferred_version_id || profile?.settings?.preferred_version_id || profile?.settings?.preferred_translation || 'ESV'}
-          initiallyCollapsed={false}
-          linkedVerseMap={linkedVerseMap}
-          onVerseLayout={(key, y) => {
-            verseLayoutMap.current[key] = y;
-          }}
-          onJumpToSection={(sectionId) => {
-            setTargetHighlightedSection(sectionId);
-            setTimeout(() => {
-              setTargetHighlightedSection(null);
-            }, 2500);
-
-            const secY = sectionLayoutMap.current[sectionId];
-            if (typeof secY === 'number') {
-              const targetY = sectionsContainerTop.current + secY;
-              scrollViewRef.current?.scrollTo({ y: Math.max(0, targetY - 16), animated: true });
-            }
-          }}
-          targetHighlightedVerse={targetHighlightedVerse}
-          actionBarPlacement="docked"
-        />
-      </View>
+      {!isSplit && passageReader}
 
       {/* Note Template Sections */}
       <View
@@ -877,6 +890,17 @@ export default function NoteDetailScreen() {
       {renderVersePreviewModal()}
     </ScrollView>
   );
+
+  return (
+    <StudySplit
+      isSplit={isSplit}
+      bible={passageReader}
+      bibleScrollRef={bibleScrollRef}
+      dockedBarHeight={dockedBarHeight}
+    >
+      {noteContent}
+    </StudySplit>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -892,6 +916,11 @@ const styles = StyleSheet.create({
   container: {
     padding: spacing.md,
     paddingBottom: spacing.xxl,
+  },
+  containerSplit: {
+    width: '100%',
+    maxWidth: layout.readingMaxWidth + spacing.md * 2,
+    alignSelf: 'center',
   },
   headerActions: {
     marginEnd: layout.headerEdgeInset - 6,

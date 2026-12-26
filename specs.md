@@ -40,6 +40,8 @@ Deleting moves the note to `deleted_notes`, with an undo bar. Recently Deleted l
 ### 2.5 Browsing
 The Notes tab shows a bookshelf, a book list, all notes, or tags. Shelves can be arranged by testament, genre, recency, volume of notes or alphabetically. Notes can be searched, filtered by tag and visibility, and sorted by last edited, created or canonical order. Wide screens show books and notes side by side.
 
+On tablets and laptops, writing or reading a note shows its passage on the left and the note on the right. Each side scrolls on its own, and in a browser the divider can be dragged. Phones, including on their side, keep the passage above the note.
+
 ## 3. Bible text
 
 ### 3.1 Sources

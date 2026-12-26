@@ -1,6 +1,6 @@
 /**
- * ResizableSplit — Bookshelf rail beside the notes pane, with a draggable divider
- * in the browser. A mouse can grab the whole line; on touch only the area around the
+ * ResizableSplit — a side pane beside a main pane, with a draggable divider in the
+ * browser. Used for the bookshelf in Notes and, through StudySplit, the Bible beside a note. A mouse can grab the whole line; on touch only the area around the
  * grip is live, so it doesn't block note taps or shelf swipes. The in-progress width lives here rather than in the screen, so a drag
  * re-renders only this wrapper and not every spine and note card.
  */
@@ -12,7 +12,6 @@ import type { BrowserPointer } from '../../hooks/useBrowserPointer';
 import {
   RAIL_MIN_WIDTH,
   TOUCH_RESIZE_MIN_WINDOW,
-  clampRailWidth,
   defaultRailWidth,
   maxRailWidth,
 } from '../../utils/railWidth';
@@ -22,6 +21,18 @@ const KEYBOARD_STEP = 24;
 const DRAG_THRESHOLD = 4;
 const DOUBLE_TAP_MS = 350;
 
+export interface SplitSizing {
+  minWidth: number;
+  maxWidth: (windowWidth: number) => number;
+  defaultWidth: (windowWidth: number) => number;
+}
+
+const BOOKSHELF_SIZING: SplitSizing = {
+  minWidth: RAIL_MIN_WIDTH,
+  maxWidth: maxRailWidth,
+  defaultWidth: defaultRailWidth,
+};
+
 export interface ResizableSplitProps {
   windowWidth: number;
   /** The user's chosen rail width, or null to follow the default. */
@@ -29,7 +40,10 @@ export interface ResizableSplitProps {
   /** The browser's main input, or null where the split can't be resized. */
   pointer: BrowserPointer | null;
   onChangeWidth: (width: number | null) => void;
+  /** The side pane, or null to give the main pane the full width. */
   rail: React.ReactNode;
+  sizing?: SplitSizing;
+  resizeLabel?: string;
   children: React.ReactNode;
 }
 
@@ -39,8 +53,13 @@ export const ResizableSplit: React.FC<ResizableSplitProps> = ({
   pointer,
   onChangeWidth,
   rail,
+  sizing = BOOKSHELF_SIZING,
+  resizeLabel = 'Resize bookshelf',
   children,
 }) => {
+  const maxWidth = sizing.maxWidth(windowWidth);
+  const clampWidth = (width: number) =>
+    Math.round(Math.min(maxWidth, Math.max(sizing.minWidth, width)));
   const drag = useRef<{ pointerId: number; startX: number; startWidth: number } | null>(null);
   const lastTapAt = useRef(0);
   const [dragWidth, setDragWidth] = useState<number | null>(null);
@@ -51,8 +70,8 @@ export const ResizableSplit: React.FC<ResizableSplitProps> = ({
     pointer === 'mouse' || (pointer === 'touch' && windowWidth >= TOUCH_RESIZE_MIN_WINDOW);
   const settledWidth =
     resizable && savedWidth !== null
-      ? clampRailWidth(savedWidth, windowWidth)
-      : defaultRailWidth(windowWidth);
+      ? clampWidth(savedWidth)
+      : sizing.defaultWidth(windowWidth);
   const railWidth = dragWidth ?? settledWidth;
   const highlighted = hovered || focused || dragWidth !== null;
 
@@ -75,23 +94,23 @@ export const ResizableSplit: React.FC<ResizableSplitProps> = ({
     const next: number | undefined = {
       ArrowLeft: railWidth - KEYBOARD_STEP,
       ArrowRight: railWidth + KEYBOARD_STEP,
-      Home: RAIL_MIN_WIDTH,
-      End: maxRailWidth(windowWidth),
+      Home: sizing.minWidth,
+      End: maxWidth,
     }[e.key as string];
     if (next === undefined) return;
     e.preventDefault();
-    onChangeWidth(clampRailWidth(next, windowWidth));
+    onChangeWidth(clampWidth(next));
   };
 
   // Browser-only props that React Native's View types don't include.
   const handleProps: any = {
     role: 'separator',
     tabIndex: 0,
-    'aria-label': 'Resize bookshelf',
+    'aria-label': resizeLabel,
     'aria-orientation': 'vertical',
     'aria-valuenow': railWidth,
-    'aria-valuemin': RAIL_MIN_WIDTH,
-    'aria-valuemax': maxRailWidth(windowWidth),
+    'aria-valuemin': sizing.minWidth,
+    'aria-valuemax': maxWidth,
     onPointerEnter: () => setHovered(true),
     onPointerLeave: () => setHovered(false),
     onPointerDown: (e: any) => {
@@ -104,7 +123,7 @@ export const ResizableSplit: React.FC<ResizableSplitProps> = ({
       if (!drag.current || drag.current.pointerId !== e.pointerId) return;
       const { startX, startWidth } = drag.current;
       if (dragWidth === null && Math.abs(e.clientX - startX) < DRAG_THRESHOLD) return;
-      setDragWidth(clampRailWidth(startWidth + e.clientX - startX, windowWidth));
+      setDragWidth(clampWidth(startWidth + e.clientX - startX));
     },
     onLostPointerCapture: endDrag,
     onKeyDown: handleKeyDown,
@@ -114,13 +133,15 @@ export const ResizableSplit: React.FC<ResizableSplitProps> = ({
 
   return (
     <View testID="notes-wide-split" style={styles.split}>
-      <View
-        testID="notes-wide-rail"
-        style={[styles.rail, !resizable && styles.railBorder, { width: railWidth }]}
-      >
-        {rail}
-      </View>
-      {resizable ? (
+      {rail ? (
+        <View
+          testID="notes-wide-rail"
+          style={[styles.rail, !resizable && styles.railBorder, { width: railWidth }]}
+        >
+          {rail}
+        </View>
+      ) : null}
+      {rail && resizable ? (
         <View style={[styles.line, highlighted && styles.highlighted]}>
           <View
             testID="notes-rail-resizer"
