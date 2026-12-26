@@ -7,6 +7,9 @@
  */
 
 import React from 'react';
+import { StyleSheet } from 'react-native';
+import { act, render } from '@testing-library/react-native';
+import { PREFERENCES, resetPreferences, setPreference } from '../../src/state/preferences';
 import NoteCard from '../../src/components/NoteCard';
 import { assembleSwedishMarkdown, Note } from '../../src/types/note';
 
@@ -15,20 +18,13 @@ jest.mock('@expo/vector-icons', () => ({
   MaterialCommunityIcons: () => null,
 }));
 
-// Helper to recursively collect all text children from a React element tree
-function extractText(element: any): string {
-  if (!element) return '';
-  if (typeof element === 'string' || typeof element === 'number') {
-    return String(element);
-  }
-  if (Array.isArray(element)) {
-    return element.map(extractText).join(' ');
-  }
-  if (element.props && element.props.children) {
-    return extractText(element.props.children);
-  }
-  return '';
-}
+const textOf = async (note: Note) => {
+  const screen = await render(<NoteCard note={note} onPress={jest.fn()} />);
+  return screen
+    .getAllByText(/./)
+    .map((element) => [element.props.children].flat().join(''))
+    .join(' ');
+};
 
 describe('NoteCard Snippet Cleaning & Bug Fix', () => {
   const baseNote: Note = {
@@ -55,14 +51,13 @@ describe('NoteCard Snippet Cleaning & Bug Fix', () => {
     updated_at: 1000,
   };
 
-  it('renders "No reflection written yet" when note.content contains the blank Swedish template markdown', () => {
+  it('renders "No reflection written yet" when note.content contains the blank Swedish template markdown', async () => {
     const blankTemplateNote: Note = {
       ...baseNote,
       content: assembleSwedishMarkdown('', '', ''),
     };
 
-    const tree = NoteCard({ note: blankTemplateNote, onPress: jest.fn() });
-    const text = extractText(tree);
+    const text = await textOf(blankTemplateNote);
 
     expect(text).toContain('No reflection written yet');
     expect(text).not.toContain('Key Idea');
@@ -71,7 +66,7 @@ describe('NoteCard Snippet Cleaning & Bug Fix', () => {
     expect(text).not.toContain('###');
   });
 
-  it('renders "No reflection written yet" when note has dynamic sections that are all empty', () => {
+  it('renders "No reflection written yet" when note has dynamic sections that are all empty', async () => {
     const emptyDynamicNote: Note = {
       ...baseNote,
       templateId: 'soap',
@@ -84,14 +79,13 @@ describe('NoteCard Snippet Cleaning & Bug Fix', () => {
       ],
     };
 
-    const tree = NoteCard({ note: emptyDynamicNote, onPress: jest.fn() });
-    const text = extractText(tree);
+    const text = await textOf(emptyDynamicNote);
 
     expect(text).toContain('No reflection written yet');
     expect(text).not.toContain('Observation');
   });
 
-  it('extracts reflection snippet from the first non-empty dynamic section', () => {
+  it('extracts reflection snippet from the first non-empty dynamic section', async () => {
     const dynamicNote: Note = {
       ...baseNote,
       templateId: 'soap',
@@ -104,14 +98,13 @@ describe('NoteCard Snippet Cleaning & Bug Fix', () => {
       ],
     };
 
-    const tree = NoteCard({ note: dynamicNote, onPress: jest.fn() });
-    const text = extractText(tree);
+    const text = await textOf(dynamicNote);
 
     expect(text).toContain('God so loved the world that He gave His Son.');
     expect(text).not.toContain('No reflection written yet');
   });
 
-  it('cleans markdown headers from reflection snippet if user wrote headers inside section content', () => {
+  it('cleans markdown headers from reflection snippet if user wrote headers inside section content', async () => {
     const noteWithHeaderInContent: Note = {
       ...baseNote,
       sections: [
@@ -123,14 +116,13 @@ describe('NoteCard Snippet Cleaning & Bug Fix', () => {
       ],
     };
 
-    const tree = NoteCard({ note: noteWithHeaderInContent, onPress: jest.fn() });
-    const text = extractText(tree);
+    const text = await textOf(noteWithHeaderInContent);
 
     expect(text).toContain('This is the real text of the note.');
     expect(text).not.toContain('###');
   });
 
-  it('strips verse tags and links from reflection snippets', () => {
+  it('strips verse tags and links from reflection snippets', async () => {
     const noteWithVerseTags: Note = {
       ...baseNote,
       sections: [
@@ -142,12 +134,25 @@ describe('NoteCard Snippet Cleaning & Bug Fix', () => {
       ],
     };
 
-    const tree = NoteCard({ note: noteWithVerseTags, onPress: jest.fn() });
-    const text = extractText(tree);
+    const text = await textOf(noteWithVerseTags);
 
     expect(text).toContain('Important observation and for our lives.');
     expect(text).not.toContain('[Matt 1:1, 3]');
     expect(text).not.toContain('[v. 5]');
     expect(text).not.toContain('verse:Romans:8:28');
+  });
+
+  it('shows the preview in the chosen note font', async () => {
+    const screen = await render(
+      <NoteCard
+        note={{ ...baseNote, sections: [{ id: 'light', title: 'Key Idea', content: 'Some words' }] }}
+        onPress={jest.fn()}
+      />
+    );
+    const font = () => StyleSheet.flatten(screen.getByText('Some words').props.style).fontFamily;
+    expect(font()).toBe('SourceSerifPro');
+    await act(async () => setPreference(PREFERENCES.readingFont, 'sans'));
+    expect(font()).toBe('System');
+    await act(async () => resetPreferences());
   });
 });
