@@ -150,12 +150,18 @@ export function getSpineTitleMaxHeight(spineHeight: number): number {
   return Math.max(64, spineHeight - SPINE_CHROME_RESERVE);
 }
 
+const SPINE_MIN_WIDTH = 44;
+const SPINE_MAX_WIDTH = 80;
+const SPINE_MAX_WIDTH_NOTE_COUNT = 200;
+
 /**
- * Computes spine width scaled by note count with a 44px minimum touch floor.
+ * Computes spine width on a logarithmic curve: every doubling of notes adds the
+ * same width, from the 44px touch floor at 1 note to the 80px cap at 200.
  */
 export function computeSpineWidth(noteCount: number): number {
   const safeCount = Math.max(1, noteCount);
-  return Math.min(72, Math.max(44, 44 + (safeCount - 1) * 7));
+  const progress = Math.min(1, Math.log(safeCount) / Math.log(SPINE_MAX_WIDTH_NOTE_COUNT));
+  return Math.round(SPINE_MIN_WIDTH + (SPINE_MAX_WIDTH - SPINE_MIN_WIDTH) * progress);
 }
 
 /**
