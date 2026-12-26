@@ -2,7 +2,8 @@ import React, { useCallback, useLayoutEffect, useState } from 'react';
 import { View, StyleSheet, FlatList, RefreshControl } from 'react-native';
 import { Text, Button, ActivityIndicator } from 'react-native-paper';
 import { useFocusEffect, useNavigation } from 'expo-router';
-import { colors, spacing, radius, typography } from '../src/constants/theme';
+import { colors, spacing, radius } from '../src/constants/theme';
+import { useNoteProse } from '../src/hooks/useTextSettings';
 import { useAuth } from '../src/context/AuthContext';
 import {
   DeletedNote,
@@ -35,6 +36,7 @@ function noteLabel(note: DeletedNote): string {
 }
 
 export default function RecentlyDeletedScreen() {
+  const { faces } = useNoteProse();
   const { user } = useAuth();
   const navigation = useNavigation();
   const [notes, setNotes] = useState<DeletedNote[]>([]);
@@ -216,7 +218,7 @@ export default function RecentlyDeletedScreen() {
         const left = daysLeft(item.deletedAt);
         return (
           <View style={styles.card}>
-            <Text style={styles.title} numberOfLines={1}>
+            <Text style={[styles.title, faces.semiBold]} numberOfLines={1}>
               {noteLabel(item)}
             </Text>
             {item.title ? (
@@ -295,9 +297,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   title: {
-    fontFamily: typography.body.fontFamily,
     fontSize: 16,
-    fontWeight: '600',
     color: colors.textPrimary,
   },
   passage: {

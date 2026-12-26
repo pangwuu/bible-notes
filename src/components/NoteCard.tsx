@@ -13,6 +13,7 @@ import {
   formatCompositionAccessibilitySummary,
 } from '../utils/noteComposition';
 import { NoteCompositionSpine } from './NoteCompositionSpine';
+import { useNoteProse } from '../hooks/useTextSettings';
 import { formatShortNoteDate, getNoteCreatedMs, getNoteTimestampMs } from '../utils/notesLibrary';
 
 export interface NoteCardProps {
@@ -24,6 +25,8 @@ export interface NoteCardProps {
 }
 
 export const NoteCard: React.FC<NoteCardProps> = ({ note, onPress, showCreatedDate = false, style }) => {
+  const { faces } = useNoteProse();
+
   // Determine preview snippet from actual user content
   let rawSnippet = '';
 
@@ -153,11 +156,11 @@ export const NoteCard: React.FC<NoteCardProps> = ({ note, onPress, showCreatedDa
         </View>
 
         {previewSnippet ? (
-          <Text numberOfLines={2} style={styles.snippet}>
+          <Text numberOfLines={2} style={[styles.snippet, faces.regular]}>
             {previewSnippet}
           </Text>
         ) : (
-          <Text numberOfLines={1} style={styles.emptySnippet}>
+          <Text numberOfLines={1} style={[styles.emptySnippet, faces.italic]}>
             No reflection written yet
           </Text>
         )}
@@ -248,15 +251,12 @@ const styles = StyleSheet.create({
   snippet: {
     fontSize: 14,
     color: colors.textSecondary,
-    fontFamily: 'SourceSerifPro',
     lineHeight: 20,
     marginBottom: spacing.xs,
   },
   emptySnippet: {
     fontSize: 13,
     color: colors.textDisabled,
-    fontFamily: 'SourceSerifPro',
-    fontStyle: 'italic',
     lineHeight: 18,
     marginBottom: spacing.xs,
   },
