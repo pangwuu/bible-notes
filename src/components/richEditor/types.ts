@@ -15,3 +15,11 @@ export interface RichSectionInputProps {
   /** Links this editor to the SectionFormatBar given the same key. */
   formatKey?: string;
 }
+
+export interface SectionFormatBarProps {
+  /** The formatKey of the RichSectionInput these buttons act on. */
+  formatKey: string;
+  accentColor: string;
+  /** Whether using a button scrolls the note to the cursor. */
+  scrollToCursor?: boolean;
+}

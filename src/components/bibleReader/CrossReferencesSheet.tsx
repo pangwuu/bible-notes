@@ -20,7 +20,9 @@ import {
 } from '../../services/crossReferenceService';
 import { fetchPassageText, VerseSegment } from '../../services/bibleService';
 import { PassageSegment } from '../../types/note';
+import { useScriptureDisplay } from '../../hooks/useScriptureDisplay';
 import { SectionOption } from './types';
+import { VerseText } from './VerseText';
 
 export interface CrossReferencesSheetProps {
   visible: boolean;
@@ -77,6 +79,7 @@ export const CrossReferencesSheet: React.FC<CrossReferencesSheetProps> = ({
   onAddPassage,
   isPassageIncluded,
 }) => {
+  const display = useScriptureDisplay(visible);
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const [scope, setScope] = useState<CrossRefScope>('exact');
   const [loadingText, setLoadingText] = useState(false);
@@ -159,7 +162,14 @@ export const CrossReferencesSheet: React.FC<CrossReferencesSheetProps> = ({
     }
     if (verses.length === 0) {
       return fallbackText ? (
-        <Text style={styles.verseText}>{fallbackText}</Text>
+        <Text
+          style={[
+            styles.fallbackText,
+            { fontSize: display.fontSize, lineHeight: Math.round(display.fontSize * 1.5) },
+          ]}
+        >
+          {fallbackText}
+        </Text>
       ) : (
         <Text style={styles.emptyText}>No Scripture text available.</Text>
       );
@@ -168,22 +178,15 @@ export const CrossReferencesSheet: React.FC<CrossReferencesSheetProps> = ({
     // so only dim context when the view stays inside a single chapter.
     const singleChapter = target.startChapter === target.endChapter;
     return (
-      <Text style={styles.verseText}>
-        {verses.map((v) => {
-          const core =
-            scope === 'exact' ||
-            !singleChapter ||
-            isCoreVerse(target, target.startChapter, v.verseNumber);
-          return (
-            <Text key={v.verseNumber} style={core ? null : styles.contextVerse}>
-              <Text style={[styles.verseNum, core ? null : styles.contextVerseNum]}>
-                {v.verseNumber}{' '}
-              </Text>
-              {v.text}{' '}
-            </Text>
-          );
-        })}
-      </Text>
+      <VerseText
+        verses={verses}
+        display={display}
+        isContext={(v) =>
+          scope !== 'exact' &&
+          singleChapter &&
+          !isCoreVerse(target, target.startChapter, v.verseNumber)
+        }
+      />
     );
   };
 
@@ -523,22 +526,9 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     paddingVertical: spacing.sm,
   },
-  verseText: {
+  fallbackText: {
     fontFamily: typography.body.fontFamily,
-    fontSize: 15,
-    lineHeight: 23,
     color: colors.text.primary,
-  },
-  verseNum: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.accent.keyIdea,
-  },
-  contextVerse: {
-    color: colors.text.secondary,
-  },
-  contextVerseNum: {
-    color: colors.text.disabled,
   },
   attachWrap: {
     gap: 6,

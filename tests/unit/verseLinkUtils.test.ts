@@ -3,7 +3,7 @@ import {
   formatVerseReferenceTag,
   formatVerseRangeLabel,
   buildLinkedVerseMap,
-  extractVerseRangeText,
+  selectVerses,
   extractSelectedVersesText,
   getLinkedSectionsForVerses,
   stripVerseTags,
@@ -243,22 +243,14 @@ describe('verseLinkUtils', () => {
     });
   });
 
-  describe('extractVerseRangeText', () => {
-    const mockVerses = [
-      { verseNumber: 1, text: 'First verse text' },
-      { verseNumber: 2, text: 'Second verse text' },
-      { verseNumber: 3, text: 'Third verse text' },
-    ];
+  describe('selectVerses', () => {
+    const chapter = [1, 2, 3, 10].map((verseNumber) => ({ verseNumber, text: `v${verseNumber}` }));
+    const numbers = (list: { verseNumber: number }[]) => list.map((v) => v.verseNumber);
 
-    it('extracts exact range text', () => {
-      const text = extractVerseRangeText(mockVerses, 1, 2);
-      expect(text).toContain('First verse text');
-      expect(text).toContain('Second verse text');
-      expect(text).not.toContain('Third verse text');
-    });
-
-    it('returns empty string if range does not match', () => {
-      expect(extractVerseRangeText(mockVerses, 10, 12)).toBe('');
+    it('takes the range, or only the listed verses when the reference names them', () => {
+      expect(numbers(selectVerses(chapter, 1, 2))).toEqual([1, 2]);
+      expect(numbers(selectVerses(chapter, 1, 10, [1, 10]))).toEqual([1, 10]);
+      expect(selectVerses(chapter, 11, 12)).toEqual([]);
     });
   });
 

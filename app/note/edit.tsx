@@ -137,6 +137,8 @@ export default function NoteEditScreen() {
     autoScrollPromptSeen,
     markAutoScrollPromptSeen,
     labelMovedSections,
+    scrollOnFormat,
+    showToBibleButton,
   } = useEditorPreferences();
   const [linkFeedback, setLinkFeedback] = useState<
     { sectionId: string; sectionTitle: string; kind: 'prompt' | 'linked'; returnY?: number } | null
@@ -1494,6 +1496,7 @@ export default function NoteEditScreen() {
             sections={sections}
             tags={tags}
             visibility={visibility}
+            scrollOnFormat={scrollOnFormat}
             hideVisibility={profile?.settings?.enable_friends === false}
             onBlur={() => {
               setSections((prev) => syncSectionVerseReferencesFromContent(prev, passage));
@@ -1556,7 +1559,7 @@ export default function NoteEditScreen() {
       </KeyboardAvoidingView>
 
       {/* Floating Quick-Jump to Bible shortcut when scrolled deep into note */}
-      {showScrollToBible && passage && (
+      {showScrollToBible && showToBibleButton && passage && (
         <Pressable
           style={styles.floatingBibleJump}
           onPress={() => {

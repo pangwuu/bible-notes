@@ -51,6 +51,8 @@ export interface DynamicNoteEditorProps {
   onBlurSection?: (sectionId: string) => void;
   onSelectionChangeSection?: (sectionId: string, start: number, end: number) => void;
   hideVisibility?: boolean;
+  /** Whether a formatting button scrolls the note to the cursor. */
+  scrollOnFormat?: boolean;
 }
 
 const MIN_SECTION_INPUT_HEIGHT = 64;
@@ -92,6 +94,7 @@ export const DynamicNoteEditor: React.FC<DynamicNoteEditorProps> = ({
   onBlurSection,
   onSelectionChangeSection,
   hideVisibility = false,
+  scrollOnFormat = false,
 }) => {
   // The section being written in shows its formatting bar.
   const [writingSectionId, setWritingSectionId] = useState<string | null>(null);
@@ -234,7 +237,11 @@ export const DynamicNoteEditor: React.FC<DynamicNoteEditorProps> = ({
                   </Text>
                 </View>
                 {editable && isFocusedSection ? (
-                  <SectionFormatBar formatKey={sectionId} accentColor={color} />
+                  <SectionFormatBar
+                    formatKey={sectionId}
+                    accentColor={color}
+                    scrollToCursor={scrollOnFormat}
+                  />
                 ) : null}
               </View>
 

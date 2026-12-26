@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useKeyboardDismissOnDrag } from '../hooks/useKeyboardDismissOnDrag';
 import { TemplateIcon } from './TemplateIcon';
+import { SelectedScrollRow } from './SelectedScrollRow';
 import { colors, spacing, radii, typography } from '../constants/theme';
 import {
   NoteTemplateSection,
@@ -291,9 +292,8 @@ export const TemplateEditorForm: React.FC<TemplateEditorFormProps> = ({
             </View>
 
             <Text style={styles.pickerSectionLabel}>Color</Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
+            <SelectedScrollRow
+              selectedKey={pickerColor}
               contentContainerStyle={styles.colorPaletteRow}
             >
               {CURATED_TEMPLATE_COLORS.map((c) => {
@@ -311,7 +311,7 @@ export const TemplateEditorForm: React.FC<TemplateEditorFormProps> = ({
                   </Pressable>
                 );
               })}
-            </ScrollView>
+            </SelectedScrollRow>
 
             <Text style={[styles.pickerSectionLabel, styles.labelSpaced]}>Icon</Text>
             <ScrollView style={styles.iconScrollArea} showsVerticalScrollIndicator={false}>

@@ -7,6 +7,7 @@ import React from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, radii, typography } from '../../constants/theme';
+import { SelectedScrollRow } from '../SelectedScrollRow';
 import { Note, formatPassageDisplay } from '../../types/note';
 import {
   BookShelfGroup,
@@ -61,9 +62,8 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
     <View style={styles.root}>
       {/* Compact Arrangement Bar + 1-tap Shelf/List Toggle */}
       <View style={styles.toolbarRow}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
+        <SelectedScrollRow
+          selectedKey={arrangement}
           contentContainerStyle={styles.arrangementStrip}
           accessibilityLabel="Shelf arrangement options"
         >
@@ -93,7 +93,7 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
               </Pressable>
             );
           })}
-        </ScrollView>
+        </SelectedScrollRow>
 
         <Pressable
           testID="toggle-books-display-mode"
@@ -133,9 +133,8 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
                 </Text>
               </View>
 
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
+              <SelectedScrollRow
+                selectedKey={selectedBook ?? null}
                 snapToAlignment="start"
                 decelerationRate="fast"
                 contentContainerStyle={styles.shelfScrollContent}
@@ -151,7 +150,7 @@ export const BookshelfView: React.FC<BookshelfViewProps> = ({
                     onPress={onSelectBook}
                   />
                 ))}
-              </ScrollView>
+              </SelectedScrollRow>
 
               {/* Flat hairline shelf plank */}
               <View style={styles.shelfRail} />

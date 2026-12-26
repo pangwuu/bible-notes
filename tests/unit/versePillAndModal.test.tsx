@@ -1,4 +1,9 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { colors } from '../../src/constants/theme';
+import { setVerseLayout } from '../../src/hooks/useVerseLayout';
+import safeStorage from '../../src/utils/safeStorage';
 import VersePill from '../../src/components/VersePill';
 import VersePreviewModal from '../../src/components/VersePreviewModal';
 
@@ -68,120 +73,106 @@ describe('VersePill Component', () => {
 });
 
 describe('VersePreviewModal Component', () => {
-  it('renders verse preview text and handles view in context callback', () => {
-    const onViewInContextMock = jest.fn();
-    const onCloseMock = jest.fn();
-
-    const element = (
+  const renderModal = (props: Partial<React.ComponentProps<typeof VersePreviewModal>> = {}) =>
+    render(
       <VersePreviewModal
-        visible={true}
+        visible
         passageRef="Romans 12:1–2"
         startVerse={1}
         endVerse={2}
-        verseText="I appeal to you therefore, brothers..."
-        translation="ESV"
-        onClose={onCloseMock}
-        onViewInContext={onViewInContextMock}
-      />
-    );
-
-    const tree = (VersePreviewModal as any)(element.props);
-    const allText = extractText(tree);
-
-    expect(allText).toContain('Romans 12:1–2');
-    expect(allText).toContain('v. 1–2');
-    expect(allText).toContain('I appeal to you therefore, brothers...');
-    expect(allText).toContain('Jump to Passage');
-  });
-
-  it('hides jump button when canJumpToPassage is false', () => {
-    const onViewInContextMock = jest.fn();
-    const onCloseMock = jest.fn();
-
-    const element = (
-      <VersePreviewModal
-        visible={true}
-        passageRef="Romans 12:1–2"
-        startVerse={1}
-        endVerse={2}
-        verseText="I appeal to you therefore, brothers..."
-        translation="ESV"
-        canJumpToPassage={false}
-        onClose={onCloseMock}
-        onViewInContext={onViewInContextMock}
-      />
-    );
-
-    const tree = (VersePreviewModal as any)(element.props);
-    const allText = extractText(tree);
-
-    expect(allText).not.toContain('Jump to Passage');
-  });
-
-  it('renders canonical book/chapter and compound verses in header', () => {
-    const element = (
-      <VersePreviewModal
-        visible={true}
-        passageRef="Matthew 1:1-10, Mark 1:1-10"
-        startVerse={1}
-        endVerse={10}
-        book="Matthew"
-        chapter={1}
-        verses={[1, 2, 3, 10]}
-        verseText="1. The book of the genealogy... 10. and Hezekiah the father of Manasseh..."
+        passages={[
+          {
+            verses: [
+              { verseNumber: 1, text: 'I appeal to you therefore, brothers' },
+              { verseNumber: 2, text: 'Do not be conformed' },
+            ],
+          },
+        ]}
         translation="ESV"
         onClose={jest.fn()}
+        {...props}
       />
     );
 
-    const tree = (VersePreviewModal as any)(element.props);
-    const allText = extractText(tree);
-
-    expect(allText).toContain('Matt 1:1–3, 10');
-    expect(allText).not.toContain('Matthew 1:1-10, Mark 1:1-10 (v. 1-10)');
-    expect(allText).toContain('1. The book of the genealogy... 10. and Hezekiah the father of Manasseh...');
+  beforeEach(async () => {
+    await safeStorage.removeItem('bible_font_size');
+    await safeStorage.removeItem('bible_show_verse_numbers');
   });
 
-  it('renders loading indicator and message when loading is true', () => {
-    const element = (
-      <VersePreviewModal
-        visible={true}
-        passageRef="Romans 12:1–2"
-        startVerse={1}
-        endVerse={2}
-        verseText=""
-        loading={true}
-        translation="ESV"
-        onClose={jest.fn()}
-      />
-    );
+  it('renders verse preview text and handles view in context callback', async () => {
+    const onClose = jest.fn();
+    const onViewInContext = jest.fn();
+    const { getByText, getByLabelText } = await renderModal({ onClose, onViewInContext });
 
-    const tree = (VersePreviewModal as any)(element.props);
-    const allText = extractText(tree);
-
-    expect(allText).toContain('Loading Bible verses...');
+    expect(getByText('Romans 12:1–2 (v. 1–2)')).toBeTruthy();
+    expect(getByText(/I appeal to you therefore, brothers/)).toBeTruthy();
+    await fireEvent.press(getByLabelText('Jump to Scripture passage'));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onViewInContext).toHaveBeenCalledTimes(1);
   });
 
-  it('triggers onClose when backdrop overlay is pressed', () => {
-    const onCloseMock = jest.fn();
-    const element = (
-      <VersePreviewModal
-        visible={true}
-        passageRef="Romans 12:1–2"
-        startVerse={1}
-        endVerse={2}
-        verseText="Some text"
-        onClose={onCloseMock}
-      />
-    );
+  it('formats verse numbers like the reader instead of writing "1."', async () => {
+    const { getByText, queryByText } = await renderModal();
+    expect(StyleSheet.flatten(getByText('1 ').props.style)).toMatchObject({
+      color: colors.accent.keyIdea,
+      fontSize: 11,
+    });
+    expect(queryByText(/1\. /)).toBeNull();
+  });
 
-    const tree = (VersePreviewModal as any)(element.props);
-    // In Modal, children is View (modalRoot), which contains [Pressable (backdrop), View (sheetContainer)]
-    const modalRoot = tree.props.children;
-    const backdrop = modalRoot.props.children[0];
-    expect(backdrop.props.accessibilityLabel).toBe('Dismiss verse preview');
-    backdrop.props.onPress();
-    expect(onCloseMock).toHaveBeenCalledTimes(1);
+  it('follows the verse number and text size settings', async () => {
+    await safeStorage.setItem('bible_font_size', '22');
+    await safeStorage.setItem('bible_show_verse_numbers', 'false');
+    const { queryByText, getByText } = await renderModal();
+    await waitFor(() => expect(queryByText('1 ')).toBeNull());
+    expect(StyleSheet.flatten(getByText(/I appeal to you.*Do not be conformed/s).props.style).fontSize).toBe(22);
+  });
+
+  it('follows the verse layout setting', async () => {
+    const { getByText } = await renderModal();
+    await act(async () => setVerseLayout('verse-per-line'));
+    const verbatim = { normalizer: (text: string) => text };
+    expect(getByText(/brothers \n2 Do not/, verbatim)).toBeTruthy();
+    await act(async () => setVerseLayout('paragraphs'));
+    expect(getByText(/brothers 2 Do not/, verbatim)).toBeTruthy();
+  });
+
+  it('titles each part of a compound reference and says which part failed', async () => {
+    const { getByText } = await renderModal({
+      passages: [
+        { heading: 'John 3:16', verses: [{ verseNumber: 16, text: 'For God so loved' }], message: 'None' },
+        { heading: 'Romans 5:8', verses: [], message: 'Could not load [Romans 5:8].' },
+      ],
+    });
+    expect(getByText('John 3:16')).toBeTruthy();
+    expect(getByText(/For God so loved/)).toBeTruthy();
+    expect(getByText('Could not load [Romans 5:8].')).toBeTruthy();
+  });
+
+  it('hides jump button when canJumpToPassage is false', async () => {
+    const { queryByText } = await renderModal({ onViewInContext: jest.fn(), canJumpToPassage: false });
+    expect(queryByText('Jump to Passage')).toBeNull();
+  });
+
+  it('renders canonical book/chapter and compound verses in header', async () => {
+    const { getByText } = await renderModal({ endVerse: 10, book: 'Matthew', chapter: 1, verses: [1, 2, 3, 10] });
+    expect(getByText('Matt 1:1–3, 10')).toBeTruthy();
+  });
+
+  it('shows a loading message, then an empty message when there is no text', async () => {
+    const { getByText, rerender } = await renderModal({ passages: [], loading: true });
+    expect(getByText('Loading Bible verses...')).toBeTruthy();
+    await rerender(
+      <VersePreviewModal visible passageRef="" startVerse={1} endVerse={1} passages={[{ verses: [] }]} onClose={jest.fn()} />
+    );
+    expect(getByText('No Bible text available.')).toBeTruthy();
+  });
+
+  it('triggers onClose when backdrop overlay is pressed', async () => {
+    const onClose = jest.fn();
+    const { getByLabelText } = await renderModal({ onClose });
+    await fireEvent.press(getByLabelText('Dismiss verse preview'));
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('resolves correct book context for secondary passage segments via secIdx', () => {

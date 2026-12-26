@@ -5,9 +5,10 @@
  */
 
 import React from 'react';
-import { View, Text, Pressable, FlatList, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, Pressable, FlatList, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, radii, typography, layout } from '../../constants/theme';
+import { SelectedScrollRow } from '../SelectedScrollRow';
 import { Note } from '../../types/note';
 import { NotesSortMode } from '../../utils/notesLibrary';
 import NoteCard from '../NoteCard';
@@ -106,13 +107,13 @@ export const BookDrillDownPane: React.FC<BookDrillDownPaneProps> = ({
 
           {/* Horizontal Chapter Jump Strip */}
           {chapters.length > 1 ? (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
+            <SelectedScrollRow
+              selectedKey={selectedChapter === null ? 'all' : String(selectedChapter)}
               contentContainerStyle={styles.chapterStrip}
               accessibilityLabel={`Chapters in ${book}`}
             >
               <Pressable
+                key="all"
                 testID="chapter-chip-all"
                 onPress={() => onSelectChapter(null)}
                 accessibilityRole="button"
@@ -156,7 +157,7 @@ export const BookDrillDownPane: React.FC<BookDrillDownPaneProps> = ({
                   </Pressable>
                 );
               })}
-            </ScrollView>
+            </SelectedScrollRow>
           ) : null}
         </View>
       </View>

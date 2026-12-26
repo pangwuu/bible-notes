@@ -11,7 +11,18 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, radii, typography } from '../constants/theme';
+import type { VerseSegment } from '../services/bibleService';
+import { useScriptureDisplay } from '../hooks/useScriptureDisplay';
 import { formatVerseRangeLabel } from '../utils/verseLinkUtils';
+import { VerseText } from './bibleReader/VerseText';
+
+/** One stretch of verses; a compound reference such as [John 3:16; Rom 5:8] has several. */
+export interface PreviewPassage {
+  heading?: string;
+  verses: VerseSegment[];
+  /** Shown in place of the verses when they could not be loaded. */
+  message?: string;
+}
 
 export interface VersePreviewModalProps {
   visible: boolean;
@@ -22,7 +33,7 @@ export interface VersePreviewModalProps {
   book?: string;
   chapter?: number;
   verses?: number[];
-  verseText: string;
+  passages: PreviewPassage[];
   loading?: boolean;
   translation?: string;
   attribution?: string;
@@ -40,7 +51,7 @@ export default function VersePreviewModal({
   book,
   chapter,
   verses,
-  verseText,
+  passages,
   loading = false,
   translation = 'NIV',
   attribution,
@@ -48,6 +59,8 @@ export default function VersePreviewModal({
   canJumpToPassage = true,
   customTitle,
 }: VersePreviewModalProps) {
+  const display = useScriptureDisplay(visible);
+  const hasContent = passages.some((p) => p.verses.length > 0 || p.message);
   const title = customTitle || (book
     ? formatVerseRangeLabel(startVerse, endVerse, { book, chapter }, verses)
     : `${passageRef} (${formatVerseRangeLabel(startVerse, endVerse, undefined, verses)})`);
@@ -107,8 +120,17 @@ export default function VersePreviewModal({
                 <ActivityIndicator size="small" color={colors.accent.keyIdea} />
                 <Text style={styles.emptyText}>Loading Bible verses...</Text>
               </View>
-            ) : verseText ? (
-              <Text style={styles.verseText}>{verseText}</Text>
+            ) : hasContent ? (
+              passages.map((p, index) => (
+                <View key={index} style={index > 0 ? styles.passageGap : null}>
+                  {p.heading ? <Text style={styles.passageHeading}>{p.heading}</Text> : null}
+                  {p.verses.length > 0 ? (
+                    <VerseText verses={p.verses} display={display} />
+                  ) : (
+                    <Text style={styles.emptyText}>{p.message}</Text>
+                  )}
+                </View>
+              ))
             ) : (
               <Text style={styles.emptyText}>No Bible text available.</Text>
             )}
@@ -218,11 +240,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: spacing.sm,
   },
-  verseText: {
+  passageGap: {
+    marginTop: spacing.md,
+  },
+  passageHeading: {
     fontFamily: typography.body.fontFamily,
     fontSize: 16,
-    lineHeight: 24,
+    fontWeight: '700',
     color: colors.text.primary,
+    marginBottom: spacing.xs,
   },
   emptyText: {
     fontSize: 14,

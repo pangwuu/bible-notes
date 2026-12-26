@@ -1,4 +1,5 @@
 import type { Editor } from '@tiptap/core';
+import { formatChain } from './formatScroll';
 
 /**
  * Indentation means list nesting: markdown has no indented paragraph, so nesting is
@@ -12,7 +13,7 @@ export function canIndent(editor: Editor): boolean {
 }
 
 export function indent(editor: Editor): boolean {
-  return editor.chain().focus().sinkListItem(LIST_ITEM).run();
+  return formatChain(editor).sinkListItem(LIST_ITEM).run();
 }
 
 export function canOutdent(editor: Editor): boolean {
@@ -21,5 +22,5 @@ export function canOutdent(editor: Editor): boolean {
 
 /** Moves the item up one level; a top-level item leaves the list and becomes a paragraph. */
 export function outdent(editor: Editor): boolean {
-  return editor.chain().focus().liftListItem(LIST_ITEM).run();
+  return formatChain(editor).liftListItem(LIST_ITEM).run();
 }

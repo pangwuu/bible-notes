@@ -1,3 +1,4 @@
+import { createNoteMarkdownManager, serializeNoteMarkdown } from '../../src/components/richEditor/extensions';
 import { appendVerseTagOnNearestClearLine } from '../../src/utils/verseLinkUtils';
 
 describe('appendVerseTagOnNearestClearLine', () => {
@@ -31,6 +32,32 @@ describe('appendVerseTagOnNearestClearLine', () => {
 import { insertVerseTag, removeVerseTag } from '../../src/utils/verseLinkUtils';
 
 describe('insertVerseTag', () => {
+  // The rich editor stores a blank indented bullet as `&nbsp;`, which is only read back as
+  // blank while it is alone on its line.
+  it.each(['newline', 'inline', 'cursor'] as const)(
+    '%s placement fills a blank indented bullet instead of leaving &nbsp; in the text',
+    (placement) => {
+      const content = '- a\n  - &nbsp;';
+      const result = insertVerseTag(content, '[John 14:31]', placement, content.length);
+      expect(result.content).toBe('- a\n  - [John 14:31]');
+      expect(result.cursorAfter).toBe(result.content.length);
+
+      const manager = createNoteMarkdownManager();
+      expect(serializeNoteMarkdown(manager, manager.parse(result.content))).toBe(result.content);
+    }
+  );
+
+  it('fills a blank bullet at the cursor and leaves the lines after it alone', () => {
+    const result = insertVerseTag('- a\n  - &nbsp;\n- b', '[John 14:31]', 'cursor', 8);
+    expect(result.content).toBe('- a\n  - [John 14:31]\n- b');
+    expect(result.content.slice(0, result.cursorAfter)).toBe('- a\n  - [John 14:31]');
+  });
+
+  it('fills an empty top-level bullet and a stored blank line', () => {
+    expect(insertVerseTag('- ', '[John 14:31]', 'newline').content).toBe('- [John 14:31]');
+    expect(insertVerseTag('a\n\n\n\n&nbsp;', '[John 14:31]', 'newline').content).toBe('a\n\n\n\n[John 14:31]');
+  });
+
   const tag = '[John 3:16]';
 
   it('newline placement keeps the existing own-line behaviour', () => {

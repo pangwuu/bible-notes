@@ -257,6 +257,19 @@ describe('Settings Screen & Notifications Screen (app/(tabs)/settings.tsx & app/
       expect(getByText(/already shared stay visible to your friends/)).toBeTruthy();
     });
 
+    test('the "To Bible" button can be hidden, and the choice is saved to the profile', async () => {
+      const label = 'Show the To Bible button';
+      (authService.updateUserProfile as jest.Mock).mockResolvedValue(undefined);
+      const { getByLabelText } = await renderWithPaper(<SettingsScreen />);
+      expect(getByLabelText(label).props.value).toBe(true);
+      await act(async () => {
+        fireEvent(getByLabelText(label), 'valueChange', false);
+      });
+      expect(authService.updateUserProfile).toHaveBeenCalledWith('settings_user_1', {
+        settings: expect.objectContaining({ show_to_bible_button: false }),
+      });
+    });
+
     test('the info button opens the social features explainer without changing the setting', async () => {
       const { getByText } = await renderWithPaper(<SettingsScreen />);
 

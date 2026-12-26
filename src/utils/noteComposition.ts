@@ -39,6 +39,7 @@ interface RawCompositionEntry {
 export function cleanNoteSnippet(raw: string): string {
   if (!raw) return '';
   return stripVerseTags(raw)
+    .replace(/&(?:amp;)?nbsp;/g, ' ')
     .replace(
       /###?\s*(?:[💡❓🏹\p{Emoji}]\s*)?(?:Key Idea(?:\(s\))?|Question(?:\(s\))?|Application(?:\(s\))?)/giu,
       ''

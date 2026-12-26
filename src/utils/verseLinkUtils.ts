@@ -264,8 +264,30 @@ function insertAt(content: string, tag: string, index: number): VerseTagInsertRe
   return { content: `${head}${spaceAfter}${after}`, cursorAfter: head.length };
 }
 
+// A line holding only indentation, quote marks, a list marker and/or the `&nbsp;` that the
+// rich editor stores to keep a blank paragraph from vanishing.
+const BLANK_LINE_REGEX = /^((?:[ \t]|>)*(?:(?:[-*+]|\d+[.)])[ \t]+)?)(&nbsp;|\u00a0)?[ \t]*$/;
+
+/**
+ * When `index` is on a blank bullet or a blank line stored as `&nbsp;`, puts the tag in that
+ * line, replacing the placeholder. Once text sits beside it, `&nbsp;` is no longer read as a
+ * blank line and would show up as literal characters in the note.
+ */
+function fillBlankLine(content: string, tag: string, index: number): VerseTagInsertResult | null {
+  const lineStart = content.lastIndexOf('\n', index - 1) + 1;
+  const nextBreak = content.indexOf('\n', index);
+  const lineEnd = nextBreak < 0 ? content.length : nextBreak;
+  const match = content.slice(lineStart, lineEnd).match(BLANK_LINE_REGEX);
+  if (!match) return null;
+  const [, prefix, placeholder] = match;
+  if (!placeholder && !prefix.trim()) return null;
+  const head = `${content.slice(0, lineStart)}${prefix}${tag}`;
+  return { content: `${head}${content.slice(lineEnd)}`, cursorAfter: head.length };
+}
+
 /**
  * Inserts a verse tag according to the user's placement preference.
+ * A blank bullet or placeholder line at the insertion point is filled in, whatever the placement.
  * - newline: tag goes on its own line at the end.
  * - inline: tag continues the last line after a single space.
  * - cursor: tag goes where the caret last was in this section; falls back to inline.
@@ -279,12 +301,17 @@ export function insertVerseTag(
   const content = currentContent || '';
   if (!tag) return { content, cursorAfter: content.length };
 
+  const hasCursor =
+    placement === 'cursor' && typeof cursor === 'number' && cursor >= 0 && cursor <= content.length;
+  const filled = fillBlankLine(content, tag, hasCursor ? cursor : content.length);
+  if (filled) return filled;
+
   if (placement === 'newline') {
     const next = appendVerseTagOnNearestClearLine(content, tag);
     return { content: next, cursorAfter: next.length };
   }
 
-  if (placement === 'cursor' && typeof cursor === 'number' && cursor >= 0 && cursor <= content.length) {
+  if (hasCursor) {
     return insertAt(content, tag, cursor);
   }
 
@@ -461,20 +488,15 @@ export function extractSelectedVersesText(
   return matched.map((v) => `${v.verseNumber}. ${v.text.trim()}`).join('\n\n');
 }
 
-/**
- * Extracts concatenated text for a verse range from a list of VerseSegment objects.
- * (Preserved for backwards compatibility).
- */
-export function extractVerseRangeText(
-  verses: Array<{ verseNumber: number; text: string }>,
+/** The verses a reference covers: the listed ones if it names them, otherwise the whole range. */
+export function selectVerses<T extends { verseNumber: number }>(
+  verses: T[],
   startVerse: number,
-  endVerse: number
-): string {
-  if (!verses || verses.length === 0) return '';
-  const matched = verses.filter(
-    (v) => v.verseNumber >= startVerse && v.verseNumber <= endVerse
-  );
-  return matched.map((v) => `${v.verseNumber}. ${v.text.trim()}`).join('\n\n');
+  endVerse: number,
+  listed?: number[]
+): T[] {
+  if (listed && listed.length > 0) return verses.filter((v) => listed.includes(v.verseNumber));
+  return verses.filter((v) => v.verseNumber >= startVerse && v.verseNumber <= endVerse);
 }
 
 /**
