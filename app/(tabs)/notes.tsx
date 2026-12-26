@@ -29,6 +29,7 @@ import AddNoteFAB from '../../src/components/AddNoteFAB';
 import { NoteDraft, listNewNoteDrafts, clearDraft } from '../../src/services/noteDraftStore';
 import { onNotesChanged } from '../../src/state/noteTrash';
 import { useBrowserPointer } from '../../src/hooks/useBrowserPointer';
+import { useNotesPageLayout } from '../../src/hooks/useNotesPageLayout';
 import { useNotesBrowserPreferences } from '../../src/hooks/useNotesBrowserPreferences';
 import {
   NotesView,
@@ -53,7 +54,7 @@ export default function NotesBrowserScreen() {
   const router = useRouter();
   const { user } = useAuth();
   const { width } = useWindowDimensions();
-  const isWide = width >= 768;
+  const { isSplit } = useNotesPageLayout();
   const browserPointer = useBrowserPointer();
 
   const {
@@ -163,10 +164,10 @@ export default function NotesBrowserScreen() {
 
   const isSearching = searchQuery.trim().length > 0;
 
-  // Must follow the same precedence as renderMobileLayout: search, drill-down, then tab.
+  // Must follow the same precedence as renderStackedLayout: search, drill-down, then tab.
   const { view, viewLabel } = ((): { view: NotesView; viewLabel: string } => {
     const isShelf = booksDisplayMode === 'shelf';
-    if (isWide) {
+    if (isSplit) {
       return {
         view: isShelf ? 'splitShelf' : 'splitBookList',
         viewLabel: 'your books and notes',
@@ -181,10 +182,10 @@ export default function NotesBrowserScreen() {
       : { view: 'bookList', viewLabel: 'your book list' };
   })();
 
-  // Inside a book on mobile, a tag the book doesn't use would empty it and close the drill-down.
+  // Inside a book in the stacked layout, a tag the book doesn't use would empty it and close the drill-down.
   const sheetTagCounts = useMemo(
     () =>
-      !isWide && !isSearching && selectedBook
+      !isSplit && !isSearching && selectedBook
         ? getTagCounts(
             filterAndSortNotes(
               notes,
@@ -193,7 +194,7 @@ export default function NotesBrowserScreen() {
             )
           )
         : tagCounts,
-    [notes, tagCounts, isWide, isSearching, selectedBook]
+    [notes, tagCounts, isSplit, isSearching, selectedBook]
   );
 
   // Keep desktop selection aligned if books change or filters narrow the list
@@ -411,8 +412,8 @@ export default function NotesBrowserScreen() {
         ) : null}
       </View>
 
-      {/* Lightweight underline tabs on mobile when not drilled into a book and not searching */}
-      {!isWide && !isSearching && !selectedBook ? (
+      {/* Lightweight underline tabs in the stacked layout when not drilled into a book and not searching */}
+      {!isSplit && !isSearching && !selectedBook ? (
         <View style={styles.tabStrip} accessibilityRole="tablist">
           {(
             [
@@ -621,8 +622,8 @@ export default function NotesBrowserScreen() {
     );
   };
 
-  // Mobile (< 768px) Single-Pane Layout
-  const renderMobileLayout = () => {
+  // Single-pane layout: phones, narrow windows, and wide ones where stacked was chosen
+  const renderStackedLayout = () => {
     // 1. Instant search bypass
     if (isSearching) {
       return (
@@ -879,8 +880,8 @@ export default function NotesBrowserScreen() {
   return (
     <View style={styles.screen}>
       {renderTopSearchBar()}
-      {isWide ? renderWideLayout() : renderMobileLayout()}
-      {!isWide ? <AddNoteFAB /> : null}
+      {isSplit ? renderWideLayout() : renderStackedLayout()}
+      {!isSplit ? <AddNoteFAB /> : null}
 
       <NotesFilterSheet
         visible={filterSheetVisible}

@@ -83,7 +83,7 @@ Large, unbordered text area. Template section headers render as an icon and a sm
 
 Formatting buttons (web) appear in the label row of the section being written in. Every target is 44×44. A row at least 560 wide shows every button, grouped headings, then bold/italic/quote, then lists and indents. A narrower row holds at most five: text style (`Aa`), bulleted list, numbered list, decrease indent, increase indent. There, headings, bold, italic and quote sit in a panel behind `Aa`. The label row is always 44 tall, so tapping into a section never moves its text.
 
-On tablets and laptops (window at least 720 wide, screen at least 600 on its short side) the passage sits in its own pane left of the note, split evenly until the divider is dragged. The verse bar docks inside the Bible pane so it never covers the note. Content in each pane is capped at the reading width.
+On tablets and laptops (window at least 720 wide, screen at least 600 on its short side) the passage sits in its own pane left of the note, split evenly until the divider is dragged. The verse bar docks inside the Bible pane so it never covers the note. Content in each pane is capped at the reading width. The header button that switches to stacked and back draws the layout it leads to, and is hidden where only stacked fits. The Notes tab has the same button, with its own remembered choice.
 
 ### Passage picker — model: YouVersion
 Drill-down flow, not nested dropdowns: a searchable book list whose chapters open inline as a tile grid, then a verse grid where the first tap sets the start of the range and the second sets the end. It all happens in one bottom sheet, not stacked pickers. Chosen passages collect in a list where they can be reordered, edited or removed before Done.

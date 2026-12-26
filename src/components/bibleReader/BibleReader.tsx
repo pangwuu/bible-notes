@@ -26,6 +26,7 @@ const BibleReaderComponent: React.FC<BibleReaderProps> = (props) => {
     onJumpToSection,
     onFontSizeChange,
     onOpenVersionGuide,
+    onVersionChange,
     actionBarPlacement = 'inline',
     onDockedActionBarHeightChange,
     dockedActionBarBottomOffset,
@@ -172,7 +173,10 @@ const BibleReaderComponent: React.FC<BibleReaderProps> = (props) => {
       <TranslationSheet
         visible={translationSheetOpen}
         selectedVersionId={selectedVersionId}
-        onSelect={setSelectedVersionId}
+        onSelect={(versionId) => {
+          setSelectedVersionId(versionId);
+          onVersionChange?.(versionId);
+        }}
         onClose={() => setTranslationSheetOpen(false)}
         onOpenVersionGuide={onOpenVersionGuide}
       />

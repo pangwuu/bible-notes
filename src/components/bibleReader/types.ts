@@ -28,6 +28,8 @@ export interface BibleReaderProps {
   sectionOptions?: SectionOption[];
   onFontSizeChange?: (size: number) => void;
   onVerseLayout?: (verseKey: string, y: number) => void;
+  /** Reports a version picked in the reader, so a screen can keep it if the reader remounts. */
+  onVersionChange?: (versionId: number) => void;
   onOpenVersionGuide?: () => void;
   onAddPassageSegment?: (segment: PassageSegment) => void;
   /**

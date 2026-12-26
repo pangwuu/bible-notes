@@ -2,11 +2,14 @@
 
 import React from 'react';
 import { Dimensions, Text, TextInput } from 'react-native';
-import { act, render, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { Portal } from 'react-native-paper';
 import NoteEditScreen from '../../app/note/edit';
 import NoteDetailScreen from '../../app/note/[id]';
 import StudySplit from '../../src/components/note/StudySplit';
+import NoteLayoutButton from '../../src/components/note/NoteLayoutButton';
+import { PREFERENCES, resetPreferences, setPreference, SYNCED_PREFERENCES } from '../../src/state/preferences';
+import safeStorage from '../../src/utils/safeStorage';
 import * as notesService from '../../src/services/notesService';
 import { STUDY_SPLIT_SIZING, NOTE_PANE_MIN_WIDTH, fitsStudySplit } from '../../src/utils/studySplit';
 
@@ -78,8 +81,10 @@ const PHONE_SIDEWAYS = [932, 430] as const;
 const TABLET = [820, 1180] as const;
 const LAPTOP = [1440, 900] as const;
 
-beforeEach(() => {
+beforeEach(async () => {
   mockParams = {};
+  await safeStorage.clear();
+  resetPreferences();
   (notesService.getNote as jest.Mock).mockResolvedValue(note);
 });
 
@@ -127,6 +132,18 @@ describe.each([
     expect(view.getByText('Key Idea')).toBeTruthy();
   });
 
+  it('stacks on a laptop when that was chosen, for every note', async () => {
+    setDevice(...LAPTOP);
+    setPreference(PREFERENCES.noteLayout, 'stacked');
+    const view = await render(
+      <Portal.Host>
+        <Screen />
+      </Portal.Host>
+    );
+    await waitFor(() => expect(view.getByText(/all things work together/)).toBeTruthy());
+    expect(view.queryByTestId('bible-pane')).toBeNull();
+  });
+
   it('keeps the passage above the note on a phone', async () => {
     setDevice(...PHONE);
     const view = await render(
@@ -171,4 +188,22 @@ it('keeps the note mounted when the window crosses between layouts', async () =>
   });
   expect(view.getByText('passage')).toBeTruthy();
   expect(onMount).toHaveBeenCalledTimes(1);
+});
+
+describe('layout button', () => {
+  it('switches and remembers the choice on this device only', async () => {
+    setDevice(...LAPTOP);
+    const view = await render(<NoteLayoutButton />);
+    await fireEvent.press(view.getByLabelText('Stack Bible above note'));
+    expect(await safeStorage.getItem('note_layout')).toBe('stacked');
+    await fireEvent.press(view.getByLabelText('Show Bible beside note'));
+    expect(await safeStorage.getItem('note_layout')).toBe('split');
+    expect(SYNCED_PREFERENCES).not.toContain(PREFERENCES.noteLayout);
+  });
+
+  it.each([PHONE, PHONE_SIDEWAYS])('is absent on a phone (%i wide)', async (width, height) => {
+    setDevice(width, height);
+    const view = await render(<NoteLayoutButton />);
+    expect(view.queryByRole('button')).toBeNull();
+  });
 });

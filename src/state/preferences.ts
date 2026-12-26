@@ -66,6 +66,7 @@ const toggle = (storageKey: string, field: keyof UserSettings | undefined, fallb
   define(storageKey, field, fallback, parseBoolean);
 
 export type VerseLayout = 'paragraphs' | 'verse-per-line';
+export type PaneLayout = 'split' | 'stacked';
 export type OpeningScreen = 'dashboard' | 'notes' | 'bible' | 'last-chapter';
 
 export const DASHBOARD_SECTIONS = ['recentNotes', 'friendsActivity', 'rediscover'] as const;
@@ -200,12 +201,19 @@ export const PREFERENCES = {
     oneOf('down', 'up')
   ),
 
-  // This device only: a width that suits a laptop is wrong on a tablet, and the last
+  // This device only: a width or layout that suits a laptop is wrong on a tablet, and the last
   // chapter read is nobody else's business.
   notesRailWidth: define<number | null>('notes_rail_width', undefined, null, (raw) => {
     const width = Number(raw);
     return Number.isFinite(width) && width > 0 ? width : undefined;
   }),
+  noteLayout: define<PaneLayout>('note_layout', undefined, 'split', oneOf('split', 'stacked')),
+  notesPageLayout: define<PaneLayout>(
+    'notes_page_layout',
+    undefined,
+    'split',
+    oneOf('split', 'stacked')
+  ),
   autoScrollPromptSeen: toggle('auto_scroll_prompt_seen', undefined, false),
   lastChapter: define<LastChapter | null>('bible_last_chapter', undefined, null, parseLastChapter),
 };

@@ -38,6 +38,7 @@ import { useNoteProse } from '../../src/hooks/useTextSettings';
 import HeaderOverflowMenu from '../../src/components/HeaderOverflowMenu';
 import { useVersePreview } from '../../src/hooks/useVersePreview';
 import StudySplit from '../../src/components/note/StudySplit';
+import NoteLayoutButton from '../../src/components/note/NoteLayoutButton';
 import { useStudySplit } from '../../src/hooks/useStudySplit';
 import { TOCSegmentBar } from '../../src/components/note/TOCSegmentBar';
 import { formatMarkdownCrossReferences } from '../../src/utils/crossReferenceParser';
@@ -63,7 +64,9 @@ export default function NoteDetailScreen() {
   const [targetHighlightedVerse, setTargetHighlightedVerse] = useState<TargetVerseHighlight | null>(null);
   const [showAllOverlaps, setShowAllOverlaps] = useState<boolean>(false);
 
-  const isSplit = useStudySplit();
+  const { isSplit } = useStudySplit();
+  // Switching layouts moves the reader, which would otherwise forget a version picked in it.
+  const [readerVersionId, setReaderVersionId] = useState<number | null>(null);
   const scrollViewRef = useRef<ScrollView>(null);
   const bibleScrollRef = useRef<ScrollView>(null);
   const [dockedBarHeight, setDockedBarHeight] = useState(0);
@@ -258,30 +261,35 @@ export default function NoteDetailScreen() {
   useLayoutEffect(() => {
     navigation.setOptions({
       title: note?.title || 'Note',
-      headerRight: isAuthor
+      headerRight: note
         ? () => (
             <View style={styles.headerActions}>
-              <Pressable
-                onPress={() => router.push({ pathname: '/note/edit', params: { id: note?.id } })}
-                style={styles.headerTextButton}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel="Edit note"
-              >
-                <Text style={styles.headerEditText}>Edit</Text>
-              </Pressable>
-              <HeaderOverflowMenu
-                accessibilityLabel="Note actions"
-                items={[
-                  {
-                    label: 'Delete Note',
-                    icon: 'trash-outline',
-                    destructive: true,
-                    disabled: isDeleting,
-                    onPress: handleDelete,
-                  },
-                ]}
-              />
+              <NoteLayoutButton />
+              {isAuthor ? (
+                <>
+                  <Pressable
+                    onPress={() => router.push({ pathname: '/note/edit', params: { id: note.id } })}
+                    style={styles.headerTextButton}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel="Edit note"
+                  >
+                    <Text style={styles.headerEditText}>Edit</Text>
+                  </Pressable>
+                  <HeaderOverflowMenu
+                    accessibilityLabel="Note actions"
+                    items={[
+                      {
+                        label: 'Delete Note',
+                        icon: 'trash-outline',
+                        destructive: true,
+                        disabled: isDeleting,
+                        onPress: handleDelete,
+                      },
+                    ]}
+                  />
+                </>
+              ) : null}
             </View>
           )
         : undefined,
@@ -534,7 +542,8 @@ export default function NoteDetailScreen() {
           activeSegment={activeSegmentPassage}
           fontSize={readerFontSize}
           onFontSizeChange={setReaderFontSize}
-          preferredTranslation={profile?.preferred_version_id || profile?.settings?.preferred_version_id || profile?.settings?.preferred_translation || 'ESV'}
+          onVersionChange={setReaderVersionId}
+          preferredTranslation={readerVersionId || profile?.preferred_version_id || profile?.settings?.preferred_version_id || profile?.settings?.preferred_translation || 'ESV'}
           initiallyCollapsed={false}
           linkedVerseMap={linkedVerseMap}
           onVerseLayout={(key, y) => {

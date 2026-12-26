@@ -38,9 +38,9 @@ Built in: Swedish Method, SOAP Study, Inductive Method, Head Heart Hands, Blank 
 Deleting moves the note to `deleted_notes`, with an undo bar. Recently Deleted lists these notes to restore or remove for good. Notes older than 30 days are purged when that list is loaded, because there is no scheduled job.
 
 ### 2.5 Browsing
-The Notes tab shows a bookshelf, a book list, all notes, or tags. Shelves can be arranged by testament, genre, recency, volume of notes or alphabetically. Notes can be searched, filtered by tag and visibility, and sorted by last edited, created or canonical order. Wide screens show books and notes side by side.
+The Notes tab shows a bookshelf, a book list, all notes, or tags. Shelves can be arranged by testament, genre, recency, volume of notes or alphabetically. Notes can be searched, filtered by tag and visibility, and sorted by last edited, created or canonical order. Wide screens show books and notes side by side. On tablets and laptops a header button switches to one pane with Books, All and Tags, as on phones, and that device remembers the choice.
 
-On tablets and laptops, writing or reading a note shows its passage on the left and the note on the right. Each side scrolls on its own, and in a browser the divider can be dragged. Phones, including on their side, keep the passage above the note.
+On tablets and laptops, writing or reading a note shows its passage on the left and the note on the right. Each side scrolls on its own, and in a browser the divider can be dragged. A button in the header stacks the passage above the note instead, for every note on that device, until it is pressed again. Phones, including on their side, always keep the passage above the note and have no button.
 
 ## 3. Bible text
 
