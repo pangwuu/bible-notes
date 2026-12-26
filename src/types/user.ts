@@ -40,6 +40,10 @@ export interface UserSettings {
   auto_scroll_on_link?: boolean;
   /** When switching template, start moved text with its old section name ("Prayer:"). */
   label_moved_sections?: boolean;
+  /** Scroll the note to the cursor after a formatting button is used. */
+  scroll_on_format?: boolean;
+  /** Show the floating "To Bible" button when scrolled past the passage in the note editor. */
+  show_to_bible_button?: boolean;
 }
 
 export interface UserDocument {

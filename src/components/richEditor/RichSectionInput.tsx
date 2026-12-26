@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, TextInput } from 'react-native';
 import { colors, typography } from '../../constants/theme';
-import { RichSectionInputProps } from './types';
+import { RichSectionInputProps, SectionFormatBarProps } from './types';
 
 /**
  * Native fallback: the rich editor is web-only for now (the app ships as a PWA),
@@ -50,7 +50,7 @@ export function RichSectionInput({
 }
 
 /** The native editor is a plain text box, so there is nothing to format. */
-export function SectionFormatBar(_props: { formatKey: string; accentColor: string }) {
+export function SectionFormatBar(_props: SectionFormatBarProps) {
   return null;
 }
 

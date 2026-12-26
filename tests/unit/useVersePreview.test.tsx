@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react-native';
 import { useVersePreview } from '../../src/hooks/useVersePreview';
+import type { PreviewPassage } from '../../src/components/VersePreviewModal';
 import { fetchPassageText } from '../../src/services/bibleService';
 import { createPassageReference } from '../../src/utils/passageParser';
 
@@ -10,6 +11,12 @@ const passage = createPassageReference([
   { book: 'Romans', startChapter: 8, startVerse: 1, endChapter: 8, endVerse: 11 },
 ]);
 const verses = [1, 2, 3, 4].map((n) => ({ verseNumber: n, text: `verse ${n}` }));
+
+/** The preview's words as one string, headings and messages included. */
+const previewText = ({ passages }: { passages: PreviewPassage[] }) =>
+  passages
+    .flatMap((p) => [p.heading ?? '', p.verses.length ? p.verses.map((v) => v.text).join(' ') : p.message ?? ''])
+    .join(' ');
 
 const openPreview = async (...args: Parameters<ReturnType<typeof useVersePreview>['openVersePreview']>) => {
   const { result } = await renderHook(() => useVersePreview({ passage, translation: 'BSB' }));
@@ -35,13 +42,14 @@ describe('useVersePreview', () => {
     await act(async () => {
       opening = result.current.openVersePreview(2, 3, { book: 'Romans', chapter: 8 });
     });
-    expect(result.current.previewVerseData).toMatchObject({ visible: true, loading: true, verseText: '' });
+    expect(result.current.previewVerseData).toMatchObject({ visible: true, loading: true, passages: [] });
 
     await act(async () => {
       deliver({ verses, attribution: 'Berean Standard Bible' });
       await opening;
     });
-    const { verseText, loading, attribution } = result.current.previewVerseData;
+    const { loading, attribution } = result.current.previewVerseData;
+    const verseText = previewText(result.current.previewVerseData);
     expect(loading).toBe(false);
     expect(attribution).toBe('Berean Standard Bible');
     expect(verseText).toContain('verse 2');
@@ -51,7 +59,7 @@ describe('useVersePreview', () => {
 
   test('shows only the picked verses when they are not consecutive', async () => {
     const result = await openPreview(1, 3, { book: 'Romans', chapter: 8, verses: [1, 3] });
-    expect(result.current.previewVerseData.verseText).not.toContain('verse 2');
+    expect(previewText(result.current.previewVerseData)).not.toContain('verse 2');
   });
 
   test('offers "view in context" only for verses inside the open passage', async () => {
@@ -82,13 +90,13 @@ describe('useVersePreview', () => {
       deliverFirst({ verses });
       await first;
     });
-    expect(result.current.previewVerseData.verseText).toContain('verse 2');
+    expect(previewText(result.current.previewVerseData)).toContain('verse 2');
   });
 
   test('stops loading when the text cannot be fetched', async () => {
     fetchPassage.mockRejectedValueOnce(new Error('offline'));
     const result = await openPreview(1, 1, { book: 'Romans', chapter: 8 });
-    expect(result.current.previewVerseData).toMatchObject({ visible: true, loading: false, verseText: '' });
+    expect(result.current.previewVerseData).toMatchObject({ visible: true, loading: false, passages: [] });
   });
 
   test('one failed part of a compound reference does not hide the others', async () => {
@@ -100,7 +108,8 @@ describe('useVersePreview', () => {
       ],
     });
 
-    const { verseText, canJumpToPassage, loading } = result.current.previewVerseData;
+    const { canJumpToPassage, loading } = result.current.previewVerseData;
+    const verseText = previewText(result.current.previewVerseData);
     expect(verseText).toContain('Could not load [Romans 8:');
     expect(verseText).toContain('verse 2');
     expect(canJumpToPassage).toBe(false);
@@ -118,8 +127,8 @@ describe('useVersePreview', () => {
 
   test('closing keeps the text so it does not flicker away while the sheet animates out', async () => {
     const result = await openPreview(1, 1, { book: 'Romans', chapter: 8 });
-    const { verseText } = result.current.previewVerseData;
+    const { passages } = result.current.previewVerseData;
     await act(async () => result.current.closeVersePreview());
-    expect(result.current.previewVerseData).toMatchObject({ visible: false, verseText });
+    expect(result.current.previewVerseData).toMatchObject({ visible: false, passages });
   });
 });

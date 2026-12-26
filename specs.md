@@ -58,6 +58,7 @@ Settings offers full downloads of BSB and KJV from the `bibles` collection in Fi
 
 ### 3.3 Reader
 - Verse numbers, verse layout (printed paragraphs or one verse per line) and text size are adjustable.
+- The same three settings apply to related passages and to the preview opened from a verse reference in a note.
 - Selected verses can be linked into a note section. Settings control where the link is inserted and whether the view moves to the note.
 - Cross references are bundled with the app and work offline.
 
@@ -86,7 +87,7 @@ Email and password sign-up, sign-in and password reset. Usernames are unique: 3 
 | Group | Settings |
 |---|---|
 | Preferences | Social & Friends, default template, default visibility, preferred translation |
-| Note editor | Move to note after linking, label moved text, linked verse placement, Recently Deleted |
+| Note editor | Move to note after linking, label moved text, scroll to the cursor after formatting (web), show the "To Bible" button, linked verse placement, Recently Deleted |
 | Bible display | Verse numbers, verse layout, default text size |
 | Offline | Bible download, clear passage cache |
 

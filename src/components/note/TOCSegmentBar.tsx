@@ -1,9 +1,10 @@
 import React from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, radii, typography } from '../../constants/theme';
 import { PassageSegment } from '../../types/note';
 import { formatSegmentDisplay } from '../../utils/passageParser';
+import { SelectedScrollRow } from '../SelectedScrollRow';
 
 export interface TOCSegmentBarProps {
   segments: PassageSegment[];
@@ -34,13 +35,13 @@ export const TOCSegmentBar: React.FC<TOCSegmentBarProps> = ({
         <Ionicons name="list-outline" size={14} color={colors.accent.keyIdea} />
         <Text style={styles.tocTitle}>Table of contents</Text>
       </View>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
+      <SelectedScrollRow
+        selectedKey={activeSegmentIndex === null ? 'entire' : String(activeSegmentIndex)}
         contentContainerStyle={styles.tocList}
       >
         {segments.length > 1 && (
           <Pressable
+            key="entire"
             onPress={() => onSelectSegment(null)}
             accessibilityRole="button"
             accessibilityState={{ selected: activeSegmentIndex === null }}
@@ -85,7 +86,7 @@ export const TOCSegmentBar: React.FC<TOCSegmentBarProps> = ({
             </Pressable>
           );
         })}
-      </ScrollView>
+      </SelectedScrollRow>
     </View>
   );
 };

@@ -14,6 +14,8 @@ export const PREF_KEYS = {
   autoScrollOnLink: 'auto_scroll_on_link',
   autoScrollPromptSeen: 'auto_scroll_prompt_seen',
   labelMovedSections: 'label_moved_sections',
+  scrollOnFormat: 'scroll_on_format',
+  showToBibleButton: 'show_to_bible_button',
 } as const;
 
 function parseBool(raw: string | null): boolean | undefined {
@@ -34,6 +36,8 @@ export function useEditorPreferences() {
   const [localAutoScroll, setLocalAutoScroll] = useState<boolean | undefined>();
   const [autoScrollPromptSeen, setAutoScrollPromptSeenState] = useState<boolean>(true);
   const [localLabelMoved, setLocalLabelMoved] = useState<boolean | undefined>();
+  const [localScrollOnFormat, setLocalScrollOnFormat] = useState<boolean | undefined>();
+  const [localShowToBible, setLocalShowToBible] = useState<boolean | undefined>();
 
   useEffect(() => {
     let mounted = true;
@@ -42,7 +46,9 @@ export function useEditorPreferences() {
       safeStorage.getItem(PREF_KEYS.autoScrollOnLink),
       safeStorage.getItem(PREF_KEYS.autoScrollPromptSeen),
       safeStorage.getItem(PREF_KEYS.labelMovedSections),
-    ]).then(([placement, autoScroll, promptSeen, labelMoved]) => {
+      safeStorage.getItem(PREF_KEYS.scrollOnFormat),
+      safeStorage.getItem(PREF_KEYS.showToBibleButton),
+    ]).then(([placement, autoScroll, promptSeen, labelMoved, scrollFormat, showToBible]) => {
       if (!mounted) return;
       if (isVerseTagPlacement(placement)) setLocalPlacement(placement);
       const parsedAuto = parseBool(autoScroll);
@@ -50,6 +56,8 @@ export function useEditorPreferences() {
       setAutoScrollPromptSeenState(promptSeen === 'true');
       const parsedLabel = parseBool(labelMoved);
       if (parsedLabel !== undefined) setLocalLabelMoved(parsedLabel);
+      setLocalScrollOnFormat(parseBool(scrollFormat));
+      setLocalShowToBible(parseBool(showToBible));
     });
     return () => {
       mounted = false;
@@ -59,6 +67,8 @@ export function useEditorPreferences() {
   const profilePlacement = profile?.settings?.verse_tag_placement;
   const profileAutoScroll = profile?.settings?.auto_scroll_on_link;
   const profileLabelMoved = profile?.settings?.label_moved_sections;
+  const profileScrollOnFormat = profile?.settings?.scroll_on_format;
+  const profileShowToBible = profile?.settings?.show_to_bible_button;
 
   const verseTagPlacement: VerseTagPlacement = isVerseTagPlacement(profilePlacement)
     ? profilePlacement
@@ -69,6 +79,12 @@ export function useEditorPreferences() {
 
   const labelMovedSections: boolean =
     typeof profileLabelMoved === 'boolean' ? profileLabelMoved : localLabelMoved ?? true;
+
+  const scrollOnFormat: boolean =
+    typeof profileScrollOnFormat === 'boolean' ? profileScrollOnFormat : localScrollOnFormat ?? false;
+
+  const showToBibleButton: boolean =
+    typeof profileShowToBible === 'boolean' ? profileShowToBible : localShowToBible ?? true;
 
   const persistSetting = useCallback(
     async (patch: Partial<UserSettings>) => {
@@ -111,6 +127,24 @@ export function useEditorPreferences() {
     [persistSetting]
   );
 
+  const setScrollOnFormat = useCallback(
+    async (value: boolean) => {
+      setLocalScrollOnFormat(value);
+      await safeStorage.setItem(PREF_KEYS.scrollOnFormat, String(value)).catch(() => {});
+      await persistSetting({ scroll_on_format: value });
+    },
+    [persistSetting]
+  );
+
+  const setShowToBibleButton = useCallback(
+    async (value: boolean) => {
+      setLocalShowToBible(value);
+      await safeStorage.setItem(PREF_KEYS.showToBibleButton, String(value)).catch(() => {});
+      await persistSetting({ show_to_bible_button: value });
+    },
+    [persistSetting]
+  );
+
   const markAutoScrollPromptSeen = useCallback(async () => {
     setAutoScrollPromptSeenState(true);
     await safeStorage.setItem(PREF_KEYS.autoScrollPromptSeen, 'true').catch(() => {});
@@ -125,5 +159,9 @@ export function useEditorPreferences() {
     markAutoScrollPromptSeen,
     labelMovedSections,
     setLabelMovedSections,
+    scrollOnFormat,
+    setScrollOnFormat,
+    showToBibleButton,
+    setShowToBibleButton,
   };
 }

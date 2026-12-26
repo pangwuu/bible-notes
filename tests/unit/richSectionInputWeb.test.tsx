@@ -15,13 +15,13 @@ const onSelectionChange = jest.fn();
 let root: Root;
 let host: HTMLDivElement;
 
-const show = (value: string, rowWidth = 800) => {
+const show = (value: string, rowWidth = 800, scrollToCursor?: boolean) => {
   jest.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(rowWidth);
   return act(async () =>
     root.render(
       <>
         <div>
-          <SectionFormatBar formatKey="light" accentColor="#fff" />
+          <SectionFormatBar formatKey="light" accentColor="#fff" scrollToCursor={scrollToCursor} />
         </div>
         <RichSectionInput
           value={value}
@@ -152,6 +152,50 @@ describe('SectionFormatBar', () => {
     expect(button('Bold')).not.toBeNull();
     await act(async () => void document.body.dispatchEvent(new Event('pointerdown', { bubbles: true })));
     expect(button('Bold')).toBeNull();
+  });
+});
+
+describe('scrolling to the cursor when a format button is used', () => {
+  // ProseMirror asks this prop first; when no handler claims the scroll, it scrolls the page.
+  const countScrolls = () => {
+    let scrolls = 0;
+    const view = editor().view;
+    const original = view.someProp.bind(view);
+    view.someProp = ((name: any, f: any) => {
+      const result = f ? original(name, f) : original(name);
+      if (name === 'handleScrollToSelection' && !result) scrolls++;
+      return result;
+    }) as typeof view.someProp;
+    return () => scrolls;
+  };
+  const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 80))));
+  const focusSecondItem = async () => {
+    await act(async () => {
+      editor().view.focus();
+      editor().commands.setTextSelection(editor().state.doc.content.size - 3);
+    });
+    // Focusing scrolls to the cursor once by itself, for the on-screen keyboard.
+    await settle();
+  };
+
+  const LABELS = ['Increase indent', 'Decrease indent', 'Bulleted list', 'Numbered list', 'Quote', 'Heading', 'Bold'];
+
+  test.each(LABELS)('%s keeps the page still by default', async (label) => {
+    await show('- one\n- two');
+    await focusSecondItem();
+    const scrolls = countScrolls();
+    await click(label);
+    await settle();
+    expect(scrolls()).toBe(0);
+  });
+
+  test.each(LABELS)('%s scrolls to the cursor when the setting is on', async (label) => {
+    await show('- one\n- two', 800, true);
+    await focusSecondItem();
+    const scrolls = countScrolls();
+    await click(label);
+    await settle();
+    expect(scrolls()).toBeGreaterThan(0);
   });
 });
 

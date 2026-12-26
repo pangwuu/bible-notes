@@ -3,8 +3,8 @@ import { PassageReference, formatPassageDisplay } from '../types/note';
 import { createPassageReference } from '../utils/passageParser';
 import { findCanonicalBook } from '../constants/bibleData';
 import { fetchPassageText } from '../services/bibleService';
-import { extractVerseRangeText, extractSelectedVersesText, formatVerseRangeLabel } from '../utils/verseLinkUtils';
-import VersePreviewModal from '../components/VersePreviewModal';
+import { selectVerses, formatVerseRangeLabel } from '../utils/verseLinkUtils';
+import VersePreviewModal, { PreviewPassage } from '../components/VersePreviewModal';
 import { isInTab } from '../utils/crossReferenceParser';
 import { BibleTranslation } from '../types/user';
 import { resolveVersionId, getVersionMetadata } from '../constants/bibleVersions';
@@ -30,7 +30,7 @@ export interface PreviewVerseData {
   book?: string;
   chapter?: number;
   verses?: number[];
-  verseText: string;
+  passages: PreviewPassage[];
   loading: boolean;
   canJumpToPassage?: boolean;
   customTitle?: string;
@@ -57,7 +57,7 @@ export function useVersePreview({
     visible: false,
     startVerse: 1,
     endVerse: 1,
-    verseText: '',
+    passages: [],
     loading: false,
     canJumpToPassage: true,
     attribution: versionMeta.fullName,
@@ -117,7 +117,7 @@ export function useVersePreview({
         book: context?.book,
         chapter: context?.chapter,
         verses: context?.verses,
-        verseText: '',
+        passages: [],
         loading: true,
         canJumpToPassage: computedCanJump,
         customTitle: context?.customTitle,
@@ -127,7 +127,7 @@ export function useVersePreview({
       // Handle Compound Multi-Segment Fetching
       if (isCompound && context?.segments) {
         try {
-          const segmentBlocks: string[] = [];
+          const passages: PreviewPassage[] = [];
           let lastAttribution = versionMeta.fullName;
 
           for (const seg of context.segments) {
@@ -147,19 +147,20 @@ export function useVersePreview({
               const res = await fetchPassageText(segPassage, { versionId: effectiveVersionId });
               if (res.attribution) lastAttribution = res.attribution;
 
-              const segText = seg.verses && seg.verses.length > 0
-                ? extractSelectedVersesText(res.verses || [], seg.verses)
-                : extractVerseRangeText(res.verses || [], seg.startVerse, seg.endVerse);
-              segmentBlocks.push(`${heading}\n${segText || 'No Scripture text available.'}`);
+              passages.push({
+                heading,
+                verses: selectVerses(res.verses || [], seg.startVerse, seg.endVerse, seg.verses),
+                message: 'No Scripture text available.',
+              });
             } catch (segErr) {
               console.warn(`Failed to fetch segment ${heading}:`, segErr);
-              segmentBlocks.push(`${heading}\nCould not load [${heading}].`);
+              passages.push({ heading, verses: [], message: `Could not load [${heading}].` });
             }
           }
 
           updateIfLatest((prev) => ({
             ...prev,
-            verseText: segmentBlocks.join('\n\n'),
+            passages,
             loading: false,
             attribution: lastAttribution,
           }));
@@ -204,14 +205,11 @@ export function useVersePreview({
           versionId: effectiveVersionId,
         });
 
-        const text =
-          context?.verses && context.verses.length > 0
-            ? extractSelectedVersesText(res.verses || [], context.verses)
-            : extractVerseRangeText(res.verses || [], startVerse, endVerse);
+        const verses = selectVerses(res.verses || [], startVerse, endVerse, context?.verses);
 
         updateIfLatest((prev) => ({
           ...prev,
-          verseText: text,
+          passages: [{ verses }],
           loading: false,
           attribution: res.attribution || versionMeta.fullName,
         }));
@@ -244,7 +242,7 @@ export function useVersePreview({
         book={previewVerseData.book}
         chapter={previewVerseData.chapter}
         verses={previewVerseData.verses}
-        verseText={previewVerseData.verseText}
+        passages={previewVerseData.passages}
         loading={previewVerseData.loading}
         translation={versionMeta.shortName}
         attribution={previewVerseData.attribution}

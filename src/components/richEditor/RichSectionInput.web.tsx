@@ -13,8 +13,9 @@ import {
   subscribeActiveEditor,
   subscribeSectionEditors,
 } from './activeEditor';
-import { RichSectionInputProps } from './types';
+import { RichSectionInputProps, SectionFormatBarProps } from './types';
 import { computeEditingLayout } from './keyboardLayout';
+import { applyFormat, formatChain, isScrollHeld } from './formatScroll';
 import { canIndent, canOutdent, indent, outdent } from './listIndent';
 
 const STYLE_ELEMENT_ID = 'bn-rich-editor-styles';
@@ -72,6 +73,7 @@ export function RichSectionInput(props: RichSectionInputProps) {
 
   const extensions = useMemo(() => createNoteExtensions({ placeholder }), [placeholder]);
 
+  const editorRef = useRef<Editor | null>(null);
   const editor = useEditor(
     {
       extensions,
@@ -91,6 +93,7 @@ export function RichSectionInput(props: RichSectionInputProps) {
         },
         scrollMargin: CARET_MARGIN,
         scrollThreshold: CARET_MARGIN,
+        handleScrollToSelection: () => editorRef.current !== null && isScrollHeld(editorRef.current),
       },
       onUpdate: ({ editor: ed }) => {
         const markdown = serialize(ed);
@@ -116,6 +119,8 @@ export function RichSectionInput(props: RichSectionInputProps) {
     },
     [extensions]
   );
+
+  editorRef.current = editor;
 
   // The parent can change the markdown too (verse tags inserted from the passage,
   // or removed via a pill). Re-import it, and put the cursor just after the change.
@@ -190,7 +195,7 @@ const TEXT_STYLE_ROWS: FormatAction[][] = [
       icon: <span className="bn-format-heading">Heading</span>,
       inlineIcon: headingIcon(1),
       isActive: (e) => e.isActive('heading', { level: 1 }),
-      run: (e) => e.chain().focus().toggleHeading({ level: 1 }).run(),
+      run: (e) => formatChain(e).toggleHeading({ level: 1 }).run(),
     },
     {
       key: 'h2',
@@ -198,7 +203,7 @@ const TEXT_STYLE_ROWS: FormatAction[][] = [
       icon: <span className="bn-format-subheading">Subheading</span>,
       inlineIcon: headingIcon(2),
       isActive: (e) => e.isActive('heading', { level: 2 }),
-      run: (e) => e.chain().focus().toggleHeading({ level: 2 }).run(),
+      run: (e) => formatChain(e).toggleHeading({ level: 2 }).run(),
     },
   ],
   [
@@ -207,21 +212,21 @@ const TEXT_STYLE_ROWS: FormatAction[][] = [
       label: 'Bold',
       icon: <span style={{ fontWeight: 700, fontFamily: 'Georgia, serif' }}>B</span>,
       isActive: (e) => e.isActive('bold'),
-      run: (e) => e.chain().focus().toggleBold().run(),
+      run: (e) => formatChain(e).toggleBold().run(),
     },
     {
       key: 'italic',
       label: 'Italic',
       icon: <span style={{ fontStyle: 'italic', fontFamily: 'Georgia, serif' }}>I</span>,
       isActive: (e) => e.isActive('italic'),
-      run: (e) => e.chain().focus().toggleItalic().run(),
+      run: (e) => formatChain(e).toggleItalic().run(),
     },
     {
       key: 'quote',
       label: 'Quote',
       icon: <QuoteIcon />,
       isActive: (e) => e.isActive('blockquote'),
-      run: (e) => e.chain().focus().toggleBlockquote().run(),
+      run: (e) => formatChain(e).toggleBlockquote().run(),
     },
   ],
 ];
@@ -232,14 +237,14 @@ const LIST_ACTIONS: FormatAction[] = [
     label: 'Bulleted list',
     icon: <ListIcon numbered={false} />,
     isActive: (e) => e.isActive('bulletList'),
-    run: (e) => e.chain().focus().toggleBulletList().run(),
+    run: (e) => formatChain(e).toggleBulletList().run(),
   },
   {
     key: 'ordered',
     label: 'Numbered list',
     icon: <ListIcon numbered />,
     isActive: (e) => e.isActive('orderedList'),
-    run: (e) => e.chain().focus().toggleOrderedList().run(),
+    run: (e) => formatChain(e).toggleOrderedList().run(),
   },
   {
     key: 'outdent',
@@ -282,11 +287,13 @@ function FormatButton({
   action,
   editor,
   inline = false,
+  scrollToCursor,
   onRun,
 }: {
   action: FormatAction;
   editor: Editor;
   inline?: boolean;
+  scrollToCursor: boolean;
   onRun?: () => void;
 }) {
   const active = action.isActive?.(editor);
@@ -304,7 +311,7 @@ function FormatButton({
       {...keepEditorFocus}
       onClick={() => {
         if (!enabled) return;
-        action.run(editor);
+        applyFormat(editor, action.run, scrollToCursor);
         onRun?.();
       }}
     >
@@ -322,7 +329,7 @@ const ALL_BUTTONS_MIN_ROW_WIDTH = 560;
  * the label, so there the text styles sit in a panel behind "Aa". The label row is always 44px tall, so the text
  * below doesn't move when the bar appears.
  */
-export function SectionFormatBar({ formatKey, accentColor }: { formatKey: string; accentColor: string }) {
+export function SectionFormatBar({ formatKey, accentColor, scrollToCursor = false }: SectionFormatBarProps) {
   const editor = useSectionEditor(formatKey);
   const [stylesOpen, setStylesOpen] = useState(false);
   const barRef = useRef<HTMLDivElement | null>(null);
@@ -390,7 +397,13 @@ export function SectionFormatBar({ formatKey, accentColor }: { formatKey: string
         TEXT_STYLE_ROWS.map((row) => (
           <div key={row[0].key} className="bn-format-group">
             {row.map((action) => (
-              <FormatButton key={action.key} action={action} editor={editor} inline />
+              <FormatButton
+                key={action.key}
+                action={action}
+                editor={editor}
+                scrollToCursor={scrollToCursor}
+                inline
+              />
             ))}
           </div>
         ))
@@ -409,14 +422,26 @@ export function SectionFormatBar({ formatKey, accentColor }: { formatKey: string
         </button>
       )}
       {LIST_ACTIONS.map((action) => (
-        <FormatButton key={action.key} action={action} editor={editor} onRun={() => setStylesOpen(false)} />
+        <FormatButton
+          key={action.key}
+          action={action}
+          editor={editor}
+          scrollToCursor={scrollToCursor}
+          onRun={() => setStylesOpen(false)}
+        />
       ))}
       {stylesOpen ? (
         <div id={panelId} className="bn-format-panel" role="group" aria-label="Text style" {...keepEditorFocus}>
           {TEXT_STYLE_ROWS.map((row) => (
             <div key={row[0].key} className="bn-format-panel-row">
               {row.map((action) => (
-                <FormatButton key={action.key} action={action} editor={editor} onRun={() => setStylesOpen(false)} />
+                <FormatButton
+                  key={action.key}
+                  action={action}
+                  editor={editor}
+                  scrollToCursor={scrollToCursor}
+                  onRun={() => setStylesOpen(false)}
+                />
               ))}
             </div>
           ))}

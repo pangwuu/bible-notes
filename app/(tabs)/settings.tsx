@@ -59,6 +59,10 @@ export default function SettingsScreen() {
     setAutoScrollOnLink,
     labelMovedSections,
     setLabelMovedSections,
+    scrollOnFormat,
+    setScrollOnFormat,
+    showToBibleButton,
+    setShowToBibleButton,
   } = useEditorPreferences();
   const { downloadTranslation, progress, activeDownload, isDownloading } =
     useDownloadTranslation();
@@ -450,6 +454,45 @@ export default function SettingsScreen() {
             onValueChange={setLabelMovedSections}
             color={colors.accentKeyIdea}
             accessibilityLabel="Label moved text when switching template"
+          />
+        </View>
+
+        <Divider style={styles.innerDivider} />
+
+        {Platform.OS === 'web' && (
+          <>
+            <View style={styles.toggleRow}>
+              <View style={styles.toggleTextContainer}>
+                <Text style={styles.cardTitle}>Scroll to the cursor after formatting</Text>
+                <Text style={styles.cardDescription}>
+                  After you use a formatting button, such as indent or bullets, move the note to where
+                  your cursor is. Turn off to keep the page still.
+                </Text>
+              </View>
+              <Switch
+                value={scrollOnFormat}
+                onValueChange={setScrollOnFormat}
+                color={colors.accentKeyIdea}
+                accessibilityLabel="Scroll to the cursor after formatting"
+              />
+            </View>
+
+            <Divider style={styles.innerDivider} />
+          </>
+        )}
+
+        <View style={styles.toggleRow}>
+          <View style={styles.toggleTextContainer}>
+            <Text style={styles.cardTitle}>Show the &quot;To Bible&quot; button</Text>
+            <Text style={styles.cardDescription}>
+              The floating button in the note editor that takes you back up to the passage.
+            </Text>
+          </View>
+          <Switch
+            value={showToBibleButton}
+            onValueChange={setShowToBibleButton}
+            color={colors.accentKeyIdea}
+            accessibilityLabel="Show the To Bible button"
           />
         </View>
 

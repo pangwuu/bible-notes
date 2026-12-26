@@ -1,7 +1,8 @@
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { TemplateIcon } from './TemplateIcon';
+import { SelectedScrollRow } from './SelectedScrollRow';
 import { colors, spacing, radii, typography } from '../constants/theme';
 import { NoteTemplate } from '../types/template';
 
@@ -39,9 +40,8 @@ export const TemplateQuickSelector: React.FC<TemplateQuickSelectorProps> = ({
       </View>
 
       {/* Horizontally scrollable template options */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
+      <SelectedScrollRow
+        selectedKey={selectedTemplateId}
         contentContainerStyle={styles.scrollContent}
       >
         {templates.map((template) => {
@@ -67,7 +67,7 @@ export const TemplateQuickSelector: React.FC<TemplateQuickSelectorProps> = ({
             </Pressable>
           );
         })}
-      </ScrollView>
+      </SelectedScrollRow>
     </View>
   );
 };
