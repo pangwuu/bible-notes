@@ -202,6 +202,18 @@ describe('NoteEditScreen (app/note/edit.tsx)', () => {
     expect(getByPlaceholderText('Title (optional)')).toBeTruthy();
   });
 
+  test('title text starts at the same inset as the passage text', async () => {
+    const { getByLabelText } = await render(<NoteEditScreen />);
+    const inset = (style: any) => {
+      const s = StyleSheet.flatten(style);
+      return (s.paddingLeft ?? s.paddingHorizontal ?? s.padding ?? 0) + (s.borderLeftWidth ?? s.borderWidth ?? 0);
+    };
+    const titleInset = inset(getByLabelText('Note title').props.style);
+    const passageInset = inset(getByLabelText('Select passage reference').props.style);
+    expect(titleInset).toBeGreaterThan(0);
+    expect(titleInset).toBe(passageInset);
+  });
+
   test('attaches verses picked in the Bible tab to the chosen section', async () => {
     mockLocalSearchParams = {
       book: 'Romans',

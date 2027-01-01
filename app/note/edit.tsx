@@ -1830,7 +1830,9 @@ const styles = StyleSheet.create({
   },
   titleInput: {
     backgroundColor: 'transparent',
-    paddingHorizontal: 0,
+    paddingHorizontal: spacing.md,
+    borderWidth: 1,
+    borderColor: 'transparent',
     paddingVertical: Platform.OS === 'ios' ? spacing.sm : 0,
     fontSize: typography.title.fontSize,
     fontWeight: typography.title.fontWeight,
